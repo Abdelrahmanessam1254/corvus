@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, Check, CheckCircle2, Cloud, FileKey, Globe, Loader2, RefreshCw, ShieldCheck, Sparkles, Trash2, Upload } from "lucide-react";
 import { ApiError, api, isMissing, type Certificate } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, TableSkeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, SearchInput, SwitchRow, TagInput, Textarea, fieldErr, radioKeys } from "../components/ui/form";
@@ -112,6 +112,7 @@ export default function Certificates() {
       </>} />
       <Card>
         <Toolbar><SearchInput className="w-full sm:w-64" value={q} onChange={setQ} placeholder={t("searchCerts")} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span></Toolbar>
+        <RefreshError res={list} className="m-3" />
         {list.loading ? <TableSkeleton cols={5} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.length ? (
           <EmptyState icon={ShieldCheck} title={t("noCerts")} description={t("noCertsDesc")} action={can ? <div className="flex gap-2"><Button onClick={openUpload}><Upload className="h-4 w-4" />{t("uploadCert")}</Button><Button variant="primary" onClick={openAcme}><Sparkles className="h-4 w-4" />{t("issueAcme")}</Button></div> : undefined} />
         ) : !rows.length ? <EmptyState icon={ShieldCheck} title={t("noResults")} description={t("noResultsDesc")} /> : (

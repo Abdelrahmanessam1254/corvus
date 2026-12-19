@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Eye, Gauge, Pencil, Plus, Trash2 } from "lucide-react";
 import { api, type RateLimit } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
 import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
@@ -79,6 +79,7 @@ export default function RateLimits() {
       <Card>
         {list.missing ? <ComingSoon icon={Gauge} /> : (<>
           <Toolbar><SearchInput className="w-full sm:w-64" value={q} onChange={setQ} placeholder={t("searchRateLimits")} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: filtered.length })}</span></Toolbar>
+          <RefreshError res={list} className="m-3" />
           {list.loading ? <TableSkeleton cols={5} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.length ? (
             <EmptyState icon={Gauge} title={t("noRateLimits")} description={t("noRateLimitsDesc")} action={can ? <Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addRateLimit")}</Button> : undefined} />
           ) : !filtered.length ? <EmptyState icon={Gauge} title={t("noResults")} description={t("noResultsDesc")} /> : (

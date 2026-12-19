@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Copy, KeyRound, LogIn, LogOut, Pencil, Plus, ShieldAlert, ShieldOff, Trash2, UsersRound, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { api, type SigninGroup, type SigninUser } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
 import { SortTh } from "../components/hosts";
 import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
@@ -112,6 +112,7 @@ export default function SigninUsers() {
       <Card>
         {users.missing ? <ComingSoon icon={LogIn} /> : (<>
           <Toolbar><SearchInput className="w-full sm:w-72" value={q} onChange={setQ} placeholder={t("siSearch")} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span></Toolbar>
+          <RefreshError res={users} className="m-3" />
           {users.loading ? <TableSkeleton cols={6} /> : users.error && !users.data ? <div className="p-4"><ErrorBox error={users.error} /></div> : !users.data?.length ? (
             <EmptyState icon={LogIn} title={t("siNoUsers")} description={t("siNoUsersDesc")} action={addUser} />
           ) : !rows.length ? <EmptyState icon={LogIn} title={t("noResults")} description={t("noResultsDesc")} /> : (
@@ -156,6 +157,7 @@ export default function SigninUsers() {
       {!groups.missing && (
         <Card className="mt-4">
           <CardHeader icon={UsersRound} title={t("siGroupsTitle")} description={t("siGroupsDesc")} actions={groups.data?.length ? addGroup : undefined} />
+          <RefreshError res={groups} className="m-3" />
           {groups.loading ? <TableSkeleton cols={3} rows={3} /> : groups.error && !groups.data ? <div className="p-4"><ErrorBox error={groups.error} /></div> : !groups.data?.length ? (
             <EmptyState icon={UsersRound} title={t("siNoGroups")} description={t("siNoGroupsDesc")} action={addGroup} />
           ) : (

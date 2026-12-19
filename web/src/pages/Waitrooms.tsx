@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Eye, Globe, Pencil, Plus, Power, PowerOff, Trash2, Users } from "lucide-react";
 import { api, type ProxyHost, type Waitroom } from "../api";
 import { RadialGauge } from "../components/charts";
-import { ErrorBox, PageHeader, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, useSubmit } from "../components/common";
 import { ProxyHostDeleteDialog } from "../components/ProxyHostDeleteDialog";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, Skeleton } from "../components/ui/display";
@@ -62,6 +62,7 @@ export default function Waitrooms() {
   return (
     <>
       <PageHeader title={t("navRooms")} description={t("roomsDesc")} actions={can && <Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addRoom")}</Button>} />
+      <RefreshError res={rooms} className="mb-4" />
 
       {rooms.loading ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-52 rounded-xl" />)}</div>

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Activity, Copy, KeySquare, Lock, Plus, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
 import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, CodeBlock, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
@@ -77,6 +77,7 @@ export default function ApiTokens() {
       <Card>
         {list.missing ? <ComingSoon icon={KeySquare} /> : (<>
           <Toolbar><SearchInput className="w-full sm:w-72" value={q} onChange={setQ} placeholder={t("searchTokens")} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span></Toolbar>
+          <RefreshError res={list} className="m-3" />
           {list.loading ? <TableSkeleton cols={6} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.length ? (
             <EmptyState icon={KeySquare} title={t("noTokens")} description={t("noTokensDesc")} action={addBtn} />
           ) : !rows.length ? <EmptyState icon={KeySquare} title={t("noResults")} description={t("noResultsDesc")} /> : (

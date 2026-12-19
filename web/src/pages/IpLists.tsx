@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, ChevronDown, Eye, Link2, ListChecks, Pencil, Plus, RefreshCw, Search, Sparkles, Trash2, XCircle } from "lucide-react";
 import { ApiError, api, type IpList, type IpListCheck, type IpListEntries, type ListKind } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit, withVersion } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit, withVersion } from "../components/common";
 import { ErrorHint, useErrorToast, useHintToast } from "../components/ErrorHint";
 import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
@@ -141,6 +141,7 @@ export default function IpLists() {
       <Card>
         {list.missing ? <ComingSoon icon={ListChecks} /> : (<>
           <Toolbar><SearchInput className="w-full sm:w-64" value={q} onChange={setQ} placeholder={t("searchIpLists")} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: filtered.length })}</span></Toolbar>
+          <RefreshError res={list} className="m-3" />
           {list.loading ? <TableSkeleton cols={4} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.length ? (
             <EmptyState icon={ListChecks} title={t("noIpLists")} description={t("noIpListsDesc")} action={can ? <Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addIpList")}</Button> : undefined} />
           ) : !filtered.length ? <EmptyState icon={ListChecks} title={t("noResults")} description={t("noResultsDesc")} /> : (

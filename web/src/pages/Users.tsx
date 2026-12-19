@@ -3,7 +3,7 @@ import { Copy, KeyRound, Link2Off, Lock, Pencil, Plus, ShieldOff, Trash2, UserCh
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { api, ApiError, type User } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
 import { errorText } from "../components/ErrorHint";
 import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
@@ -106,6 +106,7 @@ export default function Users() {
       <Card>
         {list.missing ? <ComingSoon icon={UsersIcon} /> : (<>
           <Toolbar><SearchInput className="w-full sm:w-72" value={q} onChange={setQ} placeholder={t("searchUsers")} /><span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: rows.length })}</span></Toolbar>
+          <RefreshError res={list} className="m-3" />
           {list.loading ? <TableSkeleton cols={6} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !list.data?.length ? (
             <EmptyState icon={UsersIcon} title={t("noUsers")} description={t("noUsersDesc")} action={<Button variant="primary" onClick={() => open()}><Plus className="h-4 w-4" />{t("addUser")}</Button>} />
           ) : !rows.length ? <EmptyState icon={UsersIcon} title={t("noResults")} description={t("noResultsDesc")} /> : (

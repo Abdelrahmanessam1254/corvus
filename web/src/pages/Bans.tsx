@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Ban, Copy, Lock, Plus, Save, ShieldOff } from "lucide-react";
 import { api } from "../api";
-import { ErrorBox, PageHeader, Toolbar, useSubmit } from "../components/common";
+import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, TableSkeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, SearchInput, Select, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
@@ -151,6 +151,7 @@ export default function Bans() {
             <SearchInput className="w-full sm:w-64" value={q} onChange={setQ} placeholder={t("searchBans")} />
             <span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: filtered.length })}</span>
           </Toolbar>
+          <RefreshError res={bans} className="m-3" />
           {perm.error != null && <div className="px-4 pb-3"><ErrorBox error={perm.error} /></div>}
           {bans.loading ? <TableSkeleton cols={6} rows={4} /> : bans.error && !bans.data ? <div className="p-4"><ErrorBox error={bans.error} /></div> : !bans.data?.length ? (
             <EmptyState icon={Ban} title={t("noBans")} description={t("noBansDesc")} />
