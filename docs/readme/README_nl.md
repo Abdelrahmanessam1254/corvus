@@ -85,6 +85,7 @@ Go-controlplane, React-console) die een **bestaande NPM-installatie kan importer
 
 **Proxy & TLS**
 - Proxyhosts met wildcards, WebSocket en andere upgrades (bijv. Headscale), HTTP/2, afgedwongen HTTPS en eigen Nginx-snippets (ook voor [gRPC-diensten](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
+- HTTP/3 (QUIC) per proxyhost, standaard uit: vereist een certificaat en UDP 443 gepubliceerd naast TCP 443 ([documentatie](https://corvusgateway.org/docs/proxy/http3/))
 - Meerdere backends per proxyhost: verzoeken worden round-robin verdeeld, een falende backend wordt 30 seconden overgeslagen (passieve failover)
 - Pagina's zonder backend: een proxyhost kan een 'binnenkort'-, onderhouds- of geparkeerde pagina (of je eigen HTML) tonen met de status die je kiest, inclusief alle bescherming; eigen locaties blijven doorsturen (bijv. `/api` tijdens onderhoud)
 - Notities bij hosts en streams, zodat je weet waar elk ervan voor dient (doorzoekbaar)
@@ -97,7 +98,7 @@ Go-controlplane, React-console) die een **bestaande NPM-installatie kan importer
 - Onbekende hostnamen krijgen een 404-pagina, een gesloten verbinding of een doorverwijzing: jij kiest
 - Echt client-IP achter Cloudflare, vertrouwde proxy's of het PROXY protocol (FRP, HAProxy, load balancers); optionele wachtwoordbeveiliging per host
 - Voorinstellingen voor beveiligingsheaders per host (basis / strikt: nosniff, frame- en referrer-policy, CSP in report-only, cookievlaggen HttpOnly/SameSite/Secure), zonder te overschrijven wat de applicatie al stuurt
-- Gzip-compressie van tekstantwoorden (standaard aan), en per host een limiet voor uploadgrootte en een upstream-time-out
+- Compressie van tekstantwoorden met gzip (standaard aan), en met Brotli en Zstandard als je ze inschakelt (`CORVUS_COMPRESSION`); per host een limiet voor uploadgrootte en een upstream-time-out
 - Elke wijziging wordt gecontroleerd met `openresty -t`, atomisch toegepast en kan worden teruggedraaid
 - De console laat zien wanneer er een nieuwe Corvus-release is, met een link naar de release notes (uit te schakelen)
 
@@ -110,7 +111,11 @@ Go-controlplane, React-console) die een **bestaande NPM-installatie kan importer
 - Inspectie van de request body voor JSON, formulieren en multipart (loggen of blokkeren)
 - **Virtuele patches** met één klik voor recente CVE's (React2Shell, wp2shell, PHP-CGI, Vite, n8n …)
 - Beheerde signatuurupdates, alleen geaccepteerd als ze ondertekend en nieuwer zijn (geen manipulatie, geen downgrade)
-- Automatische IP-blokkades voor herhaalde overtreders, met escalatie en uitzonderingen; optioneel directe blokkades bij slecht gedrag (te veel 4xx-antwoorden per IP en site)
+- Automatische IP-blokkades voor herhaalde overtreders, met escalatie en uitzonderingen, ook afgedwongen op TCP/UDP-streams; optioneel directe blokkades bij slecht gedrag (te veel 4xx-antwoorden per IP en site)
+- Gedragsscenario's: blokkeer clients die veel niet-bestaande paden opvragen of naar gevoelige bestanden zoeken (`/.env`, `/.git/config` …); ze beginnen in simulatie, zodat je eerst ziet wie geblokkeerd zou worden ([documentatie](https://corvusgateway.org/docs/security/behaviour/))
+- Geverifieerde zoekmachines en monitoringdiensten (Googlebot, Bingbot, UptimeRobot …) komen door de aanvalsmodus; clients die alleen hun User-Agent lenen, kun je loggen, laten controleren of blokkeren ([documentatie](https://corvusgateway.org/docs/security/bots/))
+- Beveiligingsuitzonderingen voor fout-positieven: sla één detectie, een categorie, de controle of de wachtrij over voor gekozen hosts, paden of adressen, met een reden, een vervaldatum en een audittrail ([documentatie](https://corvusgateway.org/docs/security/exceptions/))
+- Het verzoeklog laat zien waarom een verzoek is geweigerd, stelt de smalste uitzondering voor die het zou doorlaten en toont vooraf wat die uitzondering de afgelopen 7 dagen zou hebben veranderd
 - Snelheidslimieten met een proefmodus; blokkeren van exploitpaden direct ingebouwd
 - Aanmeldpagina vóór elke proxyhost: één gedeelde pincode, of aanmeldgebruikers in groepen met optionele tweestapsverificatie ([documentatie](https://corvusgateway.org/docs/security/login-page/))
 
@@ -124,7 +129,7 @@ Go-controlplane, React-console) die een **bestaande NPM-installatie kan importer
 - Zoeken in het verzoeklog en export naar CSV/JSON, beveiligingsgebeurtenissen, blijvende geschiedenis met bewaartermijn en logrotatie
 - Verkeersbronnen in het verzoeklog zonder geheimen te lekken (alleen referrer-origin en UTM-waarden) en export in het nginx-formaat 'combined' voor bezoekersstatistieken met GoAccess
 - Meldingen naar Slack, Mattermost, Discord, Teams, Telegram of ondertekende webhooks
-- Prometheus `/metrics`
+- Prometheus `/metrics`, en een optionele health-listener (`/healthz`, `/readyz`) voor loadbalancers, keepalived en healthchecks van containers
 
 **Beheer**
 - Rollen, MFA (TOTP + herstelcodes), OIDC-single-sign-on, API-tokens, beheerdersherstel via de opdrachtregel (`reset-admin`)

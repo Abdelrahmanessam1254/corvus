@@ -57,7 +57,7 @@ who want a web console and the protection in one container. See
 ### Does Corvus replace fail2ban or CrowdSec?
 
 For web traffic through Corvus, mostly yes: it bans IPs that keep attacking by itself, from its own
-detections, with escalating ban times and exempt networks, and needs no log parsing. CrowdSec adds
+detections and [behaviour scenarios](security/behaviour.md) (path probing, sensitive-file sweeps), with escalating ban times and exempt networks, and needs no log parsing. CrowdSec adds
 something Corvus does not have: a shared blocklist built from many users' reports. You can load
 external blocklists into Corvus [IP lists](security/ip-lists.md), and fail2ban or CrowdSec are still
 the right tools for SSH and other non-web services.
@@ -87,6 +87,21 @@ With a challenge the browser solves on its own: a small JavaScript proof-of-work
 check. It needs no CAPTCHA provider and no third-party service. Visitors who pass get a signed cookie
 and are not asked again for 24 hours by default. See
 [Challenge & under attack](security/challenge.md).
+
+### Does under attack mode keep search engines out?
+
+No. Googlebot, Bingbot, Applebot, DuckDuckBot, UptimeRobot and Pingdom pass the under-attack
+challenge when their User-Agent and their address both match the networks their operators publish.
+A client that only borrows their User-Agent is challenged like anyone else, and you can have such
+clients logged, or blocked outright. See [Verified bots](security/bots.md).
+
+### A legitimate request was blocked. What do I do?
+
+Open the request in **Traffic → Request logs**, or paste the reference from the block page. The
+**Decision** panel says what refused it. When an exception can help, **Create exception…** suggests
+one that skips only that check for that host, path and method, and previews what it would have let
+through over the last 7 days. Check the preview before saving: anyone can trigger a block and report
+it as a false positive. See [Security exceptions](security/exceptions.md#from-a-request).
 
 ### Why is a client listed as would-ban?
 
@@ -167,6 +182,12 @@ manage users, tokens or backups, which need a browser session. A viewer token is
 `/metrics` with Prometheus. See [HTTP API](reference/api.md),
 [API tokens](operations/users.md#api-tokens) and [Prometheus](operations/traffic.md#prometheus).
 
+### Does Corvus support HTTP/3?
+
+Yes, per proxy host and off by default: switch on **HTTP/3** in the host's TLS section and publish
+UDP 443 next to TCP 443. Hosts without it keep serving HTTP/1.1 and HTTP/2 over TLS. See
+[HTTP/3](proxy/http3.md).
+
 ## What Corvus does not do
 
 ### Does Corvus work as a Kubernetes ingress or read Docker labels?
@@ -174,12 +195,6 @@ manage users, tokens or backups, which need a browser session. A viewer token is
 No. Corvus is configured in its web console or through its HTTP API, not from Kubernetes resources or
 Docker labels. If you want routes to appear automatically from container labels, Traefik or Caddy
 with a Docker plugin fit better.
-
-### Does Corvus support HTTP/3?
-
-Yes, per proxy host and off by default: switch on **HTTP/3** in the host's TLS section and publish
-UDP 443 next to TCP 443. Hosts without it keep serving HTTP/1.1 and HTTP/2 over TLS. See
-[HTTP/3](proxy/http3.md).
 
 ### Can Corvus add a login (single sign-on) in front of my apps?
 

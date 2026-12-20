@@ -14,8 +14,9 @@ AppSec component, HTTP requests), detects attacks and decides which IPs to ban; 
 is the **community blocklist**, built from reports by many installations.
 
 Corvus does detection and enforcement **inside the proxy**: it blocks attack requests when they
-arrive and [bans IPs that keep attacking](../security/bans.md), without log parsing or a separate
-service.
+arrive, [bans IPs that keep attacking](../security/bans.md), and bans clients whose requests together
+look like a scan ([behaviour scenarios](../security/behaviour.md): path probing, sensitive-file
+sweeps), without log parsing or a separate service.
 
 ## Use CrowdSec if
 
@@ -28,7 +29,9 @@ service.
 
 - You want **bans and a WAF without another service** to install, configure and update.
 - You want to see the **why** of each block in the same console:
-  [security events and request logs](../operations/traffic.md), with [alerts](../operations/alerts.md).
+  [security events and request logs](../operations/traffic.md), with [alerts](../operations/alerts.md),
+  and turn a false positive into a [security exception](../security/exceptions.md#from-a-request)
+  from the request itself.
 - You also want rate limits, a [browser challenge](../security/challenge.md) and a
   [waiting room](../access-queue.md) for your web services.
 

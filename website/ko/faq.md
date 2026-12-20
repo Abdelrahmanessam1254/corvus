@@ -56,7 +56,7 @@ BunkerWeb이나 SafeLine, 커뮤니티 차단 목록이 필요하다면 어떤 �
 ### Corvus가 fail2ban이나 CrowdSec을 대체하나요?
 
 Corvus를 지나는 웹 트래픽에 대해서는 대부분 그렇습니다. 공격을 반복하는 IP를 Corvus가 자체
-탐지 결과를 바탕으로 스스로 차단하고, 차단 시간을 점점 늘리며, 예외 네트워크를 지원하고, 로그를
+탐지 결과와 [행동 시나리오](security/behaviour.md)(경로 탐색, 민감한 파일 훑기)를 바탕으로 스스로 차단하고, 차단 시간을 점점 늘리며, 예외 네트워크를 지원하고, 로그를
 파싱할 필요가 없습니다. CrowdSec에는 Corvus에 없는 것이 하나 있습니다. 많은 사용자의 신고로
 만들어지는 공유 차단 목록입니다. 외부 차단 목록은 Corvus의 [IP 목록](security/ip-lists.md)에
 불러올 수 있으며, SSH를 비롯해 웹이 아닌 서비스에는 여전히 fail2ban이나 CrowdSec이 알맞은
@@ -86,6 +86,21 @@ paranoia level까지 포함한 OWASP CRS 전체가 필요하다면 BunkerWeb이�
 브라우저가 스스로 푸는 챌린지를 씁니다. 작은 JavaScript 작업 증명이나 쿠키 확인입니다. CAPTCHA
 업체도 외부 서비스도 필요 없습니다. 통과한 방문자는 서명된 쿠키를 받고, 기본값으로 24시간 동안
 다시 챌린지를 받지 않습니다. [챌린지와 공격 대응 모드](security/challenge.md)를 참고하세요.
+
+### 공격 대응 모드를 켜면 검색 엔진이 막히나요? { #does-under-attack-mode-keep-search-engines-out }
+
+아니요. Googlebot, Bingbot, Applebot, DuckDuckBot, UptimeRobot, Pingdom은 User-Agent와 주소가 모두
+운영사가 공개한 대역과 맞으면 공격 대응 모드의 챌린지를 통과합니다. User-Agent만 흉내 낸 클라이언트는
+다른 방문자처럼 챌린지를 받으며, 이런 클라이언트를 기록하거나 아예 차단하도록 정할 수도 있습니다.
+[확인된 봇](security/bots.md)을 참고하세요.
+
+### 정상 요청이 차단되었습니다. 어떻게 하나요? { #a-legitimate-request-was-blocked-what-do-i-do }
+
+**트래픽 → 요청 로그**에서 요청을 펼치거나, 차단 페이지의 참조 ID를 붙여 넣으세요. **판정** 칸에
+무엇이 그 요청을 거부했는지 나옵니다. 예외로 풀 수 있는 경우에는 **예외 만들기…**가 그 호스트, 경로,
+메서드에서 그 검사만 건너뛰는 예외를 제안하고, 그 예외가 지난 7일 동안 무엇을 통과시켰을지 미리
+보여 줍니다. 저장하기 전에 미리보기를 확인하세요. 누구나 일부러 차단을 일으킨 뒤 오탐이라고 알릴 수
+있습니다. [보안 예외](security/exceptions.md#from-a-request)를 참고하세요.
 
 ### 클라이언트가 '차단할 뻔함'으로 표시되는 이유는? { #why-is-a-client-listed-as-would-ban }
 
@@ -168,6 +183,12 @@ DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC
 [API 토큰](operations/users.md#api-tokens), [Prometheus](operations/traffic.md#prometheus)를
 참고하세요.
 
+### Corvus는 HTTP/3를 지원하나요?
+
+네, 프록시 호스트별로 지원하며 기본값은 꺼짐입니다. 호스트의 TLS 섹션에서 **HTTP/3**를 켜고, TCP 443과 함께
+UDP 443을 게시하세요. 켜지 않은 호스트는 지금처럼 TLS 위의 HTTP/1.1과 HTTP/2로 제공합니다.
+[HTTP/3](proxy/http3.md)를 참고하세요.
+
 ## Corvus가 하지 않는 일
 
 ### Corvus는 Kubernetes ingress로 동작하거나 Docker 라벨을 읽나요?
@@ -175,12 +196,6 @@ DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC
 아니요. Corvus는 웹 콘솔이나 HTTP API로 설정하며, Kubernetes 리소스나 Docker 라벨로 설정하지
 않습니다. 컨테이너 라벨만으로 경로가 자동으로 생기기를 원한다면 Traefik이나 Docker 플러그인을
 붙인 Caddy가 더 잘 맞습니다.
-
-### Corvus는 HTTP/3를 지원하나요?
-
-네, 프록시 호스트별로 지원하며 기본값은 꺼짐입니다. 호스트의 TLS 섹션에서 **HTTP/3**를 켜고, TCP 443과 함께
-UDP 443을 게시하세요. 켜지 않은 호스트는 지금처럼 TLS 위의 HTTP/1.1과 HTTP/2로 제공합니다.
-[HTTP/3](proxy/http3.md)를 참고하세요.
 
 ### Corvus로 앱 앞에 로그인(SSO)을 붙일 수 있나요?
 

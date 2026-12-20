@@ -51,6 +51,7 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 
 **代理与 TLS**
 - 代理主机支持通配符、WebSocket 及其他协议升级（如 Headscale）、HTTP/2、强制 HTTPS 以及自定义 Nginx 片段（也适用于 [gRPC 服务](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)）
+- 按代理主机启用的 HTTP/3（QUIC），默认关闭：需要证书，并且除 TCP 443 外还要发布 UDP 443（[文档](https://corvusgateway.org/docs/proxy/http3/)）
 - 每个代理主机可配置多个后端：请求以轮询方式分配，失败的后端跳过 30 秒（被动故障转移）
 - 无需后端的页面：代理主机可以按所选状态码返回即将推出、维护或停放域名页面（或自定义 HTML），各项防护照常生效；自定义位置继续转发（例如维护期间的 `/api`）
 - 为主机和流添加备注，记下每一项的用途（可搜索）
@@ -63,7 +64,7 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 - 未知主机名可选择返回 404 页面、关闭连接或重定向
 - 在 Cloudflare、受信任代理或 PROXY protocol（FRP、HAProxy、负载均衡器）之后获取真实客户端 IP；可按主机启用密码保护
 - 按主机设置安全响应头预设（基础 / 严格：nosniff、frame 与 referrer 策略、仅报告的 CSP、HttpOnly/SameSite/Secure Cookie 标志），绝不覆盖应用自身已发送的响应头
-- 文本响应的 Gzip 压缩（默认开启），以及按主机设置的上传大小限制和上游超时
+- 文本响应压缩：gzip（默认开启），手动开启后也可使用 Brotli 和 Zstandard（`CORVUS_COMPRESSION`），以及按主机设置的上传大小限制和上游超时
 - 每次变更都会通过 `openresty -t` 验证，原子化应用，并且可以回滚
 - 有新的 Corvus 版本发布时，控制台会提示并链接到发布说明（可关闭）
 
@@ -76,7 +77,11 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 - 对 JSON、表单和 multipart 请求体进行检测（记录或拦截）
 - 针对近期 CVE（React2Shell、wp2shell、PHP-CGI、Vite、n8n 等）的一键**虚拟补丁**
 - 托管特征库更新，仅接受已签名且版本更新的内容（防篡改、防降级）
-- 对屡次攻击的 IP 自动封禁，支持逐级升级与豁免；可选对不良行为立即封禁（同一 IP 在同一站点产生过多 4xx 响应）
+- 对屡次攻击的 IP 自动封禁，支持逐级升级与豁免，也作用于 TCP/UDP 流转发；可选对不良行为立即封禁（同一 IP 在同一站点产生过多 4xx 响应）
+- 行为场景：封禁连续请求大量不存在路径或搜寻敏感文件（`/.env`、`/.git/config` …）的客户端；场景先以模拟模式运行，可以先看到哪些客户端会被封禁（[文档](https://corvusgateway.org/docs/security/behaviour/)）
+- 经过验证的搜索引擎和监控服务（Googlebot、Bingbot、UptimeRobot …）在遭受攻击模式下可直接通过；对仅冒用其 User-Agent 的客户端，可选择记录、质询或拦截（[文档](https://corvusgateway.org/docs/security/bots/)）
+- 用于误报的安全例外：针对选定的主机、路径或地址跳过单项检测、某个类别、质询或访问排队等，并附带原因、到期时间和审计记录（[文档](https://corvusgateway.org/docs/security/exceptions/)）
+- 请求日志会说明请求为何被拒绝，建议能放行它的范围最小的例外，并预先显示该例外在过去 7 天内会带来哪些变化
 - 带演练（dry-run）模式的速率限制；开箱即用的漏洞利用路径拦截
 - 代理主机前的登录页：一个共享 PIN，或按组管理的登录用户及可选的两步验证（[文档](https://corvusgateway.org/docs/security/login-page/)）
 
@@ -90,7 +95,7 @@ Corvus 不是 Nginx Proxy Manager 的分支。它是全新的实现（OpenResty 
 - 请求日志搜索与 CSV/JSON 导出、安全事件、带保留期限的持久化历史记录和日志轮转
 - 在请求日志中记录流量来源且不泄露机密（仅 Referrer 来源和 UTM 值），并可导出 nginx combined 格式，用 GoAccess 生成访客统计
 - 告警可发送至 Slack、Mattermost、Discord、Teams、Telegram 或带签名的 webhook
-- Prometheus `/metrics`
+- Prometheus `/metrics`，以及可选的健康检查监听器（`/healthz`、`/readyz`），供负载均衡器、keepalived 和容器健康检查使用
 
 **管理**
 - 角色、MFA（TOTP + 恢复码）、OIDC 单点登录、API 令牌、通过命令行恢复管理员(`reset-admin`)

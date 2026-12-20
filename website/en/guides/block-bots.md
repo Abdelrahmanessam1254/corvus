@@ -45,12 +45,14 @@ In [Corvus](../index.md) these layers are settings, not scripts:
 |---|---|
 | Exploit paths and payloads | On for every new host: Proxy host → *Protection* ([how it works](../security/index.md)) |
 | Ban repeat offenders | [Automatic bans](../security/bans.md#automatic-bans), with *Also ban suspected scanners* for 404 floods |
+| Scans spread over several requests | [Behaviour scenarios](../security/behaviour.md) for path probing and sensitive-file sweeps, simulating first |
 | Rate limits | [Per host](../security/bans.md#rate-limits) |
 | User-Agent, IP lists, countries | [Security rules](../security/rules.md) and [lists](../security/ip-lists.md), with presets for bad-bot User-Agents and Tor exit nodes |
 | Challenge | [Challenge rule or under attack mode](../security/challenge.md), no third-party service |
+| Real and fake search engines | [Verified bots](../security/bots.md): Googlebot, Bingbot and uptime monitors pass under attack mode; clients that only use their User-Agent can be challenged or blocked |
 
 The [traffic monitor](../operations/traffic.md) shows each block and its reason, so you can check
-for false positives, and [alerts](../operations/alerts.md) tell you about repeated attack sources.
+for false positives and fix them with a [security exception](../security/exceptions.md#from-a-request), and [alerts](../operations/alerts.md) tell you about repeated attack sources.
 
 ## Without Corvus
 

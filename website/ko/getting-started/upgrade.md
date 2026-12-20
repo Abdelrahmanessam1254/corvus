@@ -54,7 +54,7 @@ docker compose up -d
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
 - **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
 
-## 1.11.0 이후 버전 참고 사항 { #notes-after-1-11 }
+## 1.12.0 참고 사항 { #notes-1-12 }
 
 - **새 DNS-01 업체**: [Amazon Route 53](../proxy/certificates.md#amazon-route-53),
   [Google Cloud DNS](../proxy/certificates.md#google-cloud-dns),

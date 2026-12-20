@@ -65,6 +65,7 @@ Go-Steuerungsebene, React-Konsole), die ein **bestehendes NPM-Setup importieren*
 
 **Proxy & TLS**
 - Proxy-Hosts mit Wildcards, WebSocket und anderen Upgrades (z. B. Headscale), HTTP/2, erzwungenem HTTPS und benutzerdefinierten Nginx-Snippets (auch für [gRPC-Dienste](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
+- HTTP/3 (QUIC) pro Proxy-Host, standardmäßig aus: benötigt ein Zertifikat, und UDP 443 muss neben TCP 443 veröffentlicht sein ([Doku](https://corvusgateway.org/docs/proxy/http3/))
 - Mehrere Backends pro Proxy-Host: Anfragen reihum (Round-Robin) verteilt, ein ausgefallenes Backend wird 30 Sekunden übersprungen (passives Failover)
 - Seiten ohne Backend: ein Proxy-Host kann eine „Demnächst“-, Wartungs- oder Parkseite (oder eigenes HTML) mit wählbarem Status ausliefern, alle Schutzfunktionen inklusive; eigene Locations leiten weiter (z. B. `/api` während der Wartung)
 - Notizen zu Hosts und Streams, damit klar bleibt, wofür jeder da ist (durchsuchbar)
@@ -77,7 +78,7 @@ Go-Steuerungsebene, React-Konsole), die ein **bestehendes NPM-Setup importieren*
 - Unbekannte Hostnamen erhalten wahlweise eine 404-Seite, eine geschlossene Verbindung oder eine Weiterleitung
 - Echte Client-IP hinter Cloudflare, vertrauenswürdigen Proxys oder per PROXY protocol (FRP, HAProxy, Load Balancer); optionaler Passwortschutz pro Host
 - Voreinstellungen für Sicherheits-Header pro Host (Basis / Streng: nosniff, Frame- und Referrer-Policy, CSP im Report-Only-Modus, Cookie-Flags HttpOnly/SameSite/Secure), ohne zu überschreiben, was die Anwendung bereits sendet
-- Gzip-Komprimierung von Textantworten (standardmäßig an) sowie Upload-Größenlimit und Upstream-Timeout pro Host
+- Komprimierung von Textantworten mit gzip (standardmäßig an) sowie mit Brotli und Zstandard, wenn Sie sie einschalten (`CORVUS_COMPRESSION`); Upload-Größenlimit und Upstream-Timeout pro Host
 - Jede Änderung wird mit `openresty -t` geprüft, atomar angewendet und kann zurückgerollt werden
 - Die Konsole zeigt an, wenn eine neue Corvus-Version erschienen ist, mit Link zu den Versionshinweisen (abschaltbar)
 
@@ -90,7 +91,11 @@ Go-Steuerungsebene, React-Konsole), die ein **bestehendes NPM-Setup importieren*
 - Prüfung des Request-Bodys für JSON-, Formular- und Multipart-Inhalte (protokollieren oder blockieren)
 - **Virtuelle Patches** per Klick für aktuelle CVEs (React2Shell, wp2shell, PHP-CGI, Vite, n8n …)
 - Verwaltete Signatur-Updates, die nur akzeptiert werden, wenn sie signiert und neuer sind (keine Manipulation, kein Downgrade)
-- Automatische IP-Sperren für Wiederholungstäter, mit Eskalation und Ausnahmen; optional sofortige Sperren bei auffälligem Verhalten (zu viele 4xx-Antworten pro IP und Website)
+- Automatische IP-Sperren für Wiederholungstäter, mit Eskalation und Ausnahmen, auch auf TCP/UDP-Streams durchgesetzt; optional sofortige Sperren bei auffälligem Verhalten (zu viele 4xx-Antworten pro IP und Website)
+- Verhaltensszenarien: Clients sperren, die viele nicht vorhandene Pfade abfragen oder nach sensiblen Dateien suchen (`/.env`, `/.git/config` …); sie starten im Simulationsmodus, sodass Sie zuerst sehen, wer gesperrt würde ([Doku](https://corvusgateway.org/docs/security/behaviour/))
+- Verifizierte Suchmaschinen und Monitoring-Dienste (Googlebot, Bingbot, UptimeRobot …) kommen durch den Angriffsmodus; Clients, die sich nur mit ihrem User-Agent ausgeben, lassen sich protokollieren, mit einer Challenge prüfen oder blockieren ([Doku](https://corvusgateway.org/docs/security/bots/))
+- Sicherheitsausnahmen für Fehlalarme: eine einzelne Erkennung, eine Kategorie, die Challenge oder die Zugriffswarteschlange für ausgewählte Hosts, Pfade oder Adressen überspringen, mit Begründung, Ablaufdatum und Audit-Protokoll ([Doku](https://corvusgateway.org/docs/security/exceptions/))
+- Das Request-Log zeigt, warum eine Anfrage abgewiesen wurde, schlägt die engste Ausnahme vor, die sie durchlassen würde, und zeigt vorab, was diese Ausnahme in den letzten 7 Tagen geändert hätte
 - Ratenbegrenzungen mit Dry-Run-Modus; Blockierung von Exploit-Pfaden ab Werk
 - Anmeldeseite vor jedem Proxy-Host: eine gemeinsame PIN oder Anmeldebenutzer in Gruppen mit optionaler Zwei-Faktor-Anmeldung ([Doku](https://corvusgateway.org/docs/security/login-page/))
 
@@ -104,7 +109,7 @@ Go-Steuerungsebene, React-Konsole), die ein **bestehendes NPM-Setup importieren*
 - Suche im Request-Log und CSV/JSON-Export, Sicherheitsereignisse, persistente Historie mit Aufbewahrung und Log-Rotation
 - Traffic-Herkunft im Request-Log ohne preisgegebene Geheimnisse (nur Referrer-Origin und UTM-Werte) und Export im nginx-Format „combined“ für Besucherstatistiken mit GoAccess
 - Alarme an Slack, Mattermost, Discord, Teams, Telegram oder signierte Webhooks
-- Prometheus-`/metrics`
+- Prometheus-`/metrics` und ein optionaler Health-Listener (`/healthz`, `/readyz`) für Load Balancer, keepalived und Container-Healthchecks
 
 **Administration**
 - Rollen, MFA (TOTP + Wiederherstellungscodes), OIDC-Single-Sign-On, API-Tokens, Admin-Wiederherstellung per Befehlszeile (`reset-admin`)

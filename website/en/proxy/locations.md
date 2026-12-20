@@ -22,7 +22,7 @@ Open a proxy host and expand **Custom locations** in the form, then click **Add 
 
 - **Protection carries over.** Every location keeps the host's security rules, bans, exploit and body
   inspection, "under attack" mode, rate limit, password protection or login page and access queue, as well as its
-  upload limit, timeout and gzip setting.
+  upload limit, timeout and compression setting.
 - A location `/` replaces the host's forward target.
 - `/__corvus` and `/.well-known/acme-challenge` are reserved.
 - Up to 50 locations per host.

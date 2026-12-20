@@ -226,9 +226,11 @@ LLMS_INTRO = {
     "en": (
         "Corvus AWPG (Active Web Protection Gateway) is a free, open-source (Apache-2.0), self-hosted "
         "reverse proxy with a built-in web application firewall. It is as easy to run as Nginx Proxy "
-        "Manager (web console, proxy hosts, free Let's Encrypt SSL) and adds the security you would "
-        "otherwise bolt on: exploit blocking on by default, security rules (IP, country, path, header, "
-        "User-Agent), automatic IP bans, rate limits, a browser challenge and 'under attack' mode, a "
+        "Manager (web console, proxy hosts, free Let's Encrypt SSL, HTTP/3 per host) and adds the "
+        "security you would otherwise bolt on: exploit blocking on by default, security rules (IP, "
+        "country, path, header, User-Agent), automatic IP bans, behaviour scenarios against path "
+        "probing and sensitive-file sweeps, rate limits, a browser challenge and 'under attack' mode "
+        "that lets verified search engines through, security exceptions for false positives, a "
         "waiting room (access queue) for traffic spikes, a live traffic monitor, request logs and alerts. "
         "One Docker container (OpenResty + Go), amd64 and arm64, console in 9 languages. It can import "
         "an existing Nginx Proxy Manager setup."
@@ -236,8 +238,9 @@ LLMS_INTRO = {
     "ko": (
         "Corvus AWPG(Active Web Protection Gateway)는 웹 방화벽(WAF)을 내장한 무료 오픈소스(Apache-2.0) "
         "셀프 호스팅 리버스 프록시입니다. Nginx Proxy Manager처럼 웹 콘솔에서 프록시 호스트와 무료 "
-        "Let's Encrypt SSL을 설정하고, 기본으로 켜진 공격 차단, 보안 규칙(IP·국가·경로·헤더·User-Agent), "
-        "자동 IP 차단, 요청 속도 제한, 브라우저 확인과 공격 대응 모드, 접속 대기열, 실시간 트래픽 관제, "
+        "Let's Encrypt SSL, 호스트별 HTTP/3를 설정하고, 기본으로 켜진 공격 차단, 보안 규칙(IP·국가·경로·헤더·User-Agent), "
+        "자동 IP 차단, 경로 탐색과 민감한 파일 훑기를 잡는 행동 시나리오, 요청 속도 제한, 브라우저 확인과 "
+        "확인된 검색 엔진은 통과시키는 공격 대응 모드, 오탐을 위한 보안 예외, 접속 대기열, 실시간 트래픽 관제, "
         "요청 로그와 알림을 더했습니다. Docker 컨테이너 하나(OpenResty + Go), amd64·arm64, 콘솔 9개 언어. "
         "기존 Nginx Proxy Manager 설정을 가져올 수 있습니다."
     ),

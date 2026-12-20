@@ -21,10 +21,6 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 
 ## Next
 
-- **HTTP/3 (QUIC)** on proxy hosts, as an option per host. It is the most requested missing
-  feature; it is left out of the build today to keep the attack surface small, so it comes with
-  its own tests, limits and an off switch.
-- **Brotli and Zstandard compression** of responses, next to the existing gzip.
 - **Published comparison benchmarks** with Traefik and plain nginx on the same machine, using the
   existing benchmark workflow.
 - **Translations** of the console reviewed by native speakers (de, es, fr, ja, ru, zh). Started:
@@ -52,8 +48,12 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 - **IP bans on TCP/UDP streams** (1.11.0).
 - **Verified search engines and monitors** pass challenges and under-attack mode; clients that only
   claim to be one are blocked (1.11.0).
+- **HTTP/3 (QUIC)** per proxy host, off by default, and opt-in **Brotli and Zstandard**
+  compression next to gzip (1.12.0).
+- **Why a request was refused:** a decision panel in the request log, with a suggested exception
+  and a preview of its impact on the last 7 days (1.12.0).
 - **Behaviour scenarios** for path probing and sensitive-file sweeps, starting in simulation, and
-  DNS-01 certificates with Route 53, Google Cloud DNS and RFC2136 (next release).
+  DNS-01 certificates with Route 53, Google Cloud DNS and RFC2136 (1.12.0).
 - **Self-hosted apps behind Corvus:** Headscale and other upgrade protocols on WebSocket hosts
   (1.10.13), gRPC services ([guide](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)),
   and guides for Home Assistant and Cloudflare Tunnel.

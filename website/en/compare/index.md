@@ -83,5 +83,8 @@ detection and community blocklists to the proxy you run ([details](crowdsec.md))
   inspection need no setup, rules and challenges are there when you need them.
 - **The parts usually bolted on are one console**: WAF, bans, rate limits, bot challenge, an automatic
   "under attack" mode, a waiting room, live traffic and request logs, alerts.
+- **False positives are fixed where you find them**: the request log says why a request was refused
+  and suggests a narrow [security exception](../security/exceptions.md#from-a-request), with a
+  preview of what it would have let through over the last 7 days.
 - **Easy to try from NPM**: [import](../getting-started/migrate-npm.md) your NPM setup without
   changing NPM.

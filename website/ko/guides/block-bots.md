@@ -45,11 +45,14 @@ keywords: [봇 차단, 취약점 스캐너 차단, 무차별 대입 공격 방�
 |---|---|
 | 공격 경로와 페이로드 | 새 호스트마다 켜져 있음: 프록시 호스트 → *보호* ([동작 방식](../security/index.md)) |
 | 반복하는 IP 차단 | [자동 차단](../security/bans.md#automatic-bans), 404 폭주에는 *스캐너 의심 IP도 차단* |
+| 여러 요청에 걸친 스캔 | 경로 탐색과 민감한 파일 훑기를 잡는 [행동 시나리오](../security/behaviour.md), 먼저 시뮬레이션으로 시작 |
 | Rate Limit | [호스트별](../security/bans.md#rate-limits) |
 | User-Agent, IP 목록, 국가 | [보안 규칙](../security/rules.md)과 [목록](../security/ip-lists.md), 악성 봇 User-Agent와 Tor 출구 노드 프리셋 제공 |
 | 챌린지 | [챌린지 규칙 또는 공격 대응 모드](../security/challenge.md), 외부 서비스 불필요 |
+| 진짜 검색 엔진과 가짜 검색 엔진 | [확인된 봇](../security/bots.md): Googlebot, Bingbot, 업타임 모니터는 공격 대응 모드를 통과하고, User-Agent만 흉내 낸 클라이언트에는 챌린지를 보내거나 차단할 수 있음 |
 
-[트래픽 관제](../operations/traffic.md)는 차단마다 그 이유를 보여 주므로 오탐을 확인할 수 있고,
+[트래픽 관제](../operations/traffic.md)는 차단마다 그 이유를 보여 주므로 오탐을 확인하고
+[보안 예외](../security/exceptions.md#from-a-request)로 고칠 수 있으며,
 [알림](../operations/alerts.md)은 반복되는 공격 출처를 알려 줍니다.
 
 ## Corvus 없이 하기

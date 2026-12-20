@@ -55,7 +55,7 @@ Database migrations only go forward: when a new version starts, it applies datab
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
 
-## Notes for versions after 1.11.0 { #notes-after-1-11 }
+## Notes for 1.12.0 { #notes-1-12 }
 
 - **New DNS-01 providers**: [Amazon Route 53](../proxy/certificates.md#amazon-route-53),
   [Google Cloud DNS](../proxy/certificates.md#google-cloud-dns) and

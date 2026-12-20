@@ -62,6 +62,7 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 
 **프록시 및 TLS**
 - 와일드카드, WebSocket 등 업그레이드 연결(예: Headscale), HTTP/2, HTTPS 강제 전환, 사용자 정의 Nginx 스니펫을 지원하는 프록시 호스트([gRPC 서비스](https://corvusgateway.org/ko/docs/proxy/proxy-hosts/#grpc-services)에도 사용 가능)
+- 프록시 호스트별 HTTP/3(QUIC), 기본값은 꺼짐: 인증서가 필요하고 TCP 443과 함께 UDP 443을 게시해야 합니다 ([문서](https://corvusgateway.org/ko/docs/proxy/http3/))
 - 프록시 호스트마다 여러 백엔드: 요청을 라운드 로빈으로 나누고, 실패한 백엔드는 30초 동안 건너뜀(수동 장애 조치)
 - 백엔드 없는 페이지: 프록시 호스트가 준비 중·점검 중·주차된 도메인 페이지(또는 직접 작성한 HTML)를 원하는 상태 코드로 응답하며 보호 기능은 그대로 적용, 사용자 지정 위치는 계속 전달(예: 점검 중에도 `/api`는 전달)
 - 호스트와 스트림마다 용도를 적어 두는 메모(검색 가능)
@@ -74,7 +75,7 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 - 등록되지 않은 호스트 이름에 404 페이지, 연결 끊기, 리디렉션 중 원하는 방식으로 응답
 - Cloudflare, 신뢰할 수 있는 프록시, PROXY protocol(FRP, HAProxy, 로드 밸런서) 뒤에서도 실제 클라이언트 IP 확인, 호스트별 비밀번호 보호(선택)
 - 호스트별 보안 헤더 프리셋(기본 / 엄격: nosniff, 프레임 및 리퍼러 정책, 보고 전용 CSP, HttpOnly/SameSite/Secure 쿠키 플래그). 애플리케이션이 이미 보내는 헤더는 덮어쓰지 않습니다
-- 텍스트 응답 Gzip 압축(기본 켜짐), 호스트별 업로드 크기 제한과 업스트림 타임아웃
+- 텍스트 응답 압축: gzip(기본 켜짐), 직접 켜면 Brotli와 Zstandard도 사용(`CORVUS_COMPRESSION`), 호스트별 업로드 크기 제한과 업스트림 타임아웃
 - 모든 변경은 `openresty -t`로 검증하고, 원자적으로 적용하며, 롤백할 수 있습니다
 - 새 Corvus 릴리스가 나오면 콘솔에 표시하고 릴리스 노트로 바로 이동합니다(끌 수 있음)
 
@@ -87,7 +88,11 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 - JSON, 폼, multipart 요청 본문 검사(기록 또는 차단)
 - 최신 CVE(React2Shell, wp2shell, PHP-CGI, Vite, n8n …)에 대한 원클릭 **가상 패치**
 - 서명되어 있고 더 최신인 경우에만 적용하는 관리형 시그니처 업데이트(변조 및 다운그레이드 방지)
-- 반복 위반자에 대한 자동 IP 차단(단계적 가중 및 예외 지정 지원), 이상 행동 시 즉시 차단(선택: IP·사이트별 4xx 응답이 너무 많은 경우)
+- 반복 위반자에 대한 자동 IP 차단(단계적 가중 및 예외 지정 지원, TCP/UDP 스트림에도 적용), 이상 행동 시 즉시 차단(선택: IP·사이트별 4xx 응답이 너무 많은 경우)
+- 행동 시나리오: 없는 경로를 잇달아 요청하거나 민감한 파일(`/.env`, `/.git/config` …)을 훑는 클라이언트를 차단합니다. 처음에는 시뮬레이션으로 시작하므로 누가 차단될지 먼저 확인할 수 있습니다 ([문서](https://corvusgateway.org/ko/docs/security/behaviour/))
+- 확인된 검색 엔진과 모니터링 서비스(Googlebot, Bingbot, UptimeRobot …)는 공격 대응 모드를 통과하고, User-Agent만 흉내 낸 클라이언트는 기록하거나 챌린지를 보내거나 차단할 수 있습니다 ([문서](https://corvusgateway.org/ko/docs/security/bots/))
+- 오탐을 위한 보안 예외: 선택한 호스트·경로·주소에 대해 탐지 하나, 카테고리, 챌린지, 접속 대기열 등을 건너뜁니다. 사유, 만료일, 감사 기록이 함께 남습니다 ([문서](https://corvusgateway.org/ko/docs/security/exceptions/))
+- 요청 로그에서 요청이 왜 거부되었는지 보여 주고, 그 요청을 통과시킬 가장 좁은 예외를 제안하며, 그 예외가 지난 7일 동안 무엇을 바꿨을지 미리 보여 줍니다
 - 드라이런 모드를 갖춘 속도 제한, 기본으로 제공되는 익스플로잇 경로 차단
 - 프록시 호스트 앞의 로그인 페이지: 모두가 쓰는 PIN 하나, 또는 그룹으로 묶은 로그인 사용자와 선택적 2단계 인증 ([문서](https://corvusgateway.org/ko/docs/security/login-page/))
 
@@ -101,7 +106,7 @@ Corvus는 Nginx Proxy Manager의 포크가 아닙니다. 기존 NPM 설정을 **
 - 요청 로그 검색과 CSV/JSON 내보내기, 보안 이벤트, 보존 기간과 로그 로테이션을 갖춘 영구 이력
 - 비밀이 새지 않는 유입 출처 기록(리퍼러 출처와 UTM 값만)과 GoAccess 방문자 통계용 nginx combined 형식 내보내기
 - Slack, Mattermost, Discord, Teams, Telegram 또는 서명된 웹훅으로 알림 전송
-- Prometheus `/metrics`
+- Prometheus `/metrics`, 로드 밸런서·keepalived·컨테이너 헬스 체크용 선택형 헬스 리스너(`/healthz`, `/readyz`)
 
 **관리**
 - 역할, MFA(TOTP + 복구 코드), OIDC 싱글 사인온, API 토큰, 명령줄로 관리자 계정 복구(`reset-admin`)

@@ -62,6 +62,7 @@ Corvus は Nginx Proxy Manager のフォークではありません。既存の 
 
 **プロキシと TLS**
 - ワイルドカード、WebSocket などのアップグレード(例: Headscale)、HTTP/2、HTTPS 強制、カスタム Nginx スニペットに対応したプロキシホスト([gRPC サービス](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)にも対応)
+- プロキシホストごとの HTTP/3(QUIC)、既定ではオフ: 証明書が必要で、TCP 443 と並べて UDP 443 を公開する必要があります([ドキュメント](https://corvusgateway.org/docs/proxy/http3/))
 - プロキシホストごとに複数のバックエンド：リクエストをラウンドロビンで分散し、失敗したバックエンドは 30 秒間スキップ（パッシブフェイルオーバー）
 - バックエンド不要のページ：プロキシホストで近日公開・メンテナンス・パーキングのページ（または独自の HTML）を任意のステータスで返せます。保護機能はそのまま適用され、カスタムロケーションは転送を続けます（例：メンテナンス中も `/api` は転送）
 - ホストとストリームごとに用途を書いておけるメモ（検索可能）
@@ -74,7 +75,7 @@ Corvus は Nginx Proxy Manager のフォークではありません。既存の 
 - 未登録のホスト名への応答を選択: 404 ページ、接続の切断、リダイレクト
 - Cloudflare、信頼できるプロキシ、PROXY protocol(FRP、HAProxy、ロードバランサー)の背後でも実際のクライアント IP を取得、ホストごとのパスワード保護(任意)
 - ホストごとのセキュリティヘッダーのプリセット(基本 / 厳格: nosniff、フレーム・リファラーポリシー、レポート専用 CSP、HttpOnly/SameSite/Secure Cookie フラグ)。アプリがすでに送っているヘッダーは上書きしません
-- テキスト応答の Gzip 圧縮(既定で有効)、ホストごとのアップロードサイズ上限とアップストリームのタイムアウト
+- テキスト応答の圧縮: gzip(既定で有効)、有効にすれば Brotli と Zstandard も使用可能(`CORVUS_COMPRESSION`)、ホストごとのアップロードサイズ上限とアップストリームのタイムアウト
 - すべての変更は `openresty -t` で検証され、アトミックに適用され、ロールバックも可能
 - 新しい Corvus のリリースが出るとコンソールに表示され、リリースノートを開けます（無効化可能）
 
@@ -87,7 +88,11 @@ Corvus は Nginx Proxy Manager のフォークではありません。既存の 
 - JSON、フォーム、multipart のリクエストボディ検査(ログ記録またはブロック)
 - 最新の CVE(React2Shell、wp2shell、PHP-CGI、Vite、n8n …)に対応するワンクリックの**仮想パッチ**
 - 署名済みで、かつより新しい場合のみ受け入れるマネージド署名アップデート(改ざん・ダウングレードを防止)
-- 繰り返し違反する IP の自動 BAN(段階的な厳格化と除外設定に対応)。不正な振る舞いに対する即時 BAN も可能(IP とサイトごとの 4xx 応答が多すぎる場合)
+- 繰り返し違反する IP の自動 BAN(段階的な厳格化と除外設定に対応、TCP/UDP ストリームにも適用)。不正な振る舞いに対する即時 BAN も可能(IP とサイトごとの 4xx 応答が多すぎる場合)
+- 振る舞いシナリオ: 存在しないパスを次々に要求したり、機密ファイル(`/.env`、`/.git/config` …)を探し回ったりするクライアントを BAN します。最初はシミュレーションで動くため、誰が BAN されるかを先に確認できます([ドキュメント](https://corvusgateway.org/docs/security/behaviour/))
+- 確認済みの検索エンジンと監視サービス(Googlebot、Bingbot、UptimeRobot …)は攻撃対応モードを通過し、User-Agent だけを装ったクライアントは記録・チャレンジ・ブロックのいずれかで扱えます([ドキュメント](https://corvusgateway.org/docs/security/bots/))
+- 誤検知のためのセキュリティ例外: 選んだホスト・パス・アドレスについて、単一の検知、カテゴリ、チャレンジ、アクセスキューなどをスキップします。理由、有効期限、監査記録が残ります([ドキュメント](https://corvusgateway.org/docs/security/exceptions/))
+- リクエストログには、リクエストが拒否された理由が表示されます。それを通す最も狭い例外が提案され、その例外が過去 7 日間に何を変えていたかを事前に確認できます
 - ドライランモード付きのレート制限、標準で有効なエクスプロイトパスのブロック
 - プロキシホストの前にログインページ: 共有の PIN ひとつ、またはグループ単位のサインインユーザーと任意の 2 段階認証 ([ドキュメント](https://corvusgateway.org/docs/security/login-page/))
 
@@ -101,7 +106,7 @@ Corvus は Nginx Proxy Manager のフォークではありません。既存の 
 - リクエストログの検索と CSV/JSON エクスポート、セキュリティイベント、保持期間とログローテーションを備えた永続的な履歴
 - 秘密情報を残さない流入元の記録（リファラーのオリジンと UTM 値のみ）と、GoAccess で訪問者統計を出せる nginx combined 形式のエクスポート
 - Slack、Mattermost、Discord、Teams、Telegram、または署名付き Webhook へのアラート通知
-- Prometheus `/metrics`
+- Prometheus `/metrics`、ロードバランサー・keepalived・コンテナのヘルスチェック向けの任意のヘルスリスナー(`/healthz`、`/readyz`)
 
 **管理**
 - ロール、MFA(TOTP + リカバリーコード)、OIDC シングルサインオン、API トークン、コマンドラインでの管理者復旧(`reset-admin`)

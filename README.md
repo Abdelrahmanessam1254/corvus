@@ -87,6 +87,7 @@ Go control plane, React console) that can **import an existing NPM setup**.
 
 **Proxy & TLS**
 - Proxy hosts with wildcards, WebSocket and other upgrades (e.g. Headscale), HTTP/2, forced HTTPS and custom Nginx snippets (also for [gRPC services](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
+- HTTP/3 (QUIC) per proxy host, off by default: it needs a certificate and UDP 443 published next to TCP 443 ([docs](https://corvusgateway.org/docs/proxy/http3/))
 - Several backends per proxy host: requests spread round-robin, a failing backend skipped for 30 seconds (passive failover)
 - Pages without a backend: a proxy host can serve a coming soon, maintenance or parked page (or your own HTML) with the status you choose, protections included; custom locations keep forwarding (e.g. `/api` during maintenance)
 - Notes on hosts and streams, to remember what each one is for (searchable)
@@ -99,7 +100,7 @@ Go control plane, React console) that can **import an existing NPM setup**.
 - Unknown host names get a 404 page, a closed connection or a redirect: your choice
 - Real client IP behind Cloudflare, trusted proxies or the PROXY protocol (FRP, HAProxy, load balancers); optional password protection per host
 - Security header presets per host (basic / strict: nosniff, frame and referrer policy, report-only CSP, HttpOnly/SameSite/Secure cookie flags), never overriding what the app already sends
-- Gzip compression of text responses (on by default), and per-host upload size limit and upstream timeout
+- Compression of text responses with gzip (on by default), and Brotli and Zstandard when you turn them on (`CORVUS_COMPRESSION`); per-host upload size limit and upstream timeout
 - Every change is validated with `openresty -t`, applied atomically and can be rolled back
 - The console shows when a new Corvus release is out, with a link to its release notes (can be turned off)
 
@@ -112,7 +113,11 @@ Go control plane, React console) that can **import an existing NPM setup**.
 - Request body inspection for JSON, form and multipart bodies (log or block)
 - One-click **virtual patches** for recent CVEs (React2Shell, wp2shell, PHP-CGI, Vite, n8n …)
 - Managed signature updates, accepted only when signed and newer (no tampering, no downgrade)
-- Automatic IP bans for repeat offenders, with escalation and exemptions; optional immediate bans on bad behaviour (too many 4xx responses per IP and site)
+- Automatic IP bans for repeat offenders, with escalation and exemptions, also enforced on TCP/UDP streams; optional immediate bans on bad behaviour (too many 4xx responses per IP and site)
+- Behaviour scenarios: ban clients that ask for many missing paths or sweep for sensitive files (`/.env`, `/.git/config` …); they start in simulation, so you see who would be banned first ([docs](https://corvusgateway.org/docs/security/behaviour/))
+- Verified search engines and monitors (Googlebot, Bingbot, UptimeRobot …) get through under attack mode; clients that only borrow their User-Agent can be logged, challenged or blocked ([docs](https://corvusgateway.org/docs/security/bots/))
+- Security exceptions for false positives: skip one detection, a category, the challenge or the access queue for chosen hosts, paths or addresses, with a reason, an expiry and an audit trail ([docs](https://corvusgateway.org/docs/security/exceptions/))
+- The request log says why a request was refused, suggests the narrowest exception that would let it through, and previews what that exception would have changed over the last 7 days
 - Rate limits with a dry-run mode; exploit-path blocking out of the box
 - Login page in front of any proxy host: one shared PIN, or sign-in users in groups with optional two-step verification ([docs](https://corvusgateway.org/docs/security/login-page/))
 
@@ -126,7 +131,7 @@ Go control plane, React console) that can **import an existing NPM setup**.
 - Request log search and CSV/JSON export, security events, persistent history with retention and log rotation
 - Traffic sources in the request log without leaking secrets (referrer origin and UTM values only) and nginx combined export for GoAccess visitor statistics
 - Alerts to Slack, Mattermost, Discord, Teams, Telegram or signed webhooks
-- Prometheus `/metrics`
+- Prometheus `/metrics`, and an optional health listener (`/healthz`, `/readyz`) for load balancers, keepalived and container health checks
 
 **Administration**
 - Roles, MFA (TOTP + recovery codes), OIDC single sign-on, API tokens, admin recovery from the command line (`reset-admin`)

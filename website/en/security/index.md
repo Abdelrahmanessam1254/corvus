@@ -33,13 +33,20 @@ not the access queue. Password protection and the login page are skipped only by
 **Also skip Basic auth**.
 
 Blocked visitors see the [block page](../operations/pages.md) with their IP and the time, so a user who
-reports a false block can be found in the [request logs](../operations/traffic.md).
+reports a false block can be found in the [request logs](../operations/traffic.md). The request's
+[**Decision** panel](../operations/traffic.md#decision) says what refused it, and for a false
+positive it suggests a [security exception](exceptions.md#from-a-request) that skips only that check,
+with a [preview](exceptions.md#impact-preview) of what the exception would have let through.
 
 ## Where to see what happened
 
 - **Traffic monitor → Events**: blocks, rate limits, challenges, access-queue waits
 - **Security rules → Rule events**: which rule matched which request
+- **Traffic → Request logs**: the **Decision** panel of each request, and the exceptions it used
 - **IP bans**: who is banned, why and until when
+- **Security → Behaviour**: clients that [behaviour scenarios](behaviour.md) banned, or would have
+  banned while they simulate
+- **Security rules → Verified bots**: the search engines and monitors that [pass as verified](bots.md)
 - [Alerts](../operations/alerts.md): repeated attack sources, exploit attempts, scanners
 
 ## Managed signatures and virtual patches

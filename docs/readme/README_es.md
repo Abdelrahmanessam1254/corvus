@@ -65,6 +65,7 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 
 **Proxy y TLS**
 - Hosts proxy con comodines, WebSocket y otros upgrades (p. ej. Headscale), HTTP/2, HTTPS forzado y fragmentos de Nginx personalizados (también para [servicios gRPC](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services))
+- HTTP/3 (QUIC) por host proxy, desactivado por defecto: necesita un certificado y el puerto UDP 443 publicado junto al TCP 443 ([docs](https://corvusgateway.org/docs/proxy/http3/))
 - Varios backends por host proxy: peticiones repartidas en round-robin y un backend que falla se omite durante 30 segundos (failover pasivo)
 - Páginas sin backend: un host proxy puede servir una página de «próximamente», de mantenimiento o de dominio aparcado (o su propio HTML) con el estado que elija, con todas las protecciones; las ubicaciones personalizadas siguen reenviando (p. ej. `/api` durante el mantenimiento)
 - Notas en hosts y streams para recordar para qué sirve cada uno (con búsqueda)
@@ -77,7 +78,7 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 - Los nombres de host desconocidos reciben, a su elección, una página 404, el cierre de la conexión o una redirección
 - IP real del cliente detrás de Cloudflare, de proxies de confianza o mediante PROXY protocol (FRP, HAProxy, balanceadores de carga); protección opcional con contraseña por host
 - Ajustes predefinidos de cabeceras de seguridad por host (Básico / Estricto: nosniff, políticas de frame y de referrer, CSP en modo solo informe, atributos de cookie HttpOnly/SameSite/Secure), sin sobrescribir nunca lo que la aplicación ya envía
-- Compresión gzip de las respuestas de texto (activada por defecto), y límite de tamaño de subida y tiempo de espera del upstream por host
+- Compresión de las respuestas de texto con gzip (activada por defecto), y con Brotli y Zstandard si se activan (`CORVUS_COMPRESSION`); límite de tamaño de subida y tiempo de espera del upstream por host
 - Cada cambio se valida con `openresty -t`, se aplica de forma atómica y se puede revertir
 - La consola avisa cuando sale una nueva versión de Corvus, con enlace a sus notas (se puede desactivar)
 
@@ -90,7 +91,11 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 - Inspección del cuerpo de las solicitudes JSON, de formulario y multipart (registrar o bloquear)
 - **Parches virtuales** con un clic para CVE recientes (React2Shell, wp2shell, PHP-CGI, Vite, n8n …)
 - Actualizaciones de firmas gestionadas, aceptadas solo si están firmadas y son más recientes (sin manipulación ni degradación)
-- Bloqueo automático de IP reincidentes, con escalado y exenciones; bloqueo inmediato opcional por mal comportamiento (demasiadas respuestas 4xx por IP y sitio)
+- Bloqueo automático de IP reincidentes, con escalado y exenciones, aplicado también en los streams TCP/UDP; bloqueo inmediato opcional por mal comportamiento (demasiadas respuestas 4xx por IP y sitio)
+- Escenarios de comportamiento: bloquean a los clientes que piden muchas rutas inexistentes o buscan archivos sensibles (`/.env`, `/.git/config` …); empiezan en modo simulación, así que primero se ve a quién se bloquearía ([docs](https://corvusgateway.org/docs/security/behaviour/))
+- Los buscadores y servicios de monitorización verificados (Googlebot, Bingbot, UptimeRobot …) pasan el modo «bajo ataque»; los clientes que solo copian su User-Agent se pueden registrar, desafiar o bloquear ([docs](https://corvusgateway.org/docs/security/bots/))
+- Excepciones de seguridad para falsos positivos: omiten una sola detección, una categoría, el desafío o la cola de acceso para los hosts, rutas o direcciones elegidos, con un motivo, una caducidad y un registro de auditoría ([docs](https://corvusgateway.org/docs/security/exceptions/))
+- El registro de solicitudes explica por qué se rechazó una solicitud, sugiere la excepción más acotada que la dejaría pasar y muestra de antemano qué habría cambiado esa excepción en los últimos 7 días
 - Límites de tasa con modo de simulación (dry-run); bloqueo de rutas de exploits listo para usar
 - Página de inicio de sesión delante de cualquier host proxy: un PIN compartido, o usuarios en grupos con verificación en dos pasos opcional ([docs](https://corvusgateway.org/docs/security/login-page/))
 
@@ -104,7 +109,7 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 - Búsqueda en el registro de solicitudes y exportación a CSV/JSON, eventos de seguridad, historial persistente con retención y rotación de registros
 - Origen del tráfico en el registro de solicitudes sin filtrar secretos (solo el origen del referente y los valores UTM) y exportación en formato combined de nginx para estadísticas de visitantes con GoAccess
 - Alertas a Slack, Mattermost, Discord, Teams, Telegram o webhooks firmados
-- `/metrics` de Prometheus
+- `/metrics` de Prometheus, y un endpoint de salud opcional (`/healthz`, `/readyz`) para balanceadores de carga, keepalived y comprobaciones de salud de contenedores
 
 **Administración**
 - Roles, MFA (TOTP + códigos de recuperación), inicio de sesión único con OIDC, tokens de API, recuperación del administrador desde la línea de comandos (`reset-admin`)
