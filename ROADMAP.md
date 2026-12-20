@@ -21,39 +21,39 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 
 ## Next
 
-- **Translations** of the console reviewed by native speakers (de, es, fr, ja, ru, zh). Started:
-  contributors have fixed wording in several languages; the rest is tracked in
-  [#93](https://github.com/corvus-gateway/corvus/issues/93).
-- **Migration from Nginx Proxy Manager:** cover more of the settings people bring over, based on
-  reports from real migrations.
 - **HTTP/3 (QUIC)** on proxy hosts, as an option per host. It is the most requested missing
   feature; it is left out of the build today to keep the attack surface small, so it comes with
   its own tests, limits and an off switch.
 - **Brotli and Zstandard compression** of responses, next to the existing gzip.
 - **Published comparison benchmarks** with Traefik and plain nginx on the same machine, using the
   existing benchmark workflow.
-- **Fine-grained exceptions for false positives:** turn off one detection or one feature for one
-  path, method or address instead of allowing the whole request, and find the log entry for a
-  blocked request from the reference shown on the block page.
+- **Translations** of the console reviewed by native speakers (de, es, fr, ja, ru, zh). Started:
+  contributors have fixed wording in several languages; the rest is tracked in
+  [#93](https://github.com/corvus-gateway/corvus/issues/93).
+- **Migration from Nginx Proxy Manager:** cover more of the settings people bring over, based on
+  reports from real migrations.
 - **A ban list that a firewall bouncer on the host can read,** so repeat offenders are dropped
   before they reach nginx (streams already refuse banned clients).
-- **Verified search engines and monitors:** let real crawlers through challenges and under-attack
-  mode, and block clients that only claim to be one.
 
 ## Later
 
 - Better tuning help for security rules and the access queue, driven by false-positive reports.
-- **Behaviour-based detection:** scenarios such as path probing, sensitive-file sweeps, and
-  password guessing against apps behind Corvus, with challenge or throttling as well as bans.
+- **More behaviour scenarios,** such as password guessing against apps behind Corvus, with
+  challenge or throttling as well as bans.
 - **Generic attack detection** (SQL injection, XSS) with libinjection and a curated subset of the
-  OWASP Core Rule Set, using the same exceptions as above.
+  OWASP Core Rule Set, using the same per-path exceptions.
 - **Bot score and stronger challenges,** and optional integration with an existing CrowdSec.
-- **More than one Corvus with shared state** (experimental), after the work above. Until then a
-  warm standby is the supported way to run two machines.
 - A second maintainer, so that reviews and releases do not depend on one person.
 
 ## Done recently
 
+- **Fine-grained exceptions for false positives:** turn off one detection or one feature for one
+  path, method or address, and find the log entry for a blocked request from its reference (1.11.0).
+- **IP bans on TCP/UDP streams** (1.11.0).
+- **Verified search engines and monitors** pass challenges and under-attack mode; clients that only
+  claim to be one are blocked (1.11.0).
+- **Behaviour scenarios** for path probing and sensitive-file sweeps, starting in simulation, and
+  DNS-01 certificates with Route 53, Google Cloud DNS and RFC2136 (next release).
 - **Self-hosted apps behind Corvus:** Headscale and other upgrade protocols on WebSocket hosts
   (1.10.13), gRPC services ([guide](https://corvusgateway.org/docs/proxy/proxy-hosts/#grpc-services)),
   and guides for Home Assistant and Cloudflare Tunnel.
@@ -74,6 +74,11 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 - **Installation guides** for TrueNAS SCALE, Unraid, Synology and a plain `docker run`.
 
 ## Not planned
+
+**Running several Corvus instances with shared state** is not planned until there is real demand
+for it. For two machines, the [warm standby guide](https://corvusgateway.org/docs/guides/standby-pair/)
+covers failover with keepalived. If you need more than that, please say so in an issue.
+
 
 To keep Corvus small and easy to operate, these are out of scope for now: load balancing beyond
 the simple round-robin over a proxy host's backends (active health checks, weights, sticky
