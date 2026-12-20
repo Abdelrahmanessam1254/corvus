@@ -42,4 +42,12 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   excGroup_scenarios: "Zählung der Verhaltensszenarien",
   exc_scenario_http_probing: "Verhaltensszenario: Pfad-Probing",
   exc_scenario_sensitive_files: "Verhaltensszenario: sensible Dateien",
+  vdTitle: "Entscheidung",
+  vdCreate: "Ausnahme erstellen…",
+  sgTitle: "Ausnahme aus dieser Anfrage erstellen",
+  sgOpenEditor: "Im Editor öffnen",
+  pvTitle: "Auswirkungsvorschau",
+  pvRun: "Auswirkung prüfen",
+  pvAttack: "Das sieht nach Angriffsverkehr aus",
+  evShowRequests: "Anfragen anzeigen",
 };

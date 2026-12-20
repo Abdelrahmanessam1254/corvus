@@ -3,7 +3,7 @@
 export interface FieldError { field: string; code: string; message: string }
 
 /** Error body of the admin API; every field is optional because a proxy in front may answer instead. */
-export interface ErrorBody { message?: string; error?: string; fields?: FieldError[]; errors?: FieldError[]; output?: string; hint?: string }
+export interface ErrorBody { message?: string; error?: string; fields?: FieldError[]; errors?: FieldError[]; output?: string; hint?: string; reason?: string }
 
 export class ApiError extends Error {
   status: number;
@@ -12,6 +12,8 @@ export class ApiError extends Error {
   output?: string;
   /** Actionable hint code (components/ErrorHint.tsx), when the server recognised the cause. */
   hint?: string;
+  /** Why the request could not be answered as asked (e.g. not_suggestable: "rule", "ban"). */
+  reason?: string;
   constructor(status: number, body: ErrorBody | null | undefined) {
     super(body?.message ?? `HTTP ${status}`);
     this.status = status;
@@ -19,6 +21,7 @@ export class ApiError extends Error {
     this.fields = body?.fields ?? body?.errors ?? [];
     this.output = body?.output;
     this.hint = body?.hint || undefined;
+    this.reason = body?.reason || undefined;
   }
 }
 
@@ -58,12 +61,12 @@ export function apiError(status: number, body: ErrorBody | null | undefined, pat
 /** True when an endpoint is not (yet) implemented by the connected backend. */
 export const isMissing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405 || e.status === 501);
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (method !== "GET") headers["X-Corvus-Request"] = "1";
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const res = await apiFetch(path, {
-    method, headers, credentials: "same-origin",
+    method, headers, credentials: "same-origin", signal,
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -119,7 +122,8 @@ export async function postForm<T>(path: string, form: FormData): Promise<T> {
 
 export const api = {
   get: <T>(p: string) => request<T>("GET", p),
-  post: <T>(p: string, b?: unknown) => request<T>("POST", p, b ?? {}),
+  /** opts.signal cancels the request (an AbortError is thrown), e.g. a running impact preview. */
+  post: <T>(p: string, b?: unknown, opts?: { signal?: AbortSignal }) => request<T>("POST", p, b ?? {}, opts?.signal),
   put: <T>(p: string, b: unknown) => request<T>("PUT", p, b),
   patch: <T>(p: string, b: unknown) => request<T>("PATCH", p, b),
   del: <T>(p: string) => request<T>("DELETE", p),
@@ -469,6 +473,9 @@ export interface LogLine {
   exc?: string;
   /** Verified-bot verdict "<v|f|u|p>:<id>" (verified, fake, unknown, pending). */
   bot?: string;
+  /** The check that decided a refused or challenged request (1.12.0), e.g. "exploits:sqli",
+   *  "body:php-object@header", "rule:7"; see lib/verdict.ts. */
+  why?: string;
 }
 export type EventKind = "rate_limited" | "blocked_exploit" | "server_error" | "waitroom_queue" | "waitroom_fail"
   | "exploit_detected" | "blocked_rule" | "rule_logged" | "blocked_body" | "body_detected" | "banned" | "rate_limit_dry_run"

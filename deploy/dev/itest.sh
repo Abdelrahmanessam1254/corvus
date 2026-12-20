@@ -915,6 +915,8 @@ cv -o /dev/null -X POST $A/api/auth/login -d "{\"email\":\"viewer@corvus.test\",
 chk "$(cv -o /dev/null -w '%{http_code}' $A/api/proxy-hosts)" 200 "viewer can read"
 chk "$(cv -o /dev/null -w '%{http_code}' -X POST $A/api/proxy-hosts -d '{"domains":["v.corvus.test"],"forward_host":"demo","forward_port":80}')" 403 "viewer cannot change configuration"
 chk "$(cv -o /dev/null -w '%{http_code}' $A/api/users)" 403 "viewer cannot list users"
+chk "$(cv -o /dev/null -w '%{http_code}' -X POST $A/api/security-exceptions/suggest -d '{"rid":"0123456789abcdef0123456789abcdef","t":1}')" 403 "viewer cannot ask for an exception suggestion"
+chk "$(cv -o /dev/null -w '%{http_code}' -X POST $A/api/security-exceptions/preview -d '{"skips":["exploits:sqli"],"match":{"groups":[]}}')" 403 "viewer cannot run an impact preview"
 chk "$(co -o /dev/null -w '%{http_code}' -X POST $A/api/proxy-hosts -d '{"domains":["op.corvus.test"],"forward_host":"demo","forward_port":80}')" 201 "operator can create a proxy host"
 chk "$(co -X POST $A/api/proxy-hosts -d '{"domains":["op2.corvus.test"],"forward_host":"demo","forward_port":80,"advanced_config":"client_max_body_size 1m;"}' | js "[f['field'] for f in d.get('fields',[])]")" "['advanced_config']" "operator cannot set advanced configuration"
 chk "$(co -o /dev/null -w '%{http_code}' -X PUT $A/api/settings/network -d '{"trusted_proxies":[]}')" 403 "operator cannot change network settings"
@@ -1378,6 +1380,48 @@ sleep 2
 chk "$(c "$A/api/traffic/logs?limit=20&q=/e" | js "[ (l['status'], (l.get('exc') or '').split(':')[0]) for l in d['items'] if l['host']=='excerr.corvus.test'][:1]")" "[(502, 'a')]" "exceptions field kept across the error page"
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$EH2
 for id in $EX1 $EX2 $EX3 $EX4 $EX5 $EX6; do c -o /dev/null -X DELETE $A/api/security-exceptions/$id; done
+
+echo "[explain, suggest, preview]"
+# a refused request → its reference → the deciding check → a suggested exception → its
+# impact over the stored request log → saved → the same request passes (ADR-010 M2)
+RID2=$(curl -s "$G/itest-sg/42/find?q=union%20select%201" | sed -n 's/.*Request ID<\/dt><dd>\([0-9a-f]\{32\}\)<.*/\1/p')
+chk "${#RID2}" 32 "refused request: block page shows the reference"
+sleep 3
+chk "$(c "$A/api/traffic/logs/ref/$RID2?t=$(date +%s)" | js "(d['item']['status'], d['item'].get('why'))")" "(403, 'exploits:sqli')" "request log records the deciding check"
+SG=$(c -X POST $A/api/security-exceptions/suggest -d "{\"rid\":\"$RID2\",\"t\":$(date +%s)}")
+chk "$(echo "$SG" | js "(d['input']['skips'], d['input']['host_ids'], d['input']['scope'], [(x['field'], x['operator'], x['value']) for x in d['input']['match']['groups'][0]])")" \
+  "(['exploits:sqli'], [$HOST1], 'hosts', [('http.path_normalized', 'eq', ['/itest-sg/42/find']), ('http.method', 'in', ['GET'])])" "suggestion: one detection, exact path, method, one host"
+chk "$(echo "$SG" | js "(d['suggestion']['pattern'], d['suggestion']['category'], d['input']['origin'])")" \
+  "('^/itest-sg/[^/]+/find\$', 'cat:sqli', {'kind': 'suggest', 'ref': '$RID2'})" "suggestion: id-like segment pattern, category, origin"
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-exceptions/suggest -d '{"rid":"../../etc/passwd","t":1}')" 400 "suggest: malformed reference rejected"
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-exceptions/suggest -d "{\"rid\":\"ffffffffffffffffffffffffffffffff\",\"t\":$(date +%s)}")" 404 "suggest: unknown reference"
+PV=$(echo "$SG" | js "__import__('json').dumps(d['input'])")
+P=$(c -X POST $A/api/security-exceptions/preview -d "$PV")
+chk "$(echo "$P" | js "(d['preview']['skipped'] >= 1, d['preview']['clients'], '$RID2' in [x.get('rid') for x in d['preview']['samples']], d['preview'].get('truncated'))")" "(True, 1, True, None)" "impact preview finds the refused request in the stored log"
+BADPV=$(echo "$SG" | js "__import__('json').dumps(dict(d['input'], match={'groups':[[{'field':'http.body','operator':'contains','value':['x']}]]}))")
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/security-exceptions/preview -d "$BADPV")" 422 "impact preview validates like create (http.body refused)"
+NEW=$(echo "$SG" | js "__import__('json').dumps(dict(d['input'], name='itest-sg', reason='itest: search form'))")
+EXS=$(c -X POST $A/api/security-exceptions -d "$NEW" | js "d['exception']['id']")
+sleep 2
+chk "$(code "$G/itest-sg/42/find?q=union%20select%201")" 200 "suggested exception: the refused request now passes"
+chk "$(code "$G/itest-sg/42/find?q=%3Cscript%3Ealert(1)")" 403 "another category on the same path still refused"
+chk "$(code "$G/itest-sg/43/find?q=union%20select%201")" 403 "another path (exact match) still refused"
+chk "$(code -X POST "$G/itest-sg/42/find?q=union%20select%201")" 403 "another method still refused"
+sleep 3
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-sg/42/find" | js "[(l.get('exc'), l.get('why')) for l in d['items'] if l['status']==200][:1]")" "[(':$EXS>exploits:sqli', None)]" "the passing request names the exception and has no deciding check"
+c -o /dev/null -X DELETE $A/api/security-exceptions/$EXS
+# a path the request log cuts (200 bytes) gets no suggestion: the exact path would never match
+LONGP="/itest-sg/$(printf 'a%.0s' $(seq 1 230))"
+RID3=$(curl -s "$G$LONGP?q=union%20select%201" | sed -n 's/.*Request ID<\/dt><dd>\([0-9a-f]\{32\}\)<.*/\1/p')
+sleep 3
+chk "$(c -X POST $A/api/security-exceptions/suggest -d "{\"rid\":\"$RID3\",\"t\":$(date +%s)}" | js "(d.get('error'), d.get('reason'))")" "('not_suggestable', 'path')" "suggest: a path cut in the log is not suggested"
+# attack patterns logged only: the record says Corvus did not decide (why "-"), so a 403
+# from the backend is never put down to the attack pattern
+chk "$(put_host ',"block_exploits":false')" 200 "attack patterns logged only"
+chk "$(code "$G/itest-sg/44/find?q=union%20select%201")" 200 "logged-only attack pattern passes"
+sleep 3
+chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-sg/44/find" | js "[(l.get('exploit'), l.get('why')) for l in d['items']][:1]")" "[('sqli', '-')]" "logged-only attack pattern: why says Corvus did not refuse"
+put_host ',"block_exploits":true' >/dev/null
 
 echo "[ipv6]"
 # IPv4 keeps working whatever CORVUS_IPV6 decided; IPv6 is checked only when the server

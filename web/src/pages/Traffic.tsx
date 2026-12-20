@@ -14,6 +14,9 @@ import { useResource } from "../hooks/useResource";
 import { useI18n, type Key } from "../i18n";
 import { botVerdict } from "../lib/bots";
 import { excParts, isRequestId } from "../lib/exceptions";
+import { useCan } from "../lib/rbac";
+import { pathMayBeCut, verdictOf, WHY_NONE, type Verdict } from "../lib/verdict";
+import { SuggestSheet, idLabel } from "../components/ExceptionSuggest";
 import { cn, copyText, download, fmtBytes, fmtClock, fmtCompact, fmtDateTime, fmtFixed, fmtMs, fmtNum, toMs } from "../lib/utils";
 
 const RANGES = ["5m", "15m", "1h", "6h", "24h"] as const;
@@ -47,7 +50,8 @@ export default function Traffic() {
   const [host, setHost] = useState(() => params.get("host") ?? "");
   const tabsId = useId();
   const [tab, setTab] = useState<Tab>(() => (params.get("tab") === "logs" || params.get("tab") === "events" ? params.get("tab") as Tab : "overview"));
-  const initialQ = params.get("q") ?? "";
+  // the search of the request log: from the link, or from "Show requests" of an event
+  const [logQ, setLogQ] = useState(() => params.get("q") ?? "");
   const [live, setLive] = useState(true);
   const poll = live ? 5000 : 0;
   const qs = `range=${range}${host ? `&host=${encodeURIComponent(host)}` : ""}`;
@@ -79,8 +83,8 @@ export default function Traffic() {
 
       <TabPanel id={tabsId} tab={tab}>
         {tab === "overview" && <Overview qs={qs} filtered={!!host} poll={poll} summary={summary.data} loading={summary.loading} error={summary.error} hosts={hostsRes.data} hostsLoading={hostsRes.loading} onHost={setHost} />}
-        {tab === "logs" && <Logs qs={qs} poll={poll} initialQ={initialQ} />}
-        {tab === "events" && <Events qs={qs} poll={poll} />}
+        {tab === "logs" && <Logs key={logQ} qs={qs} poll={poll} initialQ={logQ} />}
+        {tab === "events" && <Events qs={qs} poll={poll} onShow={(q) => { setLogQ(q); setTab("logs"); }} />}
       </TabPanel>
     </>
   );
@@ -195,6 +199,7 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
   const [q, setQ] = useState(initialQ);
   const [limit, setLimit] = useState(200);
   const [open, setOpen] = useState("");
+  const [suggesting, setSuggesting] = useState<LogLine | null>(null);
   const dq = useDebounced(q);
   const filters = `${qs}${status ? `&status=${status}` : ""}${dq ? `&q=${encodeURIComponent(dq)}` : ""}`;
   const query = `${filters}&limit=${limit}`;
@@ -269,6 +274,7 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
                   {isOpen && (
                     <tr className="bg-surface-2/50">
                       <td colSpan={7} className="px-4 py-3">
+                        <VerdictPanel line={l} onCreate={() => setSuggesting(l)} />
                         <dl className="grid gap-x-6 gap-y-1.5 text-xs sm:grid-cols-[max-content_1fr]">
                           <LogField label={t("when")}>{fmtDateTime(toMs(l.ts), lang)}</LogField>
                           <LogField label={t("request")} copy={`${l.host}${l.path}`}>{l.method} {l.host}{l.path}</LogField>
@@ -297,7 +303,46 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
           </tbody>
         </Table>
       )}
+      <SuggestSheet line={suggesting} onClose={() => setSuggesting(null)} />
     </Card>
+  );
+}
+
+const verdictTone = (v: Verdict): Tone =>
+  v.kind === "passed" ? "ok" : v.kind === "excepted" || v.kind === "backend" ? "neutral" : v.kind === "unknown" ? "neutral" : "danger";
+const featureKinds: Verdict["kind"][] = ["challengeRule", "underAttack", "retry", "bot", "botChallenge", "ratelimit", "waitroom"];
+
+/** What decided the request, in a sentence, and "Create exception…" when one can be
+ * suggested (or why not). */
+function VerdictPanel({ line, onCreate }: { line: LogLine; onCreate: () => void }) {
+  const { t } = useI18n();
+  const { can } = useCan();
+  const v = verdictOf(line);
+  const name = v.detection ? idLabel(t, v.detection) : "";
+  const key = v.kind === "exploit" && v.where === "decoded" ? "vd_exploitDecoded" : v.kind === "signature" && v.where === "header" ? "vd_signatureHeader" : `vd_${v.kind}`;
+  const refused = !["passed", "excepted", "backend", "unknown"].includes(v.kind);
+  let why: ReactNode = null;
+  if (refused && !v.suggestable && can) {
+    if (v.kind === "rule") why = <>{t("vdNo_rule")} <Link className="text-brand underline-offset-2 hover:underline" to="/security-rules">{t("vdOpenRules")}</Link></>;
+    else if (v.kind === "ban") why = <>{t("vdNo_ban")} <Link className="text-brand underline-offset-2 hover:underline" to="/bans">{t("vdOpenBans")}</Link></>;
+    else if (v.kind === "evasion") why = t("vdNo_evasion");
+    else if (featureKinds.includes(v.kind)) why = t("vdNo_feature");
+    else if (v.detection && !line.rid) why = t("vdNo_rid");
+    else if (v.detection && (line.path === "/" || !line.path)) why = t("vdNo_root");
+    else if (v.detection && pathMayBeCut(line.path)) why = t("vdNo_path");
+  }
+  return (
+    <section aria-label={t("vdTitle")} className="mb-3 flex flex-wrap items-start justify-between gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone={verdictTone(v)}>{t("vdTitle")}</Badge>
+          <span className="text-sm text-fg">{t(key as Key, { name, rule: v.rule ?? "", why: line.why ?? "" })}</span>
+        </div>
+        {line.why && line.why !== WHY_NONE && <div className="font-mono text-2xs text-fg-subtle">{line.why}</div>}
+        {why && <p className="text-xs text-fg-subtle">{why}</p>}
+      </div>
+      {can && v.suggestable && <Button size="sm" onClick={onCreate}>{t("vdCreate")}</Button>}
+    </section>
   );
 }
 
@@ -387,7 +432,7 @@ const eventMeta: Record<EventKind, { icon: LucideIcon; tone: Tone; key: Key }> =
   bot_retry: { icon: Hourglass, tone: "info", key: "evBotRetry" },
 };
 
-function Events({ qs, poll }: { qs: string; poll: number }) {
+function Events({ qs, poll, onShow }: { qs: string; poll: number; onShow: (q: string) => void }) {
   const { t, lang } = useI18n();
   const res = useResource<TrafficEvent[]>(`/api/traffic/events?${qs}`, { poll });
   const [kind, setKind] = useState<"" | EventKind>("");
@@ -410,7 +455,10 @@ function Events({ qs, poll }: { qs: string; poll: number }) {
                 <span className="relative z-10 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-surface"><m.icon className={cn("h-3.5 w-3.5", m.tone === "danger" ? "text-danger" : m.tone === "warn" ? "text-warn" : "text-info")} aria-hidden /></span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium">{eventMeta[e.kind] ? t(m.key) : e.kind}</span>{e.count > 1 && <Badge tone={m.tone}>×{fmtNum(e.count)}</Badge>}</div>
-                  <div className="truncate text-xs text-fg-subtle"><span className="font-mono">{e.host}{e.path}</span>{e.ip && <> · <span className="font-mono">{e.ip}</span></>}</div>
+                  <div className="truncate text-xs text-fg-subtle">
+                    <span className="font-mono">{e.host}{e.path}</span>{e.ip && <> · <span className="font-mono">{e.ip}</span></>}
+                    {(e.path || e.ip) && <> · <button type="button" className="text-brand underline-offset-2 hover:underline" onClick={() => onShow(e.ip || e.path || "")}>{t("evShowRequests")}</button></>}
+                  </div>
                 </div>
                 <time className="num shrink-0 pt-0.5 text-xs text-fg-subtle" dateTime={new Date(toMs(e.ts)).toISOString()}>{fmtDateTime(toMs(e.ts), lang)}</time>
               </li>

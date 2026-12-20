@@ -275,4 +275,27 @@ eq(exc.has(sctx, "scenario", "http-probing"), true, "has scenario:<name>")
 exc.merge(sctx, exc.compile_skip({ "scenario" }), "4")
 eq(exc.scenarios(sctx), ",*,", "$corvus_scnx: all")
 
+-- shared vectors with the impact preview of corvus-control (control/internal/exceptions,
+-- match_test.go): the normalised path and segment-wise "under"
+do
+  local n = 0
+  for line in io.lines("gateway/test/testdata/exceptions.tsv") do
+    if line ~= "" and line:sub(1, 1) ~= "#" then
+      local f = {}
+      for x in (line .. "\t"):gmatch("([^\t]*)\t") do
+        f[#f + 1] = x == "-" and "" or x
+      end
+      if f[1] == "norm" then
+        eq(args.path(f[2]), f[3], "vector: path " .. f[2])
+      elseif f[1] == "under" then
+        eq(cond.under(f[2], f[3]), f[4] == "true", "vector: " .. f[2] .. " under " .. f[3])
+      else
+        error("unknown vector kind " .. tostring(f[1]))
+      end
+      n = n + 1
+    end
+  end
+  eq(n > 20, true, "vectors read")
+end
+
 T.done("exceptions_test")

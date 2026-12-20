@@ -115,6 +115,9 @@ type Archive struct {
 
 func (s *Service) logDir() string { return filepath.Join(s.Dir, "logs") }
 
+// LogDir is the directory of the stored request log (access-<date>.jsonl[.gz]).
+func (s *Service) LogDir() string { return s.logDir() }
+
 // Open creates the database and starts accepting log lines. Call before Run.
 func (s *Service) Open(ctx context.Context) error {
 	if err := os.MkdirAll(s.logDir(), 0o750); err != nil {

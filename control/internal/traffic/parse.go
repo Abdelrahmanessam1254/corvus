@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -36,7 +37,13 @@ import (
 //	#2 $corvus_exc   security exceptions and skip rules used: "<flags>:<entries>" (1.11.0, ADR-010)
 //	#3 $corvus_bot   verified-bot verdict "<v|f|u|p>:<bot id>" (1.11.0, ADR-011); anything after
 //	                 a "|" is reserved (ADR-011 M2: score and signals) and ignored
-//	#4 $corvus_det   (reserved, ADR-009)
+//	#4 $corvus_why   the check that decided a refused or challenged request, e.g. "exploits:sqli",
+//	                 "body:php-object@header", "rule:7" (1.12.0, ADR-010 M2). Escaped like the
+//	                 client values (log_format: the bounded map $corvus_log_why; accesslog.lua
+//	                 appends it after $corvus_log_ext), at most 160 bytes: later versions may
+//	                 name a client-chosen argument after the "@". A value that is longer or not
+//	                 in the form is dropped (whyField).
+//	#5 $corvus_det   (reserved, ADR-009)
 //
 // No client value can push a record over the 64 KiB read buffer: every client-chosen field
 // is bounded (see nginx.conf.tmpl), so the appended fields are never cut off in practice
@@ -44,7 +51,7 @@ import (
 const logTag = "c1\t"
 
 const (
-	logFields = 24 // including the tag: the fields this version reads
+	logFields = 25 // including the tag: the fields this version reads
 	// Fields after the tag up to and including $uri. The ones after it (User-Agent,
 	// referrer origin, UTM values, appended fields) are optional: missing in records of a
 	// configuration before 1.6.0, and missing or cut short when a datagram was longer than
@@ -55,7 +62,10 @@ const (
 )
 
 // LogFieldRegistry names the appended fields in order (see the registry above).
-var LogFieldRegistry = []string{"$request_id", "$corvus_exc", "$corvus_bot"}
+var LogFieldRegistry = []string{"$request_id", "$corvus_exc", "$corvus_bot", "$corvus_why"}
+
+// MaxWhy bounds the deciding-check field ($corvus_why, registry #4).
+const MaxWhy = 160
 
 var syslogSep = []byte(": ")
 
@@ -156,7 +166,38 @@ func parseTSV(b []byte, r *Record) bool {
 	r.RID = requestID(f[20])
 	r.EXC = unescape(f[21])
 	r.BOT = botField(f[22])
+	r.WHY = whyField(unescape(f[23]))
+	if n > 23 && len(f[23]) == 0 && r.X != "" && !strings.HasPrefix(r.X, ExploitExemptPrefix) {
+		// A gateway that logs $corvus_why (1.12.0) sets it whenever an attack pattern
+		// refuses a request: with it empty, the detection was logged only and any 403 came
+		// from the backend. Records before 1.12.0 lack the field and are explained from
+		// the status (exceptions.View.Deciding).
+		r.WHY = WhyNone
+	}
 	return true
+}
+
+// WhyNone is the deciding-check field of a record whose gateway logs $corvus_why but
+// left it empty although the record names an attack pattern: Corvus did not refuse the
+// request. Only such records carry it (the field stays empty otherwise, as in records
+// before 1.12.0).
+const WhyNone = "-"
+
+// whyField keeps the deciding-check field ($corvus_why) when it is in the form the
+// gateway writes: "<check>" or "<check>@<where>", printable ASCII without spaces, quotes
+// or backslashes, at most MaxWhy bytes. Anything else is dropped: the field is only
+// shown and used to suggest an exception, never counted.
+func whyField(v string) string {
+	if v == "" || len(v) > MaxWhy {
+		return ""
+	}
+	for i := 0; i < len(v); i++ {
+		c := v[i]
+		if c <= ' ' || c >= 0x7f || c == '"' || c == '\\' || c == '<' || c == '>' {
+			return ""
+		}
+	}
+	return v
 }
 
 // botField keeps the verdict part of $corvus_bot ("<v|f|u|p>:<bot id>"): what follows a

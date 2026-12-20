@@ -92,6 +92,67 @@ challenge. Use Allow only for traffic you trust completely. Hosts also have
 and are listed under **Other exemptions** on the exceptions page, with the other places that exempt
 requests (automatic-ban exclusions, rate-limit exempt ranges, login excluded paths).
 
+## Create an exception from a refused request { #from-a-request }
+
+Open the request in **Traffic → Request logs** (or paste the reference a user sent you from the
+block page). The **Decision** panel at the top of the details says in one sentence what decided
+the request, for example *Refused: the attack pattern SQL injection was found in the request line*.
+When an exception can help, an operator sees **Create exception…**. It opens a suggestion that
+Corvus builds from the stored request, as narrow as it can be:
+
+- the one detection that refused the request (not its whole category),
+- the request's host only,
+- the exact normalized path, and the request's method,
+- anyone (no client condition).
+
+You can widen it step by step: a **pattern** in which path segments that look like ids
+(numbers, UUIDs, long hexadecimal or random-looking strings) become `[^/]+`, the detection's
+whole **category** (as the active rule bundle groups signatures), **any method**, or narrow it to **this address** or **this network** (its /24
+for IPv4, /48 for IPv6, never wider). The sentence at the top always says who gets through, for
+example *Anyone sending GET /search to shop.example.com skips the SQL injection check*. A
+**reason** is required, and the **review date** is set 90 days ahead. **Save & deploy** creates
+it at once; **Open in editor** continues in the full editor with the same values. The exception
+records where it came from (`origin` `{"kind":"suggest","ref":"<reference>"}`), which the audit
+log shows.
+
+Nothing is suggested when an exception is the wrong tool: a **ban** (managed on Bans), a
+**security rule** (edit the rule), the **login page**, **evasion** detection, the per-client
+inspection budget, features such as challenges, under-attack mode, bot checks, rate limits and the
+access queue (create those in the editor if you really need them), a request that a backend, not
+Corvus, answered with an error, the path `/`, and a path of 200 bytes or more: the request log keeps
+only the first 200 bytes of a path, so an exact condition built from it would never match the
+request again (write an `under` or `matches` condition in the editor instead).
+
+!!! warning "A reference is not proof of a false positive"
+    Anyone can trigger a block and send the reference as a "false positive" to get a hole opened
+    for an attack. Check the **impact preview** (below), which runs on its own when the dialog
+    opens, before saving.
+
+## Impact preview { #impact-preview }
+
+**Preview impact** (in the suggestion dialog, and in step 2 of the editor) applies the exception to
+the stored request log of the **last 7 days** (back to the same time of day, seven days ago) and
+shows:
+
+- how many checks it would have skipped, and how many of those requests were refused,
+- how many clients that concerns, how many of them were **banned later**, and how many also sent
+  **other attacks** the exception would not skip,
+- up to 20 example requests (IP addresses masked when **Mask IPs in logs** is on).
+
+When more than **30%** of those clients were banned later or sent other attacks, the preview says
+*This looks like attack traffic*.
+
+The preview reads at most 500,000 records and stops after 5 seconds; it then shows partial counts
+and says so. Only one preview runs at a time (a second one is answered *busy*), it can be
+cancelled, and it runs in corvus-control, never on the gateway's request path. It needs the stored
+request log: with **Data retention → Request log** set to **Off** there is nothing to preview. In
+the default **Notable requests** mode requests that passed cleanly are not stored, so the preview
+cannot tell how the exception changes clean traffic.
+
+Some conditions can only be approximated from the stored log, and the preview names those it met:
+the log keeps a host's first domain only (host-name conditions), no request headers (header
+conditions are taken as met), not the original form of encoded paths, and paths cut to 200 bytes.
+
 ## Finding what an exception did
 
 The request log shows, for every request that used one, the exceptions (and Skip rules) that
@@ -99,6 +160,8 @@ changed something: **Exceptions used** in the request details, for example `#12 
 `Security rule #7 challenge`, followed by what that meant (challenge skipped, body not read, rate
 limits skipped, access queue skipped, not counted for automatic bans). See
 [Traffic monitor](../operations/traffic.md#request-reference).
+The **Decision** panel above the details says what decided the request; a request an exception
+let through says so there too.
 
 ## Recipes
 
@@ -122,4 +185,5 @@ limits skipped, access queue skipped, not counted for automatic bans). See
 
 ## API
 
-`/api/security-exceptions`; see the [API reference](../reference/api.md#security-exceptions).
+`/api/security-exceptions`, `/api/security-exceptions/suggest` and
+`/api/security-exceptions/preview`; see the [API reference](../reference/api.md#security-exceptions).

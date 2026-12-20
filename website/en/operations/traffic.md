@@ -41,6 +41,35 @@ Blocked and challenged requests are stored in the default **Notable requests** m
 something for the request, with what it skipped, and what that meant: challenge skipped, body not
 read, rate limits skipped, access queue skipped, not counted for automatic bans.
 
+### Decision { #decision }
+
+The **Decision** panel at the top of the details says in plain words what decided the request:
+which check refused it or asked for a challenge, that it passed, that an exception let it through,
+or that the error came from the backend. Since 1.12.0 the gateway records the deciding check with
+each refused or challenged request (shown below the sentence); older records are explained from
+their other fields. For a refused request an exception can help with, operators get
+**Create exception…**: see
+[Create an exception from a refused request](../security/exceptions.md#from-a-request). For a
+security rule or a ban the panel says where to change it instead.
+
+| Recorded value | Meaning |
+|---|---|
+| `ban` | the client is banned |
+| `rule:<id>` | block rule `<id>` |
+| `challenge@rule:<id>` | challenge rule `<id>` |
+| `challenge@under_attack`, `under_attack@retry` | under-attack mode: challenge, or "come back later" for an unverified bot |
+| `bot`, `challenge@bot` | a fake search engine bot: refused or challenged |
+| `exploits:<category>` | attack pattern in the request line (`@decoded`: in the decoded request target) |
+| `body:<id>@body`, `body:<id>@header` | body inspection signature, found in the body or a header |
+| `body:too_large`, `body:encoded`, `body:<evasion id>` | body larger than the limit, not inspectable, or an evasion attempt |
+| `login` | the host's login page |
+| `budget` | the client's inspection budget is used up |
+
+Rate limits and the access queue are explained from their own fields. Log-only detections record
+nothing: the value names only what decided. A record whose attack pattern was only logged carries
+`-` instead, so a 403 on a host that only logs attack patterns is shown as the backend's answer, not
+as a refusal by Corvus.
+
 ![Request log details](../img/traffic-logs.png){ .shot }
 
 Which requests are logged is set under **Data retention → Request log**:

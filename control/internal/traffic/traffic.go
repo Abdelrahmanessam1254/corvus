@@ -49,6 +49,11 @@ type Record struct {
 	// Verified-bot verdict ($corvus_bot): "<v|f|u|p>:<bot id>" (verified, fake, unknown,
 	// pending), empty when the request was not judged. Absent before 1.11.0.
 	BOT string `json:"bot,omitempty"`
+	// The check that decided a refused or challenged request ($corvus_why, ADR-010 M2):
+	// "<check>" or "<check>@<where>". Shown and used to suggest exceptions only, never
+	// counted (classify does not read it). Absent before 1.12.0 and for requests Corvus
+	// let through.
+	WHY string `json:"why,omitempty"`
 }
 
 // Values of the client state field ($corvus_ban).
@@ -262,13 +267,14 @@ type LogLine struct {
 	RID     string `json:"rid,omitempty"`      // request id: the reference on block and challenge pages
 	EXC     string `json:"exc,omitempty"`      // security exceptions and skip rules used (Record.EXC)
 	BOT     string `json:"bot,omitempty"`      // verified-bot verdict "<v|f|u|p>:<id>" (Record.BOT)
+	Why     string `json:"why,omitempty"`      // the check that decided a refusal or challenge (Record.WHY, 1.12.0)
 }
 
 // Line returns the record as shown in the request log.
 func (r *Record) Line() LogLine {
 	l := LogLine{TS: r.T, Host: r.H, Method: r.M, Path: r.U, Status: r.S, RTms: math.Round(r.RT*10000) / 10, Bytes: r.B, IP: r.IP,
 		WR: r.WR, UA: r.UA, Rule: r.X, Ref: r.RF, UTMSrc: r.US, UTMMed: r.UM, UTMCmp: r.UC,
-		Exploit: r.X, Body: r.BD, RL: r.RL, SecRule: r.R, Ban: r.BN, RID: r.RID, EXC: r.EXC, BOT: r.BOT}
+		Exploit: r.X, Body: r.BD, RL: r.RL, SecRule: r.R, Ban: r.BN, RID: r.RID, EXC: r.EXC, BOT: r.BOT, Why: r.WHY}
 	if l.WR == "-" {
 		l.WR = ""
 	}
@@ -563,6 +569,10 @@ func isChallenge(r *Record) bool {
 	return ok && (action == "challenge" || action == "challenge_fail")
 }
 
+// MaxPath is the length a logged path is cut to (bytes): a path of this length or longer
+// may not be the path the request had.
+const MaxPath = 200
+
 func (c *Collector) Add(r *Record) {
 	if r.T == 0 {
 		r.T = float64(time.Now().UnixMilli()) / 1000
@@ -571,8 +581,8 @@ func (c *Collector) Add(r *Record) {
 		r.H = "_"
 	}
 	r.IP = clientAddr(r.IP)
-	if len(r.U) > 200 {
-		r.U = r.U[:200]
+	if len(r.U) > MaxPath {
+		r.U = r.U[:MaxPath]
 	}
 	if len(r.UA) > 300 {
 		r.UA = r.UA[:300]
@@ -580,6 +590,7 @@ func (c *Collector) Add(r *Record) {
 	if len(r.EXC) > 300 { // the gateway caps it near 140 bytes
 		r.EXC = r.EXC[:300]
 	}
+	r.WHY = whyField(r.WHY) // records from JSON (older format) are not checked by parseTSV
 	if r.RF != "" {
 		r.RF = ReferrerOrigin(r.RF)
 	}

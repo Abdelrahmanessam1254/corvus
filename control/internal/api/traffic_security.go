@@ -575,14 +575,6 @@ func (s *Server) trafficLogRef(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "traffic.logs_viewed", "", map[string]string{"ref": rid})
-	if l, ok := s.Traffic.FindRequest(rid); ok {
-		writeJSON(w, 200, map[string]any{"item": l, "source": "recent"})
-		return
-	}
-	if s.History == nil {
-		writeErr(w, 404, "not_found", "no request with this reference in the recent log")
-		return
-	}
 	at := time.Now()
 	if v := r.URL.Query().Get("t"); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
@@ -592,18 +584,14 @@ func (s *Server) trafficLogRef(w http.ResponseWriter, r *http.Request) {
 		}
 		at = time.Unix(n, 0)
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), refLookupBudget)
-	defer cancel()
-	rec, err := s.History.FindRequest(ctx, rid, at)
+	l, source, err := s.lookupRequest(r.Context(), rid, at)
 	switch {
-	case err == nil && rec != nil:
-		l := rec.Line()
-		if s.Traffic.MaskIPs != nil && s.Traffic.MaskIPs() {
-			l.IP = traffic.MaskIP(l.IP)
-		}
-		writeJSON(w, 200, map[string]any{"item": l, "source": "history"})
-	case errors.Is(err, context.DeadlineExceeded):
+	case err == nil:
+		writeJSON(w, 200, map[string]any{"item": l, "source": source})
+	case errors.Is(err, errLookupTimeout):
 		writeErr(w, 504, "timeout", "the request log search took too long; give the time of the request")
+	case s.History == nil:
+		writeErr(w, 404, "not_found", "no request with this reference in the recent log")
 	default:
 		writeErr(w, 404, "not_found", "no request with this reference in the request log of that day")
 	}

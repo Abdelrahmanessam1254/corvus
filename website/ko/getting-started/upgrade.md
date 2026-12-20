@@ -102,6 +102,16 @@ docker compose up -d
   고르세요. 9180이나 관리 포트처럼 Corvus가 이미 쓰는 포트는 받아들이지 않고 리스너를 켜지 않습니다.
   [설정](../reference/configuration.md)과 [대기 Corvus](../guides/standby-pair.md#readiness)를
   참고하세요.
+- **요청이 거부된 이유**: 요청 로그 상세 맨 위에 **판정** 칸이 생기고, 운영자는 거부된 요청에서 바로 예외를
+  만들고 저장된 요청 로그의 최근 7일에 대한 영향을 미리 볼 수 있습니다
+  ([거부된 요청에서 예외 만들기](../security/exceptions.md#from-a-request)). 예외를 저장하기 전에는 아무것도
+  바뀌지 않습니다.
+- corvus-control이 읽는 게이트웨이 접근 로그 기록 끝에 필드가 하나 늘어나 거부하거나 챌린지를 요구한 검사가 기록되고, 요청 로그 행에는
+  `why`가 추가됩니다. 업그레이드 전에 쓴 기록에는 이 필드가 없으며 다른 필드로 설명합니다. 공격 패턴을
+  기록만 한 요청의 `why`는 `-`입니다. 집계, 자동 차단,
+  알림, 게이트웨이가 거부하는 요청은 바뀌지 않습니다.
+- 새 operator 엔드포인트: `POST /api/security-exceptions/suggest`,
+  `POST /api/security-exceptions/preview`([API](../reference/api.md#security-exceptions)).
 
 ## 1.11.0 참고 사항 { #notes-1-11 }
 

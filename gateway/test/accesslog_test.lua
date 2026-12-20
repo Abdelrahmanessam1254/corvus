@@ -75,11 +75,14 @@ ngx.var = {
   -- the request id, the exceptions that applied and the verified-bot verdict (map in
   -- nginx.conf, the registry of control/internal/traffic/parse.go)
   corvus_log_ext = "0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge\tf:googlebot",
+  -- the check that decided ($corvus_why, corvus/rules.lua): escaped here, never in the
+  -- unescaped maps
+  corvus_why = "exploits:sqli",
 }
 -- The same lines are parsed by control/internal/traffic/parse_test.go (TestParseLuaRecord).
 local want = "c1\t1762243516.123\tshop.example.com\tGET\t403\t1234\t0.012\t203.0.113.9\tqueue\t"
   .. 'sqli\tREJECTED_DRY_RUN\t7:block\tKR\tsig:log\t1\t/a\\"b\\\\c\\td\tMozilla/5.0 \\u0001 ünïcode\t\t\t\t'
-  .. "\t0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge\tf:googlebot\n"
+  .. "\t0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge\tf:googlebot\texploits:sqli\n"
 al.record()
 eq(every, 1, "periodic flush timer started once")
 eq(timers, 0, "small batch kept in memory")
@@ -100,8 +103,8 @@ end
 eq(lines, n, "every record in the datagram")
 eq(
   sent[1]:match("\n(c1[^\n]*)\n$"),
-  "c1\t1762243516.123\th\tGET\t200\t0\t0\t1.1.1.1\t-\t\t\t\t\t\t\t/\t\t\t\t\t\t\t",
-  "absent User-Agent (and no $corvus_log_ext: two empty fields)"
+  "c1\t1762243516.123\th\tGET\t200\t0\t0\t1.1.1.1\t-\t\t\t\t\t\t\t/\t\t\t\t\t\t\t\t\t",
+  "absent User-Agent (and no $corvus_log_ext or $corvus_why: four empty fields)"
 )
 al.record()
 eq(every, 1, "timer not started again")
@@ -113,7 +116,7 @@ local function last_record()
   while timers == 0 do
     al.record()
   end
-  return (sent[1]:match("\n(c1[^\n]*)\t\t\n$"))
+  return (sent[1]:match("\n(c1[^\n]*)\t\t\t\t\n$"))
 end
 local base = "c1\t1\th\tGET\t200\t0\t0\t1.1.1.1\t-\t\t\t\t\t\t\t/p\tUA\t"
 ngx.var = {
@@ -135,6 +138,22 @@ ngx.var.args = "Utm_Source=ig"
 eq(last_record(), base .. "https://www.google.com\tig\t\t", "UTM values read when the query names them in mixed case")
 ngx.var.args, ngx.var.arg_utm_source = "utm_source=x", string.rep("s", 400)
 eq(#last_record():match("\t(s+)\t\t"), 300, "UTM value bounded")
+
+-- $corvus_why: escaped like the client values (later versions may put a client-chosen
+-- argument name in it) and cut to MAX_WHY bytes, so a record keeps its fields
+local function why_of(v)
+  ngx.var = { corvus_log_fields = "1\th\tGET\t403\t0\t0\t1.1.1.1\t-\t\t\t\t\t\t", uri = "/", corvus_why = v }
+  sent, timers = {}, 0
+  while timers == 0 do
+    al.record()
+  end
+  return (sent[1]:match("\t([^\t\n]*)\n$"))
+end
+eq(why_of("body:php-object@header"), "body:php-object@header", "why: logged as is")
+eq(why_of('x@a\tb"\n'), 'x@a\\tb\\"\\n', "why: tab, quote and newline escaped")
+eq(why_of("x@\1"), "x@\\u0001", "why: control characters escaped")
+eq(#why_of(string.rep("w", 400)), 160, "why: cut to 160 bytes")
+eq(why_of(nil), "", "why: empty when not set")
 
 -- the flush timer cannot be created (fresh worker): logged, and retried with the next
 -- request instead of never flushing

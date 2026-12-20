@@ -107,6 +107,18 @@ Database migrations only go forward: when a new version starts, it applies datab
   free port. A port Corvus already listens on, such as 9180 or the admin port, is refused and the
   listener stays off. See [Configuration](../reference/configuration.md) and
   [A standby Corvus](../guides/standby-pair.md#readiness).
+- **Why a request was refused**: the request log details start with a **Decision** panel, and
+  operators can create an exception from a refused request and preview its impact over the last 7
+  days of the stored request log
+  ([Create an exception from a refused request](../security/exceptions.md#from-a-request)). Nothing
+  changes until you save one.
+- The gateway's access log records (read by corvus-control) gain one trailing field, the check
+  that decided a refused or challenged request, and request log rows gain `why`. Records written
+  before the upgrade have no such field and are explained from their other fields. A record with
+  an attack pattern that was only logged carries `why` `-`. Counting, automatic bans, alerts and what the gateway
+  refuses are unchanged.
+- New operator endpoints: `POST /api/security-exceptions/suggest` and
+  `POST /api/security-exceptions/preview` ([API](../reference/api.md#security-exceptions)).
 
 ## Notes for 1.11.0 { #notes-1-11 }
 

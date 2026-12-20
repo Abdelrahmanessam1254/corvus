@@ -10,12 +10,15 @@
 -- control/internal/traffic/parse.go — keep the field order):
 --   c1 TAB msec TAB host TAB method TAB status TAB body_bytes TAB request_time TAB ip TAB wr TAB
 --   exploit TAB limit_req TAB rule TAB country TAB body TAB ban TAB uri TAB user_agent TAB
---   referrer_origin TAB utm_source TAB utm_medium TAB utm_campaign TAB request_id TAB exc
+--   referrer_origin TAB utm_source TAB utm_medium TAB utm_campaign TAB request_id TAB exc TAB
+--   bot TAB why
 -- The fields up to "ban" come from one variable, $corvus_log_fields (a map in nginx.conf
 -- that composes them in C: one variable read instead of fourteen); none of them can hold
--- client-chosen bytes. The fields after utm_campaign are Corvus-generated too and come
--- from $corvus_log_ext. The others are escaped here like nginx's escape=json, so no value
--- contains a raw tab or newline.
+-- client-chosen bytes. The fields after utm_campaign up to "bot" are Corvus-generated too
+-- and come from $corvus_log_ext. The others are escaped here like nginx's escape=json, so
+-- no value contains a raw tab or newline: also "why" ($corvus_why, the check that decided
+-- a refused or challenged request, corvus/rules.lua), which later versions may fill with
+-- a client-chosen argument name, so it never goes into $corvus_log_ext.
 -- New fields are only ever appended at the end, in the order of the registry in
 -- control/internal/traffic/parse.go (the "c1" tag stays: a control plane that does not
 -- know a field ignores it).
@@ -44,6 +47,7 @@ local CHUNK = 16384 -- bytes per datagram (a full buffer is sent at once)
 local INTERVAL = 0.5 -- seconds: flush of a partly filled buffer
 local MAX_URI, MAX_UA = 1024, 512 -- corvus-control keeps less (traffic.go)
 local MAX_REF, MAX_UTM = 256, 300 -- corvus-control keeps 200 and 100 (decoded; source.go)
+local MAX_WHY = 160 -- as corvus/rules.lua sets it; corvus-control drops a longer value
 
 local PATH -- unix datagram socket of corvus-control
 local buf, nbuf, size = {}, 0, 0
@@ -183,7 +187,9 @@ function _M.record()
     .. esc(var.http_user_agent, MAX_UA)
     .. src
     .. "\t"
-    .. (var.corvus_log_ext or "\t")
+    .. (var.corvus_log_ext or "\t\t")
+    .. "\t"
+    .. esc(var.corvus_why, MAX_WHY)
     .. "\n"
   nbuf = nbuf + 1
   buf[nbuf] = line

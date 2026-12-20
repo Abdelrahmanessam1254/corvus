@@ -109,6 +109,10 @@ BID=$(c -X POST "$A/api/bans" -d '{"ip":"198.51.100.77","duration_s":0,"reason":
 echo "  created: certificate $CID, access list $ACL, proxy host $HID, security rule $RID, stream $SID, ban $BID"
 sleep 3
 served old
+# a refused request of the old image (no deciding-check field in its record): its reference,
+# when the old image's block page shows one, is explained and suggested after the upgrade
+OLDRID=$(curl -s -H "Host:$DOM" -u ann:ann-pass-1234 "http://$H:$PH/upgrade-sg/7/find?q=union%20select%201" | sed -n 's/.*Request ID<\/dt><dd>\([0-9a-f]\{32\}\)<.*/\1/p')
+sleep 3
 stop old || die "cannot stop the old image"
 BEFORE=$(migrations old)
 
@@ -169,6 +173,17 @@ chk "$(c "$A/api/traffic/logs?q=/upgrade-blocked/x&limit=5" | js "sorted({l['sta
 # fake only while the built-in bot list is younger than its limit (30 days), else unknown
 FV=$(c "$A/api/bots" | js "'u' if d['stale'] else 'f'")
 chk "$(c "$A/api/traffic/logs?limit=200" | js "sorted({l.get('bot','') for l in d['items'] if l['host']=='ua-$DOM'})")" "['', '$FV:googlebot']" "bot verdict logged for the Googlebot claim only"
+# the deciding check (1.12.0): new records carry it, records of the old image are explained
+# from their other fields, suggested and previewed all the same
+chk "$(c "$A/api/traffic/logs?q=/.env&limit=50" | js "any((l.get('why') or '').startswith('exploits:') for l in d['items'] if l['status']==403)")" True "new records carry the deciding check"
+if [ -n "$OLDRID" ]; then
+  chk "$(c "$A/api/traffic/logs/ref/$OLDRID?t=$(date +%s)" | js "(d['item']['path'], d['item']['status'], d['item'].get('why'))")" "('/upgrade-sg/7/find', 403, None)" "old record found by its reference, without a deciding check"
+  SG=$(c -X POST "$A/api/security-exceptions/suggest" -d "{\"rid\":\"$OLDRID\",\"t\":$(date +%s)}")
+  chk "$(echo "$SG" | js "(d['suggestion']['detection'], d['input']['host_ids'])")" "('exploits:sqli', [$HID])" "suggestion from an old record (from its other fields)"
+  chk "$(c -X POST "$A/api/security-exceptions/preview" -d "$(echo "$SG" | js "__import__('json').dumps(d['input'])")" | js "(d['preview']['scanned'] > 0, d['preview']['skipped'] >= 1)")" "(True, True)" "impact preview reads the old image's records"
+else
+  echo "  the old image shows no request reference: legacy suggestion not checked"
+fi
 chk "$(docker logs "$P-gw" 2>&1 | grep -cE 'level=ERROR|GATEWAY DOWN')" 0 "no errors in the new image's log"
 stop new || die "cannot stop the new image"
 AFTER=$(migrations new)

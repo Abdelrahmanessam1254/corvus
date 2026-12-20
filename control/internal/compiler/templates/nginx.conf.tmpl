@@ -298,25 +298,29 @@ http {
     map $arg_utm_source $corvus_log_us { "~(?s)^(.{0,300})" $1; }
     map $arg_utm_medium $corvus_log_um { "~(?s)^(.{0,300})" $1; }
     map $arg_utm_campaign $corvus_log_uc { "~(?s)^(.{0,300})" $1; }
+    map $corvus_why $corvus_log_why { "~(?s)^(.{0,160})" $1; }
     # Fields are only ever appended at the end (after $corvus_log_uc), in the order of the
     # registry in control/internal/traffic/parse.go; the "c1" tag stays. $request_id is the
     # reference the block and challenge pages show; $corvus_exc the security exceptions
     # and skip rules a request used (set by corvus/rules.lua; Corvus ids only); $corvus_bot
     # the verified-bot verdict "<v|f|u|p>:<bot id>" (corvus/goodbot.lua; empty when the
-    # request was not judged).
+    # request was not judged); $corvus_why the check that decided a refused or challenged
+    # request (corvus/rules.lua; escaped and bounded like the client values, never in the
+    # unescaped maps below: later versions may name a client-chosen argument in it).
     log_format corvus_log escape=json
         'c1\t$msec\t$corvus_host\t$request_method\t$status\t$body_bytes_sent\t$request_time\t'
         '$remote_addr\t$corvus_wr\t$corvus_exploit_log\t$limit_req_status\t$corvus_rule\t$corvus_cc\t'
         '$corvus_body\t$corvus_ban\t$corvus_log_uri\t$corvus_log_ua\t'
-        '$corvus_ref\t$corvus_log_us\t$corvus_log_um\t$corvus_log_uc\t$request_id\t$corvus_exc\t$corvus_bot';
+        '$corvus_ref\t$corvus_log_us\t$corvus_log_um\t$corvus_log_uc\t$request_id\t$corvus_exc\t$corvus_bot\t$corvus_log_why';
     # The same fields up to $corvus_ban, composed in C for the Lua access log (one variable
     # read instead of fourteen). None of them can contain a tab or newline: method and
     # address are validated by nginx, the others are set by Corvus.
     map $request_method $corvus_log_fields {
         default "$msec\t$corvus_host\t$request_method\t$status\t$body_bytes_sent\t$request_time\t$remote_addr\t$corvus_wr\t$corvus_exploit_log\t$limit_req_status\t$corvus_rule\t$corvus_cc\t$corvus_body\t$corvus_ban";
     }
-    # The fields after $corvus_log_uc, for the Lua access log (Corvus-generated, never a
-    # tab or newline).
+    # The fields after $corvus_log_uc up to $corvus_bot, for the Lua access log
+    # (Corvus-generated, never a tab or newline). accesslog.lua escapes and appends
+    # $corvus_why itself.
     map $request_method $corvus_log_ext {
         default "$request_id\t$corvus_exc\t$corvus_bot";
     }
@@ -346,6 +350,7 @@ http {
         set $corvus_xskip "";
         set $corvus_exc "";
         set $corvus_bot "";
+        set $corvus_why "";
         set $corvus_scnx "";
         set $corvus_rlx "";
         set $corvus_skip "";
@@ -440,6 +445,7 @@ http {
         set $corvus_xskip "";
         set $corvus_exc "";
         set $corvus_bot "";
+        set $corvus_why "";
         set $corvus_scnx "";
         set $corvus_rlx "";
 {{- if .HTTP3Hosts}}

@@ -42,4 +42,12 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   excGroup_scenarios: "行为场景计数",
   exc_scenario_http_probing: "行为场景：路径探测",
   exc_scenario_sensitive_files: "行为场景：敏感文件",
+  vdTitle: "判定",
+  vdCreate: "创建例外…",
+  sgTitle: "根据此请求创建例外",
+  sgOpenEditor: "在编辑器中打开",
+  pvTitle: "影响预览",
+  pvRun: "预览影响",
+  pvAttack: "这看起来像攻击流量",
+  evShowRequests: "查看请求",
 };

@@ -98,6 +98,19 @@ Without a needed confirmation the answer is `422` with `{"field":"confirm","code
 "message":"<class>"}` for each class (`all_hosts`, `capacity_hole`, `client_controlled`, `body_off`);
 send them again in `"confirm"`. Fields and ids are listed in the full reference (`docs/API.md`).
 
+`POST /api/security-exceptions/suggest` (operator) takes `{"rid":"<reference>","t":<unix seconds>}`
+and answers `{"item","source","suggestion","input"}`: `input` is the narrowest exception for that
+refused request (its host, exact path and method, the one detection, review in 90 days,
+`origin` `{"kind":"suggest","ref":…}`), ready to post once a `reason` is added. It answers `404`,
+`504`, or `422` `{"error":"not_suggestable","reason":…}` when an exception is not the right tool
+(`ban`, `rule`, `login`, `feature`, `evasion`, `root`, `backend`, `path` for a path the log may
+have cut at 200 bytes, …).
+`POST /api/security-exceptions/preview` (operator) takes an exception body, validates it as create
+does and returns `{"preview","log_mode","warnings"}`: counts over the last 7 days of the stored
+request log (at most 500,000 records, 5 seconds, `truncated` when it stopped early), the attack
+share with `attack_warning` over 30%, up to 20 samples and the approximations made. One preview runs
+at a time (`429 busy`); `409 history_off` when the request log is not stored.
+
 ## Request log fields and references { #request-log }
 
 Rows of `GET /api/traffic/logs` carry `exploit`, `body`, `rl`, `sec_rule`, `ban`, `rid` (the request
@@ -105,6 +118,9 @@ id) and `exc` (the exceptions and Skip rules the request used) besides the field
 versions; `rule` is kept as the same value as `exploit`. A `q` of 32 hexadecimal digits finds that
 request only. `GET /api/traffic/logs/ref/{rid}?t=<unix seconds>` also looks in the stored request log
 of that day and returns `{"item": <row>, "source": "recent" | "history"}`, `404` or `504`.
+Since 1.12.0 refused and challenged requests also carry `why`, the check that decided (for example
+`exploits:sqli`, `rule:7`, `body:log4shell@header`; `-` when an attack pattern was only logged); see
+[Traffic monitor](../operations/traffic.md#decision).
 
 ## Trusting the console certificate { #console-certificate }
 

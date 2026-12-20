@@ -493,6 +493,8 @@ directory returns `409` (`invalid_version_dir`).
 | GET / POST | `/api/security-exceptions` | viewer / operator | List / create security exceptions (below) |
 | GET / PUT / DELETE | `/api/security-exceptions/{id}` | viewer / operator | One exception / replace / delete |
 | PATCH | `/api/security-exceptions/{id}` | operator | Turn on or off: `{"enabled": bool, "confirm": [...]}` |
+| POST | `/api/security-exceptions/suggest` | operator | Suggest an exception for a refused request: `{"rid", "t"}` (below) |
+| POST | `/api/security-exceptions/preview` | operator | Impact preview of an exception body over the stored request log (below) |
 | GET | `/api/managed-rules` | viewer | Active managed rule bundle |
 | GET | `/api/bots` | viewer | Verified bots (below): the catalogue and network list built into this version, global settings |
 | PUT | `/api/settings/bots` | admin | Verified-bot settings: `{"reverse_dns": bool}` |
@@ -758,6 +760,49 @@ same, `DELETE` `{ "version" }`. More than 500 exceptions, or more than 100 that 
 host, return `409 conflict`. Every change is deployed and audited as `exception.create`, `.update`,
 `.enable`, `.disable` or `.delete` with the exception before and after, the reason and the origin.
 
+**Suggest** (`POST /api/security-exceptions/suggest`, 1.12.0, operator): `{"rid": "<32 hex digits>",
+"t": <unix seconds of the request, optional>}`. Looks up the request as the reference lookup does
+(recent log, then the stored request log of that day and the days around it; 5 s, one search at a
+time) and returns `200` `{ "item": <log row>, "source", "suggestion", "input" }`. `input` is the
+narrowest exception, ready for `POST /api/security-exceptions` once a `reason` is added: scope
+`hosts` with the request's proxy host, `match` = `http.path_normalized eq <normalized path>` and
+`http.method in [<method>]`, `skips` = the one deciding detection, `review_at` 90 days ahead,
+`origin` `{"kind":"suggest","ref":"<rid>"}`. `suggestion` holds the parts and the alternatives:
+`detection`, `where` (`body`, `header`, `decoded`), `category` (`cat:<category>`, the category the active rule bundle gives the signature; left out
+for a signature the bundle no longer has), `host_id`,
+`host`, `method`, `path`, `pattern` (only when a path segment looks like an id: those segments become
+`[^/]+`, anchored, at most 512 bytes), `client` and `network` (its /24 or /48; left out when IPs are
+masked; with masking on, an IPv6 client still gets its /48), `warnings`, `name`, `review_at`, `ref`, `status`, `ts`. Errors: `400 invalid` (reference not
+32 hexadecimal digits, bad `t`), `404 not_found`, `504 timeout`, and `422`
+`{ "error": "not_suggestable", "reason", "detection", "where", "message", "item" }` with `reason` one
+of `passed`, `excepted`, `backend` (the backend answered, Corvus did not refuse), `ban`, `rule`,
+`login`, `budget`, `feature` (challenge, under-attack, bot, rate limit, access queue), `evasion`,
+`root` (path `/`), `host` (no proxy host has that domain now), `path` (not valid UTF-8, or 200 bytes
+or longer: the log keeps the first 200 bytes of a path, so it may not be the request's path),
+`unknown`. Audited as
+`traffic.logs_viewed` with `purpose: suggest`.
+
+**Impact preview** (`POST /api/security-exceptions/preview`, 1.12.0, operator): takes an exception
+body as `POST /api/security-exceptions` does (`name` and `reason` may be left out) and validates it
+the same way (`422`). Applies it to the stored request log of the last 7 days (from the same time
+seven days ago, so eight day files), newest first, at most
+500,000 records and 5 seconds, and returns `200` `{ "preview", "log_mode", "warnings" }` with
+`preview` = `{ "from", "to", "files", "scanned", "in_scope", "skipped", "refused", "clients",
+"later_banned", "other_detections", "attack_clients", "attack_share", "attack_warning",
+"clients_capped"?, "samples", "approx", "truncated"?, "elapsed_ms" }`. `skipped` counts records
+with a detection the exception would skip, `refused` those of them that were refused; `clients` are
+distinct addresses (IPv6 per /64) among them, `later_banned` those banned after their first such
+request, `other_detections` those that also sent a detection the exception does not skip;
+`attack_warning` is true when `attack_share` (`attack_clients / clients`) is over 0.30. `samples`:
+up to 20 `{ "ts", "host", "method", "path", "status", "ip", "detection", "why"?, "rid"? }`, IPs
+masked when masking is on. `truncated` is `records` or `time` when the run stopped early (partial
+counts). `approx` names the conditions that could only be approximated from the log: `host_name`
+(first domain only), `header` (no headers in the log: taken as met), `raw_path` (encoded path
+forms), `country`, `path_cut` (paths stored cut at 200 bytes), `feature`. `log_mode` `notable` means
+clean requests were not stored. Only one preview runs at a time: `429 busy`; `409 history_off` when
+the request log is not stored. A client that disconnects cancels it. Audited as
+`traffic.logs_viewed` (`purpose: preview`) at most once per 10 minutes per user.
+
 Exceptions are unioned with the checks Skip rules leave out; there is no order and no negative
 exception. They never skip bans, block rules (including IP-list deny rules), the login page, Basic
 auth, the per-client challenge and body budgets, or the evasion results above; an allow rule still
@@ -984,7 +1029,13 @@ default for `active_ttl`, `grant_ttl`, `queue_ttl`, and `refresh`. An empty
 rules used: `<flags>:<entries>`, flags from `a` autoban, `b` body not read, `c` challenge skipped,
 `r` rate limits, `w` access queue; entries `<exception id>><skip>` or `r<rule id>><skip>` joined by
 `;`, cut at 128 bytes with `+<n>`) and `bot` (verified-bot verdict `<v|f|u|p>:<bot id>`: verified,
-fake, unknown, pending; set only for requests that claimed a catalogue bot and were checked). `rule` is the same as `exploit`, kept for existing clients.
+fake, unknown, pending; set only for requests that claimed a catalogue bot and were checked). From
+1.12.0 rows of refused or challenged requests also carry `why`, the check that decided:
+`ban`, `rule:<id>`, `challenge@rule:<id>`, `challenge@under_attack`, `under_attack@retry`, `bot`,
+`challenge@bot`, `exploits:<category>` (`@decoded`), `body:<id>@body` or `@header`, `body:too_large`,
+`body:encoded`, `body:<evasion id>`, `login`, `budget`; `-` on a record with an attack pattern
+that was logged only (Corvus did not refuse the request; a 403 came from the backend); at most 160 bytes, left out when empty or
+malformed (records written before 1.12.0 have none). `rule` is the same as `exploit`, kept for existing clients.
 
 **Finding a request by reference** (`GET /api/traffic/logs/ref/{rid}?t=<unix seconds>`): looks in the
 recent log, then in the stored request log (retention log mode `notable` or `all`; blocked and

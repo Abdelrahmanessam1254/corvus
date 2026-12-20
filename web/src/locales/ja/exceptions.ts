@@ -42,4 +42,12 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   excGroup_scenarios: "振る舞いシナリオの集計",
   exc_scenario_http_probing: "振る舞いシナリオ: パス探索",
   exc_scenario_sensitive_files: "振る舞いシナリオ: 機密ファイル探索",
+  vdTitle: "判定",
+  vdCreate: "例外を作成…",
+  sgTitle: "このリクエストから例外を作成",
+  sgOpenEditor: "エディターで開く",
+  pvTitle: "影響のプレビュー",
+  pvRun: "影響をプレビュー",
+  pvAttack: "攻撃トラフィックのようです",
+  evShowRequests: "リクエストを表示",
 };

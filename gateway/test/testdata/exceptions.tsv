@@ -1,0 +1,41 @@
+# Shared test vectors of the security exception scope matcher (ADR-010): read by
+# gateway/test/exceptions_test.lua (corvus/args.lua path, corvus/cond.lua under) and by
+# control/internal/exceptions/match_test.go (NormalizePath, Under, the preview's port),
+# so the gateway and the impact preview read paths the same way.
+#
+# Tab-separated:
+#   norm	<path>	<normalised path>
+#   under	<path>	<prefix>	<true|false>
+# "-" stands for an empty value.
+norm	-	-
+norm	/	/
+norm	/search	/search
+norm	/a/b/	/a/b/
+norm	/a//b	/a/b
+norm	//a	/a
+norm	/a/./b	/a/b
+norm	/a/../b	/b
+norm	/../a	/a
+norm	/a/b/..	/a/
+norm	/a/b/.	/a/b/
+norm	/a/..	/
+norm	/a\b	/a/b
+norm	\a\..\b	/b
+norm	/a;jsessionid=1/b	/a/b
+norm	/a/b;x=1	/a/b
+norm	/a/..;/b	/b
+norm	/a/b;/	/a/b/
+norm	/;x	/
+norm	/ü/é	/ü/é
+norm	/a b/c	/a b/c
+under	/api	/api	true
+under	/api/x	/api	true
+under	/apix	/api	false
+under	/api/	/api/	true
+under	/api/x	/api/	true
+under	/api	/api/	false
+under	/ap	/api	false
+under	/	/	true
+under	/x	/	true
+under	/search/	/search	true
+under	/Search	/search	false

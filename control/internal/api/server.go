@@ -194,6 +194,8 @@ func (s *Server) Handler() http.Handler {
 	priv("GET /api/security-exceptions", s.listSecurityExceptions) // security_exceptions.go
 	priv("GET /api/security-exceptions/{id}", s.getSecurityException)
 	op("POST /api/security-exceptions", s.createSecurityException)
+	op("POST /api/security-exceptions/suggest", s.suggestException) // security_exceptions_suggest.go
+	op("POST /api/security-exceptions/preview", s.previewException)
 	op("PUT /api/security-exceptions/{id}", s.updateSecurityException)
 	op("PATCH /api/security-exceptions/{id}", s.patchSecurityException)
 	op("DELETE /api/security-exceptions/{id}", s.deleteSecurityException)

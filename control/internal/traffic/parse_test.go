@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -240,15 +242,30 @@ func TestLogFieldRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reg := strings.Join(LogFieldRegistry, `\t`)
+	// $corvus_why (#4) can hold client-chosen names in later versions: log_format reads it
+	// through a bounded map, and the Lua access log escapes it after $corvus_log_ext (the
+	// unescaped map ends with #3)
+	if LogFieldRegistry[3] != "$corvus_why" {
+		t.Fatalf("registry #4 = %s", LogFieldRegistry[3])
+	}
+	format := slices.Clone(LogFieldRegistry)
+	format[3] = "$corvus_log_why"
+	reg := strings.Join(format, `\t`)
 	if !strings.Contains(string(tmpl), `$corvus_log_uc\t`+reg+`';`) {
 		t.Errorf("log_format corvus_log does not end with $corvus_log_uc and the registry %s", reg)
 	}
-	if !strings.Contains(string(tmpl), `map $request_method $corvus_log_ext {`+"\n        default \""+reg+`";`) {
-		t.Errorf("$corvus_log_ext is not the registry %s", reg)
+	if !strings.Contains(string(tmpl), `map $corvus_why $corvus_log_why { "~(?s)^(.{0,`+strconv.Itoa(MaxWhy)+`})" $1; }`) {
+		t.Errorf("$corvus_log_why is not $corvus_why cut to %d bytes", MaxWhy)
 	}
-	if !strings.Contains(string(lua), "    .. src\n    .. \"\\t\"\n    .. (var.corvus_log_ext or \"\\t\")\n    .. \"\\n\"") {
-		t.Error("accesslog.lua does not end a record with $corvus_log_ext")
+	ext := strings.Join(LogFieldRegistry[:3], `\t`)
+	if !strings.Contains(string(tmpl), `map $request_method $corvus_log_ext {`+"\n        default \""+ext+`";`) {
+		t.Errorf("$corvus_log_ext is not the registry up to #3 %s", ext)
+	}
+	if !strings.Contains(string(lua), "    .. src\n    .. \"\\t\"\n    .. (var.corvus_log_ext or \"\\t\\t\")\n    .. \"\\t\"\n    .. esc(var.corvus_why, MAX_WHY)\n    .. \"\\n\"") {
+		t.Error("accesslog.lua does not end a record with $corvus_log_ext and the escaped $corvus_why")
+	}
+	if !strings.Contains(string(lua), "local MAX_WHY = "+strconv.Itoa(MaxWhy)+" ") {
+		t.Errorf("accesslog.lua does not cut $corvus_why to %d bytes", MaxWhy)
 	}
 	if logFields != 21+len(LogFieldRegistry) {
 		t.Errorf("logFields = %d, want %d", logFields, 21+len(LogFieldRegistry))
@@ -260,8 +277,9 @@ func TestLogFieldRegistry(t *testing.T) {
 			t.Fatal(err)
 		}
 		n := strings.Count(string(src), `set $corvus_xskip "";`)
-		if n == 0 || strings.Count(string(src), `set $corvus_exc "";`) != n || strings.Count(string(src), `set $corvus_bot "";`) != n {
-			t.Errorf("%s: a server sets $corvus_xskip but not $corvus_exc and $corvus_bot", f)
+		if n == 0 || strings.Count(string(src), `set $corvus_exc "";`) != n || strings.Count(string(src), `set $corvus_bot "";`) != n ||
+			strings.Count(string(src), `set $corvus_why "";`) != n {
+			t.Errorf("%s: a server sets $corvus_xskip but not $corvus_exc, $corvus_bot and $corvus_why", f)
 		}
 	}
 }
@@ -290,8 +308,9 @@ func TestMaxRecordLength(t *testing.T) {
 	ua := max(bound(tmpl, `map \$http_user_agent \$corvus_log_ua \{ "~\(\?s\)\^\(\.\{0,(\d+)\}\)"`), bound(lua, `MAX_URI, MAX_UA = \d+, (\d+)`))
 	utm := max(bound(tmpl, `map \$arg_utm_campaign \$corvus_log_uc \{ "~\(\?s\)\^\(\.\{0,(\d+)\}\)"`), bound(lua, `MAX_REF, MAX_UTM = \d+, (\d+)`))
 	ref := max(bound(lua, `MAX_REF, MAX_UTM = (\d+), \d+`), 32+3+200+64+6) // the $corvus_ref map: scheme, host, port
+	why := max(bound(tmpl, `map \$corvus_why \$corvus_log_why \{ "~\(\?s\)\^\(\.\{0,(\d+)\}\)"`), bound(lua, `MAX_WHY = (\d+)`))
 	const escape = 6
-	client := (uri + ua + ref + 3*utm) * escape
+	client := (uri + ua + ref + 3*utm + why) * escape
 	// Corvus-set fields: time, host name (253), method (validated, short), numbers,
 	// address, decisions, rule tags; the request id and $corvus_exc (128 bytes of entries,
 	// the flags, a count of the entries left out); $corvus_bot (a letter and a bot id).
@@ -329,5 +348,107 @@ func TestParseBotField(t *testing.T) {
 		if r.BOT != tc.bot || r.RID != rid || r.R != "bot:block" {
 			t.Errorf("%s: BOT %q RID %q R %q", name, r.BOT, r.RID, r.R)
 		}
+	}
+}
+
+// $corvus_why (#4): the deciding check, kept when it is in the gateway's form; records
+// without it (1.11.0) and with fields after it (a newer gateway) still parse.
+func TestParseWhyField(t *testing.T) {
+	const rid = "0123456789abcdef0123456789abcdef"
+	base := "c1\t1.5\th\tGET\t403\t0\t0\t1.2.3.4\t-\tsqli\t\t\t\t\t\t/s\tUA\t\t\t\t\t" + rid + "\t\t"
+	for name, tc := range map[string]struct{ line, why string }{
+		"1.11.0 (no field)":      {base, ""},
+		"empty":                  {base + "\t", WhyNone}, // a 1.12.0 gateway that did not refuse: x was logged only
+		"exploit":                {base + "\texploits:sqli", "exploits:sqli"},
+		"with where":             {base + "\tbody:php-object@header", "body:php-object@header"},
+		"newer field after":      {base + "\trule:7\tdet:x", "rule:7"},
+		"escaped control":        {base + "\tban\\u0001", ""},
+		"escaped quote":          {base + "\tx\\\"y", ""},
+		"space":                  {base + "\tx y", ""},
+		"markup":                 {base + "\t<script>", ""},
+		"at the bound":           {base + "\t" + strings.Repeat("a", MaxWhy), strings.Repeat("a", MaxWhy)},
+		"over the bound":         {base + "\t" + strings.Repeat("a", MaxWhy+1), ""},
+		"non-ASCII":              {base + "\tbody:x@\u00e9", ""},
+		"trailing CR":            {base + "\tlogin\r", "login"},
+		"challenge under attack": {base + "\tchallenge@under_attack", "challenge@under_attack"},
+	} {
+		var r Record
+		if !parseRecord([]byte(tc.line), &r) {
+			t.Fatalf("%s: not parsed", name)
+		}
+		if r.WHY != tc.why || r.RID != rid || r.X != "sqli" {
+			t.Errorf("%s: WHY %q RID %q", name, r.WHY, r.RID)
+		}
+		if l := r.Line(); l.Why != tc.why {
+			t.Errorf("%s: line why %q", name, l.Why)
+		}
+	}
+}
+
+// An empty $corvus_why marks a logged-only attack pattern (WhyNone) only when the record
+// has the field, names a pattern that was not exempt, and nothing else.
+func TestParseWhyNone(t *testing.T) {
+	head := "c1\t1.5\th\tGET\t403\t0\t0\t1.2.3.4\t-\t"
+	tail := "\t\t\t\t\t\t/s\tUA\t\t\t\t\t" + strings.Repeat("a", 32) + "\t\t"
+	for name, tc := range map[string]struct{ line, why string }{
+		"1.11.0, attack pattern":      {head + "sqli" + tail, ""},
+		"1.12.0, attack pattern only": {head + "sqli" + tail + "\t", WhyNone},
+		"1.12.0, refused":             {head + "sqli" + tail + "\texploits:sqli", "exploits:sqli"},
+		"1.12.0, exempt":              {head + "exempt:sqli" + tail + "\t", ""},
+		"1.12.0, no pattern":          {head + tail + "\t", ""},
+		"1.12.0, malformed":           {head + "sqli" + tail + "\tx y", ""},
+	} {
+		var r Record
+		if !parseRecord([]byte(tc.line), &r) {
+			t.Fatalf("%s: not parsed", name)
+		}
+		if r.WHY != tc.why {
+			t.Errorf("%s: WHY %q, want %q", name, r.WHY, tc.why)
+		}
+	}
+	// it survives the collector and history (JSON) lines
+	c := New()
+	c.Add(&Record{T: float64(time.Now().Unix()), H: "h", M: "GET", U: "/", S: 403, IP: "192.0.2.1", X: "sqli", WHY: WhyNone})
+	if ls := c.Logs(LogQuery{Limit: 1}); len(ls) != 1 || ls[0].Why != WhyNone {
+		t.Errorf("%+v", ls)
+	}
+}
+
+// The deciding check is never counted: classify gives the same answer with and without it.
+func TestClassifyIgnoresWhy(t *testing.T) {
+	for _, r := range []Record{
+		{S: 403, X: "sqli", WHY: "exploits:sqli"},
+		{S: 403, BD: "php-object:block", WHY: "body:php-object@body"},
+		{S: 403, R: "7:block", WHY: "rule:7"},
+		{S: 403, BN: "1", WHY: "ban"},
+		{S: 200, WHY: "exploits:sqli"},
+	} {
+		with := r
+		without := r
+		without.WHY = ""
+		b1, k1 := classify(&with)
+		b2, k2 := classify(&without)
+		if b1 != b2 || !slices.Equal(k1, k2) {
+			t.Errorf("%+v: %v %v / %v %v", r, b1, k1, b2, k2)
+		}
+	}
+}
+
+// JSON records (older format, history lines) pass through the same check.
+func TestAddDropsMalformedWhy(t *testing.T) {
+	c := New()
+	now := float64(time.Now().Unix())
+	c.Add(&Record{T: now, H: "h", M: "GET", U: "/", S: 403, IP: "192.0.2.1", WHY: "bad value"})
+	c.Add(&Record{T: now, H: "h", M: "GET", U: "/", S: 403, IP: "192.0.2.1", WHY: "ban"})
+	ls := c.Logs(LogQuery{Limit: 10})
+	if len(ls) != 2 {
+		t.Fatalf("%d lines", len(ls))
+	}
+	got := map[string]bool{}
+	for _, l := range ls {
+		got[l.Why] = true
+	}
+	if !got["ban"] || !got[""] || got["bad value"] {
+		t.Errorf("why values %v", got)
 	}
 }

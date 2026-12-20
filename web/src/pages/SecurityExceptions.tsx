@@ -14,18 +14,17 @@ import { useCan } from "../lib/rbac";
 import { useI18n, type Key, type TFn } from "../i18n";
 import { METHODS, listName } from "../lib/rules";
 import {
-  EXC_LIMITS, SKIP_GROUPS, blankWhere, confirmRequired, detection, fromLocalInput, groupFromWhere, isEvasion, labelKey, toLocalInput,
+  EXC_LIMITS, SKIP_GROUPS, blankWhere, confirmRequired, detection, fromLocalInput, groupFromWhere, isEvasion, toLocalInput,
   warningsOf, whereErrors, whereFromGroup, type SecurityException, type WarnClass, type WhereForm,
 } from "../lib/exceptions";
 import { cn, fmtDateTime, relTime } from "../lib/utils";
+import { ConfirmWarnings } from "../components/ExceptionConfirm";
 import { exceptionPrefill } from "../lib/scenarios";
+import { ImpactPreview, idLabel } from "../components/ExceptionSuggest";
+import type { inputFrom } from "../lib/suggest";
 
 /** The label of a vocabulary id (exc_<id>), or the id itself when there is none (a signature of a newer bundle). */
-export function skipLabel(t: TFn, id: string): string {
-  const k = labelKey(id) as Key;
-  const s = t(k);
-  return s === k ? id : s;
-}
+export const skipLabel = idLabel;
 
 const warnTone: Record<WarnClass, Tone> = { all_hosts: "info", capacity_hole: "warn", client_controlled: "warn", body_off: "warn" };
 
@@ -54,6 +53,8 @@ interface Form {
   where: WhereForm | null; // null: several groups, kept as they are (groups)
   groups: SecurityException["match"]["groups"];
   skips: string[]; expires: string; review: string;
+  /** Where a new exception came from ({kind:"suggest",ref}); unset: manual. */
+  origin?: { kind: string; ref?: string };
 }
 const blank: Form = { name: "", reason: "", enabled: true, scope: "hosts", host_ids: [], where: { ...blankWhere }, groups: [], skips: [], expires: "", review: "" };
 const formOf = (e: SecurityException): Form => {
@@ -68,7 +69,21 @@ const matchOf = (f: Form) => ({ groups: f.where ? [groupFromWhere(f.where)] : f.
 const bodyOf = (f: Form, confirm: WarnClass[]) => ({
   name: f.name.trim(), reason: f.reason.trim(), enabled: f.enabled, scope: f.scope, host_ids: f.scope === "hosts" ? f.host_ids : [],
   match: matchOf(f), skips: f.skips, expires_at: fromLocalInput(f.expires), review_at: fromLocalInput(f.review), confirm,
+  ...(f.origin ? { origin: f.origin } : {}),
 });
+
+/** The draft "Open in editor" of a suggestion hands over (navigation state). */
+type Draft = ReturnType<typeof inputFrom>;
+const isDraft = (v: unknown): v is Draft =>
+  !!v && typeof v === "object" && Array.isArray((v as Draft).skips) && Array.isArray((v as Draft).match?.groups);
+const formOfDraft = (d: Draft): Form => {
+  const groups = d.match.groups;
+  return {
+    ...blank, name: d.name, reason: d.reason, scope: d.scope, host_ids: d.host_ids, groups,
+    where: groups.length === 1 ? whereFromGroup(groups[0]) : null, skips: d.skips,
+    review: toLocalInput(d.review_at), origin: d.origin,
+  };
+};
 
 export default function SecurityExceptions() {
   const { t } = useI18n();
@@ -84,10 +99,17 @@ export default function SecurityExceptions() {
   const navigate = useNavigate();
   useEffect(() => {
     const pre = exceptionPrefill(location.search, (id) => !!detection(id)?.skippable);
+    // a suggestion continued in the editor (Traffic → Create exception… → Open in editor)
+    const draft = (location.state as { exceptionDraft?: unknown } | null)?.exceptionDraft;
+    if (isDraft(draft)) {
+      if (can) setEditing({ id: null, form: formOfDraft(draft), tried: false });
+      navigate(location.pathname + location.search, { replace: true, state: null });
+      return;
+    }
     if (!pre) return;
     if (can) setEditing({ id: null, form: { ...blank, skips: [pre.skip], where: { ...blankWhere, ips: pre.ip } }, tried: false });
     navigate(location.pathname, { replace: true });
-  }, [location.search, location.pathname, navigate, can]);
+  }, [location.search, location.pathname, location.state, navigate, can]);
 
   return (
     <>
@@ -375,6 +397,9 @@ function ExceptionSheet({ editing, setEditing, lists, hosts, onSaved }: {
               {g.key === "evasion" && <p className="text-xs text-fg-subtle">{t("excEvasionNote")}</p>}
             </fieldset>
           ))}
+          {!ro && f.skips.length > 0 && !errs.path && !errs.regex && !errs.match && (f.scope === "all" || f.host_ids.length > 0) && (
+            <ImpactPreview body={{ ...bodyOf(f, []), name: f.name.trim() || "preview", reason: f.reason.trim() || "preview" }} />
+          )}
         </FormSection>
 
         <FormSection title={t("excStepWhy")}>
@@ -400,23 +425,5 @@ function ExceptionSheet({ editing, setEditing, lists, hosts, onSaved }: {
           await send([...new Set([...all, ...c])]);
         }} />
     </Sheet>
-  );
-}
-
-/** The confirmation dialog for the warning classes of an exception. */
-function ConfirmWarnings({ classes, onCancel, onConfirm }: { classes: WarnClass[] | null; onCancel: () => void; onConfirm: (c: WarnClass[]) => Promise<void> }) {
-  const { t } = useI18n();
-  return (
-    <ConfirmDialog open={!!classes} onOpenChange={(o) => !o && onCancel()} title={t("excConfirmTitle")} description={t("excConfirmDesc")}
-      confirmLabel={t("excConfirm")} onConfirm={() => onConfirm(classes ?? [])}>
-      <ul className="space-y-2">
-        {(classes ?? []).map((c) => (
-          <li key={c} className="flex items-start gap-2 text-sm">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden />
-            <span><span className="font-medium">{t(`badge_${c}` as Key)}</span>: {t(`warn_${c}` as Key)}</span>
-          </li>
-        ))}
-      </ul>
-    </ConfirmDialog>
   );
 }

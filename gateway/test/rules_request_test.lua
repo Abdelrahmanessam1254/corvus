@@ -439,6 +439,7 @@ eq(out.req_cleared["X-Corvus-User"], true, "a client-sent X-Corvus-User never re
 request({ uri = "/admin/users", ip = "192.0.2.10" })
 rules.rewrite(1)
 eq(ngx.status .. ":" .. out.exit, "403:200", "block rule: block page with status 403")
+eq(ngx.var.corvus_why, "rule:1", "why: the block rule")
 eq(out.body, "<p>403|rid-1|app.example|192.0.2.10|time:" .. now .. "|</p>", "block page placeholders (unknown ones empty)")
 eq(ngx.var.corvus_rule, "1:block", "rule recorded for the log")
 eq(out.headers["Cache-Control"], "no-store", "block page is never cached")
@@ -518,18 +519,22 @@ BODY.sig = nil
 request({ uri = "/search", exploit = "sqli" })
 rules.rewrite(1)
 eq(ngx.status, 403, "attack pattern in the request: blocked")
+eq(ngx.var.corvus_why, "exploits:sqli", "why: the attack-pattern category of the map")
 request({ uri = "/search" })
 BODY.sig = "log4shell"
 rules.rewrite(1)
 eq(ngx.status .. ":" .. ngx.var.corvus_body, "403:log4shell:block", "body signature on a blocking host")
+eq(ngx.var.corvus_why, "body:log4shell@body", "why: the body signature")
 BODY.sig = "skip:too_large"
 request({ uri = "/upload" })
 rules.rewrite(1)
 eq(tostring(out.exit) .. ":" .. ngx.var.corvus_body, "nil:skip:too_large", "body above the limit passes, logged as skipped")
+eq(ngx.var.corvus_why, nil, "why: nothing for a request that passes")
 BODY.sig = "encoded"
 request({ uri = "/upload" })
 rules.rewrite(1)
 eq(ngx.status, 403, "blocking host refuses a body it cannot inspect")
+eq(ngx.var.corvus_why, "body:encoded", "why: the uninspected result")
 request({ uri = "/upload" })
 rules.rewrite(7)
 eq(tostring(out.exit) .. ":" .. ngx.var.corvus_body, "nil:skip:encoded", "log-only host records it as not inspected")
@@ -537,6 +542,7 @@ BODY.sig = "log4shell"
 request({ uri = "/upload" })
 rules.rewrite(7)
 eq(tostring(out.exit) .. ":" .. ngx.var.corvus_body, "nil:log4shell:log", "log-only host records a detection")
+eq(ngx.var.corvus_why, nil, "why: nothing for a log-only detection")
 BODY.sig = nil
 BODY.text = "an evil payload"
 request({ uri = "/comment", method = "POST" })
@@ -556,6 +562,7 @@ eq(
 request({ uri = "/api/import", method = "POST" })
 rules.rewrite(8)
 eq(ngx.status .. ":" .. ngx.var.corvus_body, "413:too-large:block", "oversize block: refused")
+eq(ngx.var.corvus_why, "body:too_large", "why: the size check")
 eq(ngx.var.corvus_rule, "9:log", "http.body_state condition")
 request({ uri = "/upload/photo.jpg", method = "POST" })
 rules.rewrite(8)
@@ -623,6 +630,7 @@ BODY.header = "header:log4shell"
 request({ uri = "/" })
 rules.rewrite(1)
 eq(ngx.status .. ":" .. ngx.var.corvus_body, "403:header:log4shell:block", "signature in a request header")
+eq(ngx.var.corvus_why, "body:log4shell@header", "why: a header signature")
 request({ uri = "/" })
 rules.rewrite(7)
 eq(tostring(out.exit) .. ":" .. ngx.var.corvus_body, "nil:header:log4shell:log", "log-only host records it")
@@ -636,6 +644,7 @@ BODY.header = nil
 request({ uri = "/item", request_uri = "/item?id=1%20union%09select%201" })
 rules.rewrite(1)
 eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:sqli", "found in the decoded query, recorded for the log")
+eq(ngx.var.corvus_why, "exploits:sqli@decoded", "why: the decoded-target check")
 request({ uri = "/search", request_uri = "/search?q=1%20union%09select%201" })
 rules.rewrite(8)
 eq(
@@ -666,6 +675,7 @@ bans:set("2001:0db8:00aa:00bb", "bb")
 request({ uri = "/", ip = "192.0.2.66" })
 rules.rewrite(2)
 eq(ngx.status .. ":" .. ngx.var.corvus_ban, "403:1", "banned address blocked even on a host without rules")
+eq(ngx.var.corvus_why, "ban", "why: the ban")
 request({ uri = "/.well-known/acme-challenge/tok", ip = "192.0.2.66" })
 rules.rewrite(2)
 eq(out.exit, nil, "certificate validation is never blocked by a ban")
@@ -691,6 +701,7 @@ eq(out.exit, nil, "certificate validation skips rules and attack patterns")
 request({ uri = "/shop/cart", request_uri = "/shop/cart?id=1" })
 rules.rewrite(1)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:5:challenge", "challenge rule: challenge page with status 403")
+eq(ngx.var.corvus_why, "challenge@rule:5", "why: the challenge rule")
 eq(out.headers["X-Corvus-Challenge"] .. ":" .. out.headers["X-Robots-Tag"], "cookie:noindex", "challenge response headers")
 eq(ngx.ctx.corvus_no_bb, true, "a challenge is not bad behaviour")
 local mode, bits, token, ret = out.body:match("^(%l+)|(%d+)|([^|]+)|(.*)$")
@@ -752,6 +763,7 @@ eq(out.exit, 303, "redirection hosts verify their own challenge rules")
 request({ uri = "/" })
 rules.rewrite(3)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge", "under attack (always on): every visitor is challenged")
+eq(ngx.var.corvus_why, "challenge@under_attack", "why: the under-attack challenge")
 local ua_token = out.body:match("^cookie|0|([^|]+)|")
 request({ uri = "/__corvus/wr/shop/status" })
 rules.rewrite(3)
@@ -846,6 +858,7 @@ ngx.shared.corvus_ua = ua
 request({ uri = "/app", headers = { accept = "text/html,*/*" }, request_uri = "/app?x=1" })
 rules.rewrite(5)
 eq(out.exit .. ":" .. out.redirect, "302:/__corvus/login?r=/app%3Fx%3D1", "no session (browser): to the login page")
+eq(ngx.var.corvus_why, "login", "why: the login page")
 eq(
   ngx.var.corvus_rule .. ":" .. tostring(ngx.ctx.corvus_no_bb),
   "login:required:true",
@@ -1481,6 +1494,7 @@ eq(
   "over the challenge budget: short 429"
 )
 eq(tostring(ngx.ctx.corvus_no_bb), "nil", "the 429 counts as bad behaviour")
+eq(ngx.var.corvus_why, "budget", "why: the challenge budget")
 request({ uri = "/", ip = "192.0.2.151" })
 rules.rewrite(3)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "403:ua:challenge", "another client has its own budget")
@@ -1495,6 +1509,7 @@ eq(out.exit, nil, "body within the budget is inspected")
 request({ uri = "/upload", method = "POST", ip = "192.0.2.152", headers = { content_length = "8192" } })
 rules.rewrite(7)
 eq(ngx.status, 429, "over the body budget: refused before the body is read")
+eq(ngx.var.corvus_why, "budget", "why: the body budget")
 request({ uri = "/comment", method = "POST", ip = "192.0.2.152", headers = { content_length = "4096" } })
 rules.rewrite(1)
 eq(ngx.status .. ":" .. ngx.var.corvus_rule, "429:", "a rule's body condition does not read the body over the budget")
@@ -1720,6 +1735,7 @@ for _, hid in ipairs({ 31, 32 }) do
   request({ uri = "/wp-config.php", request_uri = "/static/../wp-config.php", exploit = "traversal" })
   rules.rewrite(hid)
   eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:scanner", "host " .. hid .. ": the map's next category blocks")
+  eq(ngx.var.corvus_why, "exploits:scanner", "why: the map's next category")
   request({ uri = "/x.php", request_uri = "/a/../x.php?%ADd+cgi.force_redirect=0", exploit = "traversal" })
   rules.rewrite(hid)
   eq(
@@ -1910,9 +1926,11 @@ eq(ngx.status, 403, "another category on the same path: refused")
 request({ uri = "/search", request_uri = "/search?q=union%20select%20<script>", exploit = "sqli" })
 rules.rewrite(54)
 eq(ngx.status .. ":" .. tostring(ngx.var.corvus_exploit_d), "403:xss", "the map's next category after a skipped one")
+eq(ngx.var.corvus_why, "exploits:xss", "why: the next category after a skipped one")
 request({ uri = "/search", request_uri = "/search?q=1%20union%09select%201" })
 rules.rewrite(54)
 eq(tostring(out.exit) .. ":" .. ngx.var.corvus_exc, "nil::64>exploits:sqli", "decoded check: the skipped category passes")
+eq(ngx.var.corvus_why, nil, "why: nothing when an exception lets the request through")
 -- a host that only logs attack patterns: a skipped category does not hide the next one
 request({ uri = "/search", request_uri = "/search?q=union%20select%20<script>", exploit = "sqli" })
 rules.rewrite(58)
@@ -2247,6 +2265,7 @@ eq(
   "403:bot:block:f:googlebot:nil",
   "fake_bots=block: 403, counted as bad behaviour"
 )
+eq(ngx.var.corvus_why, "bot", "why: fake-bot handling")
 bot_req(72, { ip = BOT_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "nil::v:googlebot", "fake_bots=block: the real Googlebot passes")
 bot_req(72, { ip = FAKE_IP, headers = { user_agent = CHROME } })
@@ -2308,6 +2327,7 @@ bot_req(78, { ip = FAKE_IP, uri = "/skipch/hook", headers = { user_agent = GOOGL
 eq(res(), "nil:83:skip:f:googlebot", "fake_bots=challenge: a challenge skip rule skips it (host with exceptions)")
 bot_req(77, { ip = FAKE_IP, uri = "/other", headers = { user_agent = GOOGLE } })
 eq(res(), "403:bot:challenge:f:googlebot", "fake_bots=challenge: other paths are still challenged")
+eq(ngx.var.corvus_why, "challenge@bot", "why: the fake-bot challenge")
 -- an allow rule skips fake-bot handling and the verdict
 bot_req(72, { ip = FAKE_IP, uri = "/allowed", headers = { user_agent = GOOGLE } })
 eq(res(), "nil:81:allow:", "an allow rule skips fake-bot handling")
@@ -2333,6 +2353,7 @@ eq(
   "503:ua:bot_retry:p:googlebot:120:no-store:true",
   "reverse DNS pending under attack: 503 with Retry-After, not bad behaviour"
 )
+eq(ngx.var.corvus_why, "under_attack@retry", "why: asked to come back")
 eq(#bot_timers, 1, "one reverse DNS check started")
 bot_req(72, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "nil::p:googlebot", "reverse DNS pending: fake-bot handling waits")
@@ -2348,6 +2369,13 @@ bot_req(72, { ip = FAKE_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "nil::", "no bots block: nothing judged")
 bot_req(70, { ip = BOT_IP, headers = { user_agent = GOOGLE } })
 eq(res(), "403:ua:challenge:", "no bots block: under attack challenges")
+
+-- $corvus_why: each part (check, where) at most 64 bytes, the whole at most 160
+request({})
+rules._why(string.rep("c", 100), string.rep("w", 100))
+eq(ngx.var.corvus_why, string.rep("c", 64) .. "@" .. string.rep("w", 64), "why: each part cut to 64 bytes")
+rules._why("ban")
+eq(ngx.var.corvus_why, "ban", "why: a check without a place")
 
 for _, p in ipairs(files) do
   os.remove(p)

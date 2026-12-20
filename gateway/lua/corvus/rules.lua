@@ -468,6 +468,34 @@ local function send_page(tpl, status, vars)
   return ngx.exit(ngx.HTTP_OK) -- status already set; finalize the request
 end
 
+-- $corvus_why: the check that decided a refused or challenged request (ADR-010 M2), for
+-- the console's decision panel and its exception suggestions: "<check>" or
+-- "<check>@<where>", e.g. "exploits:sqli", "body:php-object@header", "rule:7",
+-- "challenge@under_attack". Set only where Corvus answers the request itself; log-only
+-- detections and requests let through leave it empty. It is logged in an escaped field
+-- (corvus/accesslog.lua), never in $corvus_log_fields: later versions may name a
+-- client-chosen argument in <where>, so each part is cut to WHY_PART bytes and the whole
+-- to WHY_MAX (control/internal/traffic/parse.go reads at most that).
+local WHY_PART, WHY_MAX = 64, 160
+
+local function set_why(check, where)
+  if #check > WHY_PART then check = sub(check, 1, WHY_PART) end
+  local v = check
+  if where then
+    if #where > WHY_PART then where = sub(where, 1, WHY_PART) end
+    v = check .. "@" .. where
+  end
+  if #v > WHY_MAX then v = sub(v, 1, WHY_MAX) end
+  ngx.var.corvus_why = v
+end
+_M._why = set_why -- unit tests
+
+-- refuse_budget: the per-client budget of corvus/limiter.lua is spent (429).
+local function refuse_budget()
+  set_why("budget")
+  return limiter.refuse()
+end
+
 local function deny(status)
   if status == 444 then return ngx.exit(444) end
   return send_page(BLOCK_PAGE, status)
@@ -493,7 +521,7 @@ local function send_challenge(rule, ret)
     not budget_exempt()
     and not limiter.take(ngx.shared.corvus_lim, limiter.CHALLENGE, ipkey.client(ngx.var.remote_addr), 1, ngx.now())
   then
-    return limiter.refuse()
+    return refuse_budget()
   end
   ngx.ctx.corvus_no_bb = true
   ngx.header["X-Corvus-Challenge"] = rule.ch.name
@@ -524,6 +552,7 @@ end
 -- asked to come back. Not bad behaviour; nothing is cached.
 local function send_retry()
   ngx.ctx.corvus_no_bb = true
+  set_why("under_attack", "retry")
   ngx.var.corvus_rule = underattack.TAG .. ":bot_retry"
   ngx.status = 503
   ngx.header["Retry-After"] = "120"
@@ -547,6 +576,7 @@ local function fake_bot(ctx, host, uri)
   local mode = host.fake
   if mode == "block" then
     ngx.var.corvus_rule = "bot:block"
+    set_why("bot")
     deny(403)
     return true
   elseif mode == "challenge" then
@@ -558,6 +588,7 @@ local function fake_bot(ctx, host, uri)
       return
     end
     ngx.var.corvus_rule = "bot:challenge"
+    set_why("challenge", "bot")
     send_challenge(rule, challenge.return_path())
     return true
   end
@@ -653,6 +684,7 @@ local function login_check(host_id, lg, uri)
     return
   end
   ngx.var.corvus_rule = "login:required"
+  set_why("login")
   ngx.ctx.corvus_no_bb = true -- not bad behaviour (see _M.log)
   ngx.header["Cache-Control"] = "no-store"
   if login.wants_page(ngx.req.get_method(), ngx.var.http_accept) then
@@ -698,6 +730,7 @@ function _M.rewrite(host_id)
   if bans and banned(bans, (ipkey.remote())) then
     if is_acme(ngx.var.uri) then return end
     ngx.var.corvus_ban = "1"
+    set_why("ban")
     return deny(403)
   end
   -- Nothing else configured for this host (no rules, exploit or body blocking, under
@@ -765,7 +798,7 @@ function _M.rewrite(host_id)
   for _, rule in ipairs(host.rules) do
     local hit = cond.matches(ctx, rule, host)
     -- a body condition found the client over its body budget: the body was not read
-    if ctx.__over_budget then return limiter.refuse() end
+    if ctx.__over_budget then return refuse_budget() end
     if hit then
       local a = rule.action
       if a == "log" then
@@ -787,6 +820,7 @@ function _M.rewrite(host_id)
           if not challenge.passed(ctx, rule.ch, ua_domain(host)) then
             if not sk then
               ngx.var.corvus_rule = rule.tag
+              set_why("challenge", "rule:" .. rule.id)
               return send_challenge(rule, challenge.return_path())
             end
             used(ctx, { "challenge" }, "c")
@@ -794,7 +828,10 @@ function _M.rewrite(host_id)
         end
       else
         ngx.var.corvus_rule = rule.tag
-        if a == "block" then return deny(rule.status) end
+        if a == "block" then
+          set_why("rule:" .. rule.id)
+          return deny(rule.status)
+        end
         -- allow: skip later rules, attack-pattern blocking, the under-attack challenge and
         -- rate limiting; with "skip Basic auth" also the login page
         ngx.var.corvus_skip = "1"
@@ -831,6 +868,7 @@ function _M.rewrite(host_id)
     if x ~= "" and not xskipped and not (exempt and exempt(x)) then
       -- the block page itself: a bare 403 would go through the host's error_page, which
       -- a rate limit policy answering 403 maps to its "rate limited" response
+      set_why("exploits:" .. x)
       return deny(403)
     end
     local pass
@@ -848,12 +886,14 @@ function _M.rewrite(host_id)
       local nx = map_next(uri, pass)
       if nx then
         ngx.var.corvus_exploit_d = nx
+        set_why("exploits:" .. nx)
         return deny(403)
       end
     end
     local found, passed = exploits.check(raw_uri, pass)
     if found then
       ngx.var.corvus_exploit_d = found
+      set_why("exploits:" .. found, "decoded")
       return deny(403)
     end
     -- logged as exempt: a detection that passed because of an exemption, not a skip rule
@@ -882,6 +922,7 @@ function _M.rewrite(host_id)
   if ua_challenge == "retry" then return send_retry() end
   if ua_challenge then
     ngx.var.corvus_rule = underattack.TAG .. ":challenge"
+    set_why("challenge", "under_attack")
     return send_challenge(host.under_attack_rule, challenge.return_path())
   end
   if ua_bot and ngx.var.corvus_rule == "" then ngx.var.corvus_rule = underattack.TAG .. ":bot" end
@@ -895,7 +936,7 @@ function _M.rewrite(host_id)
     if skip_sigs == true then skip_sigs = nil end
     local sig, too_large, dropped = body.inspect_headers(skip_sigs), false, nil
     if not sig then
-      if not body_budget(ctx, host) then return limiter.refuse() end
+      if not body_budget(ctx, host) then return refuse_budget() end
       sig, too_large, dropped = body.inspect(host.body_max, skip_sigs)
       body_settle(ctx)
     end
@@ -919,6 +960,7 @@ function _M.rewrite(host_id)
       if not sig then
         if refuse then
           ngx.var.corvus_body = "too-large:block"
+          set_why("body:too_large")
           return deny(413)
         end
         sig = "skip:too_large"
@@ -933,7 +975,18 @@ function _M.rewrite(host_id)
         ngx.var.corvus_body = sig -- not inspected: log only
       else
         ngx.var.corvus_body = sig .. ":" .. host.body
-        if host.body == "block" then return deny(403) end
+        if host.body == "block" then
+          -- "header:<signature>": found in a request header or cookie
+          local hs = sub(sig, 1, 7) == "header:" and sub(sig, 8) or nil
+          if hs then
+            set_why("body:" .. hs, "header")
+          elseif body.UNINSPECTED[sig] or sig == "multipart-anomaly" then
+            set_why("body:" .. sig)
+          else
+            set_why("body:" .. sig, "body")
+          end
+          return deny(403)
+        end
       end
     end
   end
