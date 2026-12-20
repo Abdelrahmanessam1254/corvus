@@ -48,7 +48,7 @@ November 2026. Projects change, so check their docs for anything that matters to
 | Managed in a web UI | ✅ | ✅ | ✅ | ❌ | read-only dashboard | ✅ | ✅ | ✅ | ✅ |
 | Docker labels / Kubernetes | ❌ | ❌ | ❌ | 🧩 | ✅ | ❌ | ✅ | 🧩 | ❌ |
 | Let's Encrypt, auto-renewal | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| HTTP/3 | ❌ | ❌ | ✅ | ✅ | ✅ | ❓ | ❓ | ❓ | ❓ |
+| HTTP/3 | ✅ | ❌ | ✅ | ✅ | ✅ | ❓ | ❓ | ❓ | ❓ |
 | WAF (attack signatures) | ✅ own engine | ❌ | 🧩 CrowdSec AppSec | 🧩 Coraza | 💲 / 🧩 | ❌ | ✅ ModSecurity + CRS | ✅ semantic engine | ❌ |
 | Automatic IP bans | ✅ | ❌ | 🧩 CrowdSec | ❌ | 🧩 | ❌ | ✅ | ❓ | 🧩 CrowdSec |
 | Rate limits | ✅ | 🧩 custom config | 🧩 custom config | 🧩 | ✅ | ✅ | ✅ | ✅ | ❓ |
@@ -66,7 +66,7 @@ detection and community blocklists to the proxy you run ([details](crowdsec.md))
 
 - **You configure everything as code** (Docker labels, Kubernetes, GitOps). Corvus is managed in a
   console or its [HTTP API](../reference/api.md); Traefik or Caddy fit better.
-- **You need HTTP/3**, or single sign-on in front of your apps. Corvus has neither today: its
+- **You need single sign-on** in front of your apps. Corvus does not have it today: its
   [login page](../security/login-page.md) signs people in to one host at a time with users kept in
   Corvus, not through your identity provider.
 - **You need the OWASP Core Rule Set** with paranoia levels for compliance. Corvus uses its own,

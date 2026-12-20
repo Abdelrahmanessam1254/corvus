@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Copy, FileText, Globe, Lock, Pencil, Plus, ShieldAlert, ShieldCheck, Trash2, Users, Zap, Gauge, Server, KeyRound, ExternalLink, UserPlus, X, Siren, ShieldOff, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
-import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type StaticPage, type RateLimit, type SecurityHeaders, type BotsStatus, type UnderAttackStatus, type UpstreamError, type Waitroom } from "../api";
+import { api, type ProxyTarget, type AccessList, type ClientIPMode, type HostLogin, type ProxyHost, type SigninGroup, type StaticPage, type RateLimit, type SecurityHeaders, type BotsStatus, type UnderAttackStatus, type UpstreamError, type Waitroom, type NetworkSettings } from "../api";
 import { ConnCheck, UpstreamBadge, UpstreamCallout } from "../components/ConnCheck";
 import { BackendTlsFields, defaultBackendTls, legacyBackendTls } from "../components/BackendTlsFields";
 import { FakeBotsFields, UnderAttackFields } from "../components/UnderAttackFields";
@@ -26,6 +26,7 @@ import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
 import { uaConfig, UA_DEFAULTS } from "../lib/underAttack";
 import { fakeBotsOf } from "../lib/bots";
+import { http3Notice } from "../lib/http3";
 import { useI18n } from "../i18n";
 import { useDnsProviders } from "../hooks/useDnsProviders";
 import { DnsFields, dnsRequest, newDnsChoice, type DnsChoice, type DnsRequest } from "../components/DnsFields";
@@ -54,7 +55,7 @@ type Form = Omit<ProxyHost, "id" | "created_at" | "updated_at">;
 
 const blank: Form = {
   domains: [], forward_scheme: "http", forward_host: "", forward_port: 80, websocket: true, certificate_id: null,
-  ssl_forced: false, http2: true, waitroom_id: null, waitroom_path: "/", advanced_config: "", enabled: true,
+  ssl_forced: false, http2: true, http3: false, waitroom_id: null, waitroom_path: "/", advanced_config: "", enabled: true,
   client_ip: "direct", rate_limit_id: null, rate_limit_paths: [], access_list_id: null, block_exploits: true,
   body_inspection: "log", body_max_kb: 1024, security_headers: "off",
   // a new host refuses bodies above the inspection limit in block mode (hosts from before
@@ -100,6 +101,8 @@ export default function ProxyHosts() {
   // pinOpen: the PIN field is shown although a PIN is set (to change it)
   const [editing, setEditing] = useState<{ id: number | null; form: Form; req: CertReq | null; auth: BasicAuthForm; htmlMissing?: boolean; hadLogin?: boolean; pinOpen?: boolean } | null>(null);
   const dirty = useDirty(editing);
+  // the gateway's HTTP/3 switch (CORVUS_HTTP3), to explain a host switch that has no effect
+  const net = useResource<NetworkSettings>(editing ? "/api/settings/network" : null);
   const [deleting, setDeleting] = useState<ProxyHost | null>(null);
   const { busy, error, setError, run } = useSubmit();
   const rowAction = useSubmit({ toastAll: true });
@@ -123,6 +126,7 @@ export default function ProxyHosts() {
   const showPool = has("extra_targets");
   const showContent = has("content");
   const showTuning = has("gzip");
+  const showHttp3 = has("http3");
   const showLimits = !limits.missing && has("rate_limit_id");
   const showLimitPaths = showLimits && has("rate_limit_paths");
   const showLists = !lists.missing && has("access_list_id");
@@ -172,6 +176,7 @@ export default function ProxyHosts() {
     if (!showTuning) { delete body.max_upload_mb; delete body.upstream_timeout_s; delete body.gzip; }
     if (!showUA) { delete body.under_attack; delete body.under_attack_config; }
     if (!showFakeBots) { delete body.fake_bots; }
+    if (!showHttp3) { delete body.http3; }
     if (!showLocations) { delete body.locations; }
     if (!showPool) { delete body.extra_targets; }
     // page: sent in page mode only (omitted = unchanged, so switching back keeps it)
@@ -372,7 +377,7 @@ export default function ProxyHosts() {
                 <Select id={id} value={req ? "__new" : f.certificate_id ?? ""} onChange={(e) => {
                   const v = e.target.value;
                   if (v === "__new") setEditing((x) => (x ? { ...x, req: newReq(), form: { ...x.form, certificate_id: null } } : x));
-                  else setEditing((x) => (x ? { ...x, req: null, form: { ...x.form, certificate_id: v ? Number(v) : null, ssl_forced: v ? x.form.ssl_forced : false } } : x));
+                  else setEditing((x) => (x ? { ...x, req: null, form: { ...x.form, certificate_id: v ? Number(v) : null, ssl_forced: v ? x.form.ssl_forced : false, http3: v ? x.form.http3 : false } } : x));
                 }}>
                   <option value="">{t("certNone")}</option>
                   {certs.data?.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.domains.slice(0, 2).join(", ")}{c.status === "pending" ? ` (${t("certStatusPending")})` : c.status === "error" ? ` (${t("certError")})` : ""}</option>)}
@@ -399,7 +404,9 @@ export default function ProxyHosts() {
             <div className="divide-y divide-line">
               <SwitchRow label={t("sslForced")} description={t("sslForcedDesc")} checked={f.ssl_forced} disabled={!hasCert} onChange={(v) => set({ ssl_forced: v })} />
               <SwitchRow label="HTTP/2" description={t("http2Desc")} checked={f.http2} disabled={!hasCert} onChange={(v) => set({ http2: v })} />
+              {showHttp3 && <SwitchRow label="HTTP/3" description={t("http3Desc")} checked={!!f.http3} disabled={!hasCert} onChange={(v) => set({ http3: v })} />}
             </div>
+            {showHttp3 && http3Notice(f.http3, net.data) && <Callout tone="warn" icon={AlertTriangle}>{t(http3Notice(f.http3, net.data)!)}</Callout>}
             {showHeaders && (
               <IdField label={t("secHeaders")} hint={t("secHeadersHint")} error={fieldErr(error, "security_headers")}>
                 {(id) => (

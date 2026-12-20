@@ -6,3 +6,21 @@ This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 This product can use IP-to-country data from DB-IP (https://db-ip.com),
 licensed under the Creative Commons Attribution 4.0 International License
 (https://creativecommons.org/licenses/by/4.0/).
+
+Third-party components in the container image
+
+The gateway's OpenResty build (deploy/openresty/build.sh) links the following code
+statically. Their licence texts are installed in the image under
+/usr/local/openresty/licenses/ (the components below) and in the OpenResty, nginx,
+OpenSSL, PCRE2, zlib and LuaJIT source trees the build uses.
+
+- ngx_brotli (https://github.com/google/ngx_brotli), Copyright Google Inc. and
+  Nginx, Inc., BSD 2-Clause License
+- Brotli (https://github.com/google/brotli), Copyright the Brotli Authors,
+  MIT License
+- zstd-nginx-module (https://github.com/tokers/zstd-nginx-module), Copyright
+  Alex Zhang, BSD 2-Clause License
+- Zstandard (https://github.com/facebook/zstd), Copyright Meta Platforms, Inc.
+  and affiliates, BSD 3-Clause License (dual-licensed with GPLv2; used under BSD)
+- OpenResty and nginx, BSD 2-Clause License; OpenSSL, Apache License 2.0;
+  PCRE2, BSD 3-Clause License with exception; zlib, zlib License; LuaJIT, MIT License

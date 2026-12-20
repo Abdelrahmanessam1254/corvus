@@ -347,6 +347,14 @@ type networkView struct {
 		Source    string     `json:"source"`
 	} `json:"cloudflare"`
 	RealIPHeaders []string `json:"real_ip_headers"`
+	// What the gateway was started with (read-only, from the environment): whether hosts
+	// may use HTTP/3 (CORVUS_HTTP3) and the UDP port announced to browsers, and the
+	// response compression algorithms offered (CORVUS_COMPRESSION).
+	HTTP3 struct {
+		Enabled bool `json:"enabled"`
+		Port    int  `json:"port"`
+	} `json:"http3"`
+	Compression []string `json:"compression"`
 }
 
 func (s *Server) networkView(r *http.Request) (*networkView, error) {
@@ -355,6 +363,11 @@ func (s *Server) networkView(r *http.Request) (*networkView, error) {
 		return nil, err
 	}
 	v := &networkView{NetworkSettings: n, RealIPHeaders: validate.RealIPHeaders}
+	v.HTTP3.Enabled, v.HTTP3.Port = s.Paths.HTTP3, s.Paths.AltSvcPort()
+	v.Compression = s.Paths.Compression
+	if v.Compression == nil {
+		v.Compression = compiler.DefaultCompression()
+	}
 	cf := netcfg.Cloudflare(r.Context(), s.Store)
 	v.Cloudflare.IPv4, v.Cloudflare.IPv6, v.Cloudflare.Source = len(cf.IPv4), len(cf.IPv6), cf.Source
 	if !cf.UpdatedAt.IsZero() {

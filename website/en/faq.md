@@ -177,7 +177,9 @@ with a Docker plugin fit better.
 
 ### Does Corvus support HTTP/3?
 
-Not yet. Corvus serves HTTP/1.1 and HTTP/2 over TLS.
+Yes, per proxy host and off by default: switch on **HTTP/3** in the host's TLS section and publish
+UDP 443 next to TCP 443. Hosts without it keep serving HTTP/1.1 and HTTP/2 over TLS. See
+[HTTP/3](proxy/http3.md).
 
 ### Can Corvus add a login (single sign-on) in front of my apps?
 

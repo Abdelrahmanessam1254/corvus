@@ -23,6 +23,7 @@ nav:
   - 프록시:
       - 프록시 호스트: proxy/proxy-hosts.md
       - 사용자 지정 위치: proxy/locations.md
+      - HTTP/3 (QUIC): proxy/http3.md
       - 인증서: proxy/certificates.md
       - 리디렉션 호스트: proxy/redirection-hosts.md
       - 스트림 (TCP/UDP): proxy/streams.md

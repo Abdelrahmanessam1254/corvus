@@ -15,7 +15,7 @@ ENV PATH=/usr/local/openresty/bin:/usr/local/openresty/nginx/sbin:$PATH CORVUS_D
 # then drops privileges (or runs directly under `user: "10001:10001"`).
 RUN addgroup -S -g 10001 corvus && adduser -S -D -H -u 10001 -G corvus -s /sbin/nologin corvus  && mkdir -p /data /redis-auth && chown corvus:corvus /data /redis-auth
 VOLUME ["/data"]
-EXPOSE 80 443 9443
+EXPOSE 80 443 443/udp 9443
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s \
   CMD wget -q -O /dev/null http://127.0.0.1:9180/healthz || exit 1
 STOPSIGNAL SIGTERM

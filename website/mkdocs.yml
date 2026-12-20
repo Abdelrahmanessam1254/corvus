@@ -108,6 +108,7 @@ nav:
   - Proxy:
       - Proxy hosts: proxy/proxy-hosts.md
       - Custom locations: proxy/locations.md
+      - HTTP/3 (QUIC): proxy/http3.md
       - Certificates: proxy/certificates.md
       - Redirection hosts: proxy/redirection-hosts.md
       - Streams (TCP/UDP): proxy/streams.md

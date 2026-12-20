@@ -51,3 +51,18 @@ Corvus runs on your server, so like any self-hosted software it can't absorb a v
 If you expect those, put your provider's DDoS filtering or a CDN in front; Corvus reads the real
 client IP from [Cloudflare and other proxies](../proxy/proxy-hosts.md#client-ip) and keeps
 working behind them.
+
+!!! note "HTTP/3 and UDP"
+    Hosts with [HTTP/3](../proxy/http3.md) switched on make Corvus listen on UDP 443. Corvus checks
+    new QUIC clients' addresses before keeping any state (Retry) and accepts no 0-RTT data, but UDP
+    packets are still processed by the gateway itself, not by the kernel as a SYN flood is. Under a
+    UDP flood, set `CORVUS_HTTP3=off` or close UDP 443 in the firewall: browsers fall back to TCP,
+    where every protection above keeps working.
+
+!!! note "Brotli and Zstandard use more memory"
+    While a response is being compressed, the gateway holds the compressor's state for it: about
+    0.2 MB with gzip, 0.5 MB with Brotli and 1 MB with Zstandard. Brotli and Zstandard are off unless
+    you add them to `CORVUS_COMPRESSION` ([Configuration](../reference/configuration.md)). With them
+    on, a client that keeps many slow downloads of large text responses open can tie up several
+    times more memory than with gzip, so give the container a memory limit, or leave them off on a
+    gateway that is short of memory.

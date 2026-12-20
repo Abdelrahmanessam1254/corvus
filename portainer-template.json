@@ -8,7 +8,7 @@
   "logo": "https://raw.githubusercontent.com/corvus-gateway/unraid-templates/main/icon.png",
   "image": "ghcr.io/corvus-gateway/gateway:latest",
   "restart_policy": "unless-stopped",
-  "ports": ["80:80/tcp", "443:443/tcp", "9443:9443/tcp"],
+  "ports": ["80:80/tcp", "443:443/tcp", "443:443/udp", "9443:9443/tcp"],
   "volumes": [{ "container": "/data" }],
   "env": [
     {
@@ -32,5 +32,5 @@
       "description": "Numeric group ID that owns the /data volume (must not be 0). Leave empty for 10001."
     }
   ],
-  "note": "Corvus needs ports <b>80</b> and <b>443</b> on the host for your sites and Let's Encrypt, and serves its admin console on <b>9443</b> (HTTPS, self-signed certificate at first; keep this port off the internet). Open <code>https://&lt;your-host&gt;:9443</code>, enter the setup token (the one you set, or the <code>setup_token</code> line in the container log) and create the administrator. Only someone with the token can do this. All data, certificates and keys are stored in the <code>/data</code> volume; back it up. Docs: <a href=\"https://corvusgateway.org/docs/getting-started/install/\" target=\"_blank\">corvusgateway.org</a>"
+  "note": "Corvus needs ports <b>80</b> and <b>443</b> on the host for your sites and Let's Encrypt (UDP <b>443</b> as well for proxy hosts with HTTP/3 switched on), and serves its admin console on <b>9443</b> (HTTPS, self-signed certificate at first; keep this port off the internet). Open <code>https://&lt;your-host&gt;:9443</code>, enter the setup token (the one you set, or the <code>setup_token</code> line in the container log) and create the administrator. Only someone with the token can do this. All data, certificates and keys are stored in the <code>/data</code> volume; back it up. Docs: <a href=\"https://corvusgateway.org/docs/getting-started/install/\" target=\"_blank\">corvusgateway.org</a>"
 }

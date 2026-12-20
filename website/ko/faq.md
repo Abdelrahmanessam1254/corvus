@@ -178,7 +178,9 @@ DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC
 
 ### Corvus는 HTTP/3를 지원하나요?
 
-아직 지원하지 않습니다. Corvus는 TLS 위에서 HTTP/1.1과 HTTP/2를 제공합니다.
+네, 프록시 호스트별로 지원하며 기본값은 꺼짐입니다. 호스트의 TLS 섹션에서 **HTTP/3**를 켜고, TCP 443과 함께
+UDP 443을 게시하세요. 켜지 않은 호스트는 지금처럼 TLS 위의 HTTP/1.1과 HTTP/2로 제공합니다.
+[HTTP/3](proxy/http3.md)를 참고하세요.
 
 ### Corvus로 앱 앞에 로그인(SSO)을 붙일 수 있나요?
 

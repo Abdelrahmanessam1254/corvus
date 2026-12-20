@@ -16,23 +16,27 @@ cp "$script" "$work/check-upstream.sh"
 
 cat > "$work/bin/git" <<'EOF'
 #!/bin/sh
-# stub for `git ls-remote --tags --refs <url>`: prints $FIXTURES/<owner>_<repo>, or fails
-# like an unreachable host when $FIXTURES/<owner>_<repo>.fail exists
+# stub for `git ls-remote --tags --refs <url>` and `git ls-remote <url> HEAD`: prints
+# $FIXTURES/<owner>_<repo> (or <owner>_<repo>.HEAD), or fails like an unreachable host when
+# $FIXTURES/<owner>_<repo>.fail exists
 [ "$1" = ls-remote ] || { echo "unexpected git call: $*" >&2; exit 99; }
+head=""
 for url; do :; done
+if [ "$url" = HEAD ]; then head=.HEAD; url=$2; fi
 repo=$(printf '%s' "${url#https://github.com/}" | tr / _)
 if [ -e "$FIXTURES/$repo.fail" ]; then
   echo "fatal: unable to access '$url': Could not resolve host: github.com" >&2
   exit 128
 fi
-[ -f "$FIXTURES/$repo" ] || { echo "no fixture for $url" >&2; exit 99; }
-cat "$FIXTURES/$repo"
+[ -f "$FIXTURES/$repo$head" ] || { echo "no fixture for $url$head" >&2; exit 99; }
+cat "$FIXTURES/$repo$head"
 EOF
 chmod +x "$work/bin/git"
 
 pin() { # pin the fixture versions in build.sh, leaving out any variable named as an argument
   : > "$work/build.sh"
-  for line in OPENRESTY_VERSION=1.31.9.1 OPENSSL_VERSION=3.5.10 PCRE2_VERSION=10.49 ZLIB_VERSION=1.4; do
+  for line in OPENRESTY_VERSION=1.31.9.1 OPENSSL_VERSION=3.5.10 PCRE2_VERSION=10.49 ZLIB_VERSION=1.4 \
+    BROTLI_VERSION=1.2.1 ZSTD_VERSION=1.6.0 NGX_BROTLI_COMMIT=$C1 ZSTD_NGINX_COMMIT=$C2; do
     case " $* " in *" ${line%%=*} "*) continue ;; esac
     echo "$line" >> "$work/build.sh"
   done
@@ -48,7 +52,16 @@ tags() { # tags <owner_repo> <tag>...: the answer of `git ls-remote` for one rep
   done
 }
 
+headof() { # headof <owner_repo> <commit>: the answer of `git ls-remote <url> HEAD`
+  rm -f "$work/fixtures/$1.fail"
+  printf '%s\tHEAD\n' "$2" > "$work/fixtures/$1.HEAD"
+}
+
 unreachable() { : > "$work/fixtures/$1.fail"; }
+
+C1=1111111111111111111111111111111111111111
+C2=2222222222222222222222222222222222222222
+C3=3333333333333333333333333333333333333333
 
 current() { # every repository's newest supported release is the pinned version
   pin
@@ -56,6 +69,10 @@ current() { # every repository's newest supported release is the pinned version
   tags openssl_openssl openssl-3.5.9 openssl-3.5.10
   tags PCRE2Project_pcre2 pcre2-10.48 pcre2-10.49
   tags madler_zlib v1.3.1 v1.4
+  tags google_brotli v1.1.0 v1.2.0rc2 v1.2.1
+  tags facebook_zstd v1.5.7 v1.5.7-kernel v1.6.0 zstd-0.4.2
+  headof google_ngx_brotli "$C1"
+  headof tokers_zstd-nginx-module "$C2"
 }
 
 # expect <status> <description> [+text the output must contain | -text it must not contain]...
@@ -83,7 +100,29 @@ expect() {
 
 current
 expect 0 "current versions are up to date" \
-  "+ok openresty 1.31.9.1" "+ok openssl 3.5.10" "+ok pcre2 10.49" "+ok zlib 1.4" "-!!" "-?  "
+  "+ok openresty 1.31.9.1" "+ok openssl 3.5.10" "+ok pcre2 10.49" "+ok zlib 1.4" \
+  "+ok brotli 1.2.1" "+ok zstd 1.6.0" "+ok ngx_brotli $C1" "+ok zstd-nginx-module $C2" "-!!" "-?  "
+
+current
+tags facebook_zstd v1.6.0 v1.6.1 v1.7.0-kernel
+tags google_brotli v1.2.1 v1.3.0
+expect 1 "newer brotli and zstd releases are updates" "+!! zstd 1.6.0 -> 1.6.1" "+!! brotli 1.2.1 -> 1.3.0"
+
+current
+headof google_ngx_brotli "$C3"
+expect 1 "a new commit on a module pinned by commit is an update" "+!! ngx_brotli $C1 -> $C3" "+ok zstd-nginx-module $C2"
+
+current
+unreachable tokers_zstd-nginx-module
+expect 2 "a module whose head cannot be read is a lookup failure" "+?  zstd-nginx-module $C2 (lookup failed)" "-!!"
+
+current
+printf 'garbage\n' > "$work/fixtures/google_ngx_brotli.HEAD"
+expect 2 "an answer without a HEAD commit is a lookup failure" "+?  ngx_brotli $C1 (no HEAD commit)" "-!!"
+
+current
+pin NGX_BROTLI_COMMIT
+expect 2 "a commit missing from build.sh is a lookup failure" "+?  ngx_brotli (NGX_BROTLI_COMMIT not found in build.sh)"
 
 current
 tags openresty_openresty v1.31.9.1 v1.31.10.1
@@ -124,7 +163,7 @@ expect 1 "a confirmed update is still reported when another lookup fails" \
   "+!! openresty 1.31.9.1 -> 1.31.10.1" "+?  pcre2 10.49 (lookup failed)"
 
 current
-for repo in openresty_openresty openssl_openssl PCRE2Project_pcre2 madler_zlib; do unreachable "$repo"; done
+for repo in openresty_openresty openssl_openssl PCRE2Project_pcre2 madler_zlib google_brotli facebook_zstd google_ngx_brotli tokers_zstd-nginx-module; do unreachable "$repo"; done
 expect 2 "every lookup failing is a lookup failure" \
   "+?  openresty 1.31.9.1 (lookup failed)" "+?  zlib 1.4 (lookup failed)" "-!!"
 

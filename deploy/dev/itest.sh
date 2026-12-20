@@ -1394,6 +1394,145 @@ chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$LH -d "$LIMJ,
 sleep 2
 chk "$(ce)" "" "gzip off: response not compressed"
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$LH
+echo "[HTTP/3 and compression]"
+# Compression: whoami echoes the request headers as text/plain; a padded header makes the
+# answer larger than the 1 KB minimum.
+# The dev stack offers all three (CORVUS_COMPRESSION, docker-compose.yml); the default is gzip.
+chk "$(c "$A/api/settings/network" | js "d['compression']")" "['gzip', 'br', 'zstd']" "gateway offers gzip, Brotli and Zstandard (CORVUS_COMPRESSION)"
+# /nogz: a custom location whose advanced config turns gzip off (no Brotli or Zstandard
+# there either); /nested: a nested "gzip off;" in the host's advanced config (Brotli and
+# Zstandard off for the whole host, gzip stays where it was not turned off)
+CPJ='{"domains":["compress.corvus.test"],"forward_scheme":"http","forward_host":"demo","forward_port":80,"locations":[{"path":"/nogz","forward_host":"demo","forward_port":80,"advanced_config":"gzip off;"}]'
+CPH=$(c -X POST $A/api/proxy-hosts -d "$CPJ}" | js "d['proxy_host']['id']")
+# (/quiet goes back through the gateway to compress.corvus.test, asking for no encoding)
+NGC='location /quiet {
+    gzip off;
+    proxy_set_header Host compress.corvus.test;
+    proxy_set_header Accept-Encoding "";
+    proxy_pass http://127.0.0.1:80;
+}'
+NGH=$($PY -c 'import json,sys; print(json.dumps({"domains":["nested-gz.corvus.test"],"forward_host":"demo","forward_port":80,"advanced_config":sys.argv[1]}))' "$NGC" | c -X POST $A/api/proxy-hosts -d @- | js "d['proxy_host']['id']")
+sleep 2
+PAD=$(head -c 3000 /dev/zero | tr '\0' a)
+enc() { curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H "Accept-Encoding: $1" -H "X-Pad: $PAD" "$G/cz" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}'; }
+chk "$(enc br)" br "Accept-Encoding br: Brotli"
+chk "$(enc zstd)" zstd "Accept-Encoding zstd: Zstandard"
+chk "$(enc gzip)" gzip "Accept-Encoding gzip: gzip as before"
+chk "$(enc 'gzip, deflate, br, zstd')" zstd "a browser accepting all three gets zstd (the gateway's preference)"
+chk "$(enc 'gzip, deflate, br')" br "without zstd: Brotli before gzip"
+chk "$(enc identity)" "" "identity: not compressed"
+encp() { curl -s -o /dev/null -D - -H "Host: $1" -H "Accept-Encoding: gzip, deflate, br, zstd" -H "X-Pad: $PAD" "$G$2" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}'; }
+chk "$(encp compress.corvus.test /nogz/x)" "" "custom location with gzip off: neither gzip, Brotli nor Zstandard"
+chk "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: nested-gz.corvus.test' "$G/quiet")" 200 "nested location answers"
+chk "$(encp nested-gz.corvus.test /quiet)" "" "nested location with gzip off in the advanced config: not compressed"
+chk "$(encp nested-gz.corvus.test /other)" gzip "nested gzip off: the rest of that host gets gzip, no Brotli or Zstandard"
+c -o /dev/null -X DELETE $A/api/proxy-hosts/$NGH
+chk "$(curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' "$G/small" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')" "" "response under 1 KB not compressed"
+curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$G/cz" | tr -d '\r' | grep -qi '^vary: accept-encoding' && ok "Brotli response has Vary: Accept-Encoding" || bad "no Vary: Accept-Encoding on a Brotli response"
+curl -s -o "$T/cz.br" -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$G/cz"
+curl -s -o "$T/cz.zst" -H 'Host: compress.corvus.test' -H 'Accept-Encoding: zstd' -H "X-Pad: $PAD" "$G/cz"
+[ "$(wc -c < "$T/cz.br")" -lt 1000 ] && [ "$(wc -c < "$T/cz.zst")" -lt 1000 ] && ok "compressed bodies are smaller ($(wc -c < "$T/cz.br") B br, $(wc -c < "$T/cz.zst") B zstd)" || bad "compressed bodies are not smaller"
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$CPH -d "$CPJ,\"gzip\":false}")" 200 "compression off for the host"
+sleep 2
+chk "$(enc 'gzip, deflate, br, zstd')" "" "compression off: neither gzip, Brotli nor Zstandard"
+c -o /dev/null -X DELETE $A/api/proxy-hosts/$CPH
+
+if [ -z "${CORVUS_H3_IMAGE:-}" ]; then
+  echo "  SKIP  HTTP/3 checks: no HTTP/3 client image (CORVUS_H3_IMAGE, set by ci-itest.sh)"
+else
+# HTTP/3 client: curl with HTTP/3 in its own container on the host's network; UDP 443 of
+# the gateway is published on 8443. h3sh runs a shell there (several requests, a cookie jar).
+h3sh() { docker run --rm --network host -e HIP="$HIP" -e PAD="$PAD" "$CORVUS_H3_IMAGE" sh -c "$1"; }
+h3() { docker run --rm --network host "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:8443:$HIP" --resolve "nope.corvus.test:8443:$HIP" "$@"; }
+h3code() { h3 -o /dev/null -w '%{http_code}' "$@"; }
+H3U=https://h3.corvus.test:8443
+CID3=$(c -X POST $A/api/certificates/acme -d '{"domains":["h3.corvus.test","tcp3.corvus.test"],"email":"ops@corvus.test","challenge":"http-01"}' | js "d['id']")
+st=pending; for i in $(seq 1 40); do st=$(c $A/api/certificates | js "[x['status'] for x in d if x['id']==$CID3][0]"); [ "$st" != pending ] && break; sleep 2; done
+chk "$st" valid "certificate for the HTTP/3 hosts issued"
+H3J='{"domains":["h3.corvus.test"],"forward_host":"demo","forward_port":80,"block_exploits":true,"body_inspection":"block","certificate_id":'$CID3
+R=$(c -X POST $A/api/proxy-hosts -d "$H3J}")
+H3H=$(echo "$R" | js "d['proxy_host']['id']")
+chk "$(echo "$R" | js "d['proxy_host']['http3']")" False "a new host has HTTP/3 off"
+T3H=$(c -X POST $A/api/proxy-hosts -d '{"domains":["tcp3.corvus.test"],"forward_host":"demo","forward_port":80,"certificate_id":'$CID3'}' | js "d['proxy_host']['id']")
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/proxy-hosts -d '{"domains":["noh3.corvus.test"],"forward_host":"demo","forward_port":80,"http3":true}')" 422 "HTTP/3 without a certificate refused"
+sleep 2
+chk "$(h3code "$H3U/")" 000 "HTTP/3 off: no QUIC answer"
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  chk "$(docker exec "$CORVUS_CONTAINER" grep -c quic /data/nginx/current/nginx.conf)" 0 "no host with HTTP/3: nothing QUIC in nginx.conf"
+fi
+h3put() { c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$H3H -d "$H3J$1}"; }
+chk "$(h3put ',"http3":true')" 200 "HTTP/3 on for h3.corvus.test"
+sleep 2
+chk "$(h3 -o /dev/null -w '%{http_code} %{http_version}' "$H3U/")" "200 3" "HTTP/3 request answered over HTTP/3"
+ALT=$(curl -sk -o /dev/null -D - --resolve "h3.corvus.test:8443:$HIP" "https://h3.corvus.test:8443/" | tr -d '\r' | awk -F': ' 'tolower($1)=="alt-svc"{print $2}')
+chk "$ALT" 'h3=":8443"; ma=86400' "Alt-Svc over TCP names the published UDP port"
+chk "$(curl -sk -o /dev/null -D - --resolve "tcp3.corvus.test:8443:$HIP" "https://tcp3.corvus.test:8443/" | tr -d '\r' | grep -ci '^alt-svc')" 0 "no Alt-Svc for a host with HTTP/3 off"
+chk "$(curl -s -o /dev/null -D - -H 'Host: h3.corvus.test' "$G/" | tr -d '\r' | grep -ci '^alt-svc')" 0 "no Alt-Svc on plain HTTP"
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  # nginx allows reuseport on one listen per address: one for IPv4 and, when the gateway
+  # listens on IPv6 (CORVUS_IPV6), one for [::].
+  RP=$(docker exec "$CORVUS_CONTAINER" sh -c 'f="/data/nginx/current/nginx.conf /data/nginx/current/hosts/*.conf"; v6=0; grep -q "listen \[::\]:443 ssl default_server" /data/nginx/current/nginx.conf && v6=1; echo "$(cat $f | grep -c "listen 443 quic reuseport") $(cat $f | grep -c "listen \[::\]:443 quic reuseport") $v6"')
+  chk "${RP% *}" "1 ${RP##* }" "exactly one quic listen with reuseport per address (IPv4, IPv6 when on)"
+fi
+chk "$(h3code -H 'Host: tcp3.corvus.test' "$H3U/")" 421 "a host without HTTP/3 on a shared certificate: 421 over HTTP/3 (coalescing)"
+chk "$(h3code "https://nope.corvus.test:8443/")" 000 "unknown name: QUIC handshake refused"
+# the gateway's checks, over HTTP/3
+chk "$(h3code "$H3U/?q=1%20union%20select%201")" 403 "HTTP/3: attack pattern in the query blocked"
+chk "$(h3code -X POST -H 'Content-Type: application/json' --data-binary '{"user":{"__proto__":{"isAdmin":true}}}' "$H3U/api")" 403 "HTTP/3: request body inspected and blocked"
+chk "$(h3code -X POST -H 'Content-Type: application/json' --data-binary '{"name":"ok"}' "$H3U/api")" 200 "HTTP/3: a clean body passes"
+H3R=$(rule "$(cond itest-h3-rule block '' '{"field":"http.path","operator":"starts_with","value":["/itest-h3-blocked"]}')")
+chk "$(h3code "$H3U/itest-h3-blocked/x")" 403 "HTTP/3: security rule applied"
+c -o /dev/null -X DELETE $A/api/security-rules/$H3R
+h3code "$H3U/itest-h3-logged" >/dev/null
+sleep 3
+IP3=$(c "$A/api/traffic/logs?q=/itest-h3-logged&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
+[ -n "$IP3" ] && ok "HTTP/3 request in the access log (client $IP3)" || bad "HTTP/3 request not in the access log"
+if [ -n "$IP3" ]; then
+  BID3=$(c -X POST $A/api/bans -d "{\"ip\":\"$IP3\",\"duration_s\":600,\"reason\":\"itest-h3\"}" | js "d['id']")
+  sleep 2
+  chk "$(h3code "$H3U/ban-check")" 403 "HTTP/3: banned client refused"
+  c -o /dev/null -X DELETE $A/api/bans/$BID3
+  sleep 2
+  chk "$(h3code "$H3U/ban-check")" 200 "HTTP/3: allowed again after the unban"
+fi
+RL3=$(c -X POST $A/api/rate-limits -d '{"name":"itest-h3-strict","requests_per_second":2,"burst":0}' | js "d['rate_limit']['id']")
+chk "$(h3put ',"http3":true,"rate_limit_id":'$RL3)" 200 "rate limit on the HTTP/3 host"
+sleep 2
+codes=$(h3sh 'for i in $(seq 1 20); do curl --http3-only -sk -o /dev/null -w "%{http_code}\n" --resolve h3.corvus.test:8443:$HIP https://h3.corvus.test:8443/rl-$i; done' | sort | uniq -c | tr '\n' ' ')
+case "$codes" in *429*) ok "HTTP/3: burst of 20 requests limited: $codes";; *) bad "HTTP/3: no 429 in: $codes";; esac
+WR3=$(c -X POST $A/api/waitrooms -d '{"name":"itest-h3-queue","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
+chk "$(h3put ',"http3":true,"waitroom_id":'$WR3',"waitroom_path":"/"')" 200 "access queue on the HTTP/3 host"
+sleep 2
+chk "$(h3sh 'J=/tmp/j; q() { curl --http3-only -sk -c $J -b $J -o /dev/null -w "%{http_code}" -H "Accept: application/json" --resolve h3.corvus.test:8443:$HIP https://h3.corvus.test:8443/wq-api; }; echo "$(q) $(q)"')" "429 200" "HTTP/3: access queue cookie check, then admitted"
+chk "$(h3put ',"http3":true,"under_attack":"on","under_attack_config":{"mode":"cookie","ttl_s":600}')" 200 "under attack mode on the HTTP/3 host"
+sleep 2
+R=$(h3 -D - -o /dev/null -H 'Sec-Fetch-Mode: navigate' -H 'Accept: text/html' "$H3U/ua" | tr -d '\r')
+chk "$(echo "$R" | head -1 | cut -d' ' -f2)" 403 "HTTP/3: under attack challenge page"
+grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "HTTP/3: challenge mode header" || bad "HTTP/3: no X-Corvus-Challenge header"
+chk "$(h3put ',"http3":true,"under_attack":"off","login":{"enabled":true,"mode":"pin","pin":"itest-h3-pin-1"}')" 200 "login page on the HTTP/3 host"
+sleep 2
+chk "$(h3code -H 'Accept: text/html' "$H3U/photos")" 302 "HTTP/3: no session, sent to the login page"
+R=$(h3sh 'J=/tmp/j; u=https://h3.corvus.test:8443; k() { curl --http3-only -sk -c $J -b $J --resolve h3.corvus.test:8443:$HIP "$@"; }
+  cs=$(k "$u/__corvus/login" | sed -n "s/.*name=\"csrf\" value=\"\([^\"]*\)\".*/\1/p" | head -1)
+  a=$(k -o /dev/null -w "%{http_code}" --data-urlencode "csrf=$cs" --data-urlencode "r=/photos" --data-urlencode "secret=itest-h3-pin-1" "$u/__corvus/login")
+  b=$(k -o /dev/null -w "%{http_code}" -H "Accept: application/json" "$u/photos"); echo "$a $b"')
+chk "$R" "303 200" "HTTP/3: signed in with the PIN, then the backend answers"
+chk "$(h3put ',"http3":true,"login":{"enabled":false}')" 200 "HTTP/3 host back to plain settings"
+sleep 2
+chk "$(h3 -o /dev/null -D - -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$H3U/cz" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')" br "HTTP/3: Brotli"
+chk "$(h3put ',"http3":false')" 200 "HTTP/3 off again"
+sleep 2
+chk "$(h3code "$H3U/")" 000 "HTTP/3 off: no QUIC answer any more"
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  chk "$(docker exec "$CORVUS_CONTAINER" grep -c quic /data/nginx/current/nginx.conf)" 0 "no host with HTTP/3: the QUIC listener is gone"
+fi
+c -o /dev/null -X DELETE $A/api/proxy-hosts/$H3H
+c -o /dev/null -X DELETE $A/api/proxy-hosts/$T3H
+c -o /dev/null -X DELETE $A/api/waitrooms/$WR3
+c -o /dev/null -X DELETE $A/api/rate-limits/$RL3
+c -o /dev/null -X DELETE $A/api/certificates/$CID3
+fi
+
 echo "[certificate replace]"
 mkdir -p "$T/certs"; CT=$TN/certs
 for n in 1 2; do

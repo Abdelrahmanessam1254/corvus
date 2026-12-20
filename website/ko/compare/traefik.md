@@ -19,7 +19,6 @@ mentions:
 - **Kubernetes**나 Docker Swarm을 운영하거나, 모든 것을 Git에 둡니다.
 - ForwardAuth(Authelia나 Authentik용), 서킷 브레이커, 동시 처리 요청 수 제한 같은 미들웨어가
   필요합니다.
-- HTTP/3를 원합니다.
 
 ## Corvus를 고를 때
 

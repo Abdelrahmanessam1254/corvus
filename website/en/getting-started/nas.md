@@ -87,6 +87,7 @@ On DSM 7.2 and later, install Corvus as a **Project** in Container Manager.
         ports:
           - '8080:80'
           - '8443:443'
+          - '8443:443/udp'   # HTTP/3
           - '9443:9443'
         volumes:
           - ./data:/data
@@ -104,9 +105,10 @@ On DSM 7.2 and later, install Corvus as a **Project** in Container Manager.
 5. Open `https://<nas-ip>:9443`, accept the certificate warning, enter the token and create the
    administrator account.
 
-**From the internet:** forward ports **80 → 8080** and **443 → 8443** on your router to the NAS. If
-the DSM firewall is on, allow 8080, 8443 and (only from your LAN) 9443. Keep the console port closed
-to the internet.
+**From the internet:** forward ports **80 → 8080** and **443 → 8443** on your router to the NAS,
+and UDP 443 → 8443 as well for [HTTP/3](../proxy/http3.md). Browsers still use port 443, so leave
+`CORVUS_HTTP3_PORT` unset. If the DSM firewall is on, allow 8080, 8443 (TCP and UDP) and (only from
+your LAN) 9443. Keep the console port closed to the internet.
 
 **Updates:** **Project → corvus → Action → Build** pulls the latest image and recreates the
 container; data in `./data` is kept.

@@ -30,6 +30,7 @@ services:
     ports:
       - '80:80'
       - '443:443'
+      - '443:443/udp'
       - '9443:9443'
     volumes:
       - ./data:/data
@@ -38,6 +39,7 @@ services:
 | 포트 | 용도 |
 |---|---|
 | 80 / 443 | 게이트웨이: 프록시하는 트래픽 |
+| 443/udp | HTTP/3(QUIC). [HTTP/3](../proxy/http3.md)를 켠 프록시 호스트만 사용합니다 |
 | 9443 | 관리 콘솔과 API. 신뢰하는 네트워크에서만 접속하도록 제한하세요(방화벽 또는 *네트워크 → 관리 콘솔 접근 허용 네트워크*) |
 
 !!! warning "ufw·firewalld는 Docker가 연 포트를 막지 못합니다"
@@ -70,7 +72,7 @@ docker compose up -d
 
     ```bash
     docker run -d --name corvus --restart unless-stopped \
-      -p 80:80 -p 443:443 -p 9443:9443 \
+      -p 80:80 -p 443:443 -p 443:443/udp -p 9443:9443 \
       -v "$PWD/data:/data" \
       --log-opt max-size=10m --log-opt max-file=3 \
       ghcr.io/corvus-gateway/gateway:latest

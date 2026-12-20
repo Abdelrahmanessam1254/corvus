@@ -92,20 +92,22 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 // ------------------------------------------------------------------ proxy hosts
 
 type proxyHostInput struct {
-	Domains        []string `json:"domains"`
-	ForwardScheme  string   `json:"forward_scheme"`
-	ForwardHost    string   `json:"forward_host"`
-	ForwardPort    int      `json:"forward_port"`
-	Websocket      bool     `json:"websocket"`
-	CertificateID  *int64   `json:"certificate_id"`
-	SSLForced      bool     `json:"ssl_forced"`
-	HTTP2          *bool    `json:"http2"`
-	WaitroomID     *int64   `json:"waitroom_id"`
-	WaitroomPath   string   `json:"waitroom_path"`
-	AdvancedConfig string   `json:"advanced_config"`
-	Enabled        *bool    `json:"enabled"`
-	ClientIP       string   `json:"client_ip"`
-	RateLimitID    *int64   `json:"rate_limit_id"`
+	Domains       []string `json:"domains"`
+	ForwardScheme string   `json:"forward_scheme"`
+	ForwardHost   string   `json:"forward_host"`
+	ForwardPort   int      `json:"forward_port"`
+	Websocket     bool     `json:"websocket"`
+	CertificateID *int64   `json:"certificate_id"`
+	SSLForced     bool     `json:"ssl_forced"`
+	HTTP2         *bool    `json:"http2"`
+	// HTTP/3 (QUIC) as well; needs a certificate. Omitted = unchanged (new hosts: off).
+	HTTP3          *bool  `json:"http3"`
+	WaitroomID     *int64 `json:"waitroom_id"`
+	WaitroomPath   string `json:"waitroom_path"`
+	AdvancedConfig string `json:"advanced_config"`
+	Enabled        *bool  `json:"enabled"`
+	ClientIP       string `json:"client_ip"`
+	RateLimitID    *int64 `json:"rate_limit_id"`
 	// Further policies for path prefixes; omitted = unchanged (new hosts: none).
 	RateLimitPaths *[]store.RateLimitPath `json:"rate_limit_paths"`
 	AccessListID   *int64                 `json:"access_list_id"`
@@ -198,6 +200,9 @@ func (in proxyHostInput) apply(h *store.ProxyHost) {
 	}
 	if in.FakeBots != nil {
 		h.FakeBots = *in.FakeBots
+	}
+	if in.HTTP3 != nil {
+		h.HTTP3 = *in.HTTP3
 	}
 	if in.Locations != nil {
 		h.Locations = *in.Locations

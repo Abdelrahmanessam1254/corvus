@@ -48,7 +48,7 @@ Corvus 메인테이너가 썼으니 그 점을 감안하고 읽어 주세요. �
 | 웹 UI에서 관리 | ✅ | ✅ | ✅ | ❌ | 읽기 전용 대시보드 | ✅ | ✅ | ✅ | ✅ |
 | Docker 라벨 / Kubernetes | ❌ | ❌ | ❌ | 🧩 | ✅ | ❌ | ✅ | 🧩 | ❌ |
 | Let's Encrypt 자동 갱신 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| HTTP/3 | ❌ | ❌ | ✅ | ✅ | ✅ | ❓ | ❓ | ❓ | ❓ |
+| HTTP/3 | ✅ | ❌ | ✅ | ✅ | ✅ | ❓ | ❓ | ❓ | ❓ |
 | WAF (공격 시그니처) | ✅ 자체 엔진 | ❌ | 🧩 CrowdSec AppSec | 🧩 Coraza | 💲 / 🧩 | ❌ | ✅ ModSecurity + CRS | ✅ 의미 분석 엔진 | ❌ |
 | 자동 IP 차단 | ✅ | ❌ | 🧩 CrowdSec | ❌ | 🧩 | ❌ | ✅ | ❓ | 🧩 CrowdSec |
 | Rate Limit | ✅ | 🧩 직접 설정 | 🧩 직접 설정 | 🧩 | ✅ | ✅ | ✅ | ✅ | ❓ |
@@ -66,7 +66,7 @@ Corvus 메인테이너가 썼으니 그 점을 감안하고 읽어 주세요. �
 
 - **모든 것을 코드로 설정합니다**(Docker 라벨, Kubernetes, GitOps). Corvus는 콘솔이나
   [HTTP API](../reference/api.md)로 관리합니다. Traefik이나 Caddy가 더 잘 맞습니다.
-- **HTTP/3가 필요하거나**, 앱 앞에 SSO가 필요합니다. Corvus에는 현재 둘 다 없습니다.
+- 앱 앞에 **SSO가 필요합니다.** Corvus에는 현재 없습니다.
   Corvus의 [로그인 페이지](../security/login-page.md)는 Corvus 안의 사용자로 호스트마다 따로
   로그인시키며, ID 공급자를 거치지 않습니다.
 - 규정 준수를 위해 paranoia level을 갖춘 **OWASP Core Rule Set이 필요합니다.** Corvus는 기본으로

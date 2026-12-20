@@ -41,7 +41,7 @@ remove
 
 start() { # image
   docker run -d --name "$P-gw" --network "$P-net" -v "$P-data:/data" \
-    -p "$PH:80" -p "$PS:443" -p "$PA:9443" -p "$PT:8090" "$1" >/dev/null || die "cannot start $1"
+    -p "$PH:80" -p "$PS:443" -p "$PS:443/udp" -p "$PA:9443" -p "$PT:8090" "$1" >/dev/null || die "cannot start $1"
   local s=""
   for _ in $(seq 1 90); do
     s=$(docker inspect -f '{{.State.Health.Status}}' "$P-gw" 2>/dev/null)
@@ -152,6 +152,17 @@ chk "$(c "$A/api/scenarios" | js "[(s['id'], s['settings']['mode']) for s in d['
 r=""; for _ in $(seq 1 30); do r=$(c "$A/api/scenarios" | js "(d['last_poll'] is not None, d.get('poll_error', ''))"); [ "$r" = "(True, '')" ] && break; sleep 1; done
 chk "$r" "(True, '')" "the gateway answers /scenarios"
 served new
+# HTTP/3 arrives off for every host: no UDP listener, nothing QUIC in the configuration
+chk "$(c "$A/api/proxy-hosts" | js "sorted({h.get('http3') for h in d})")" "[False]" "every existing host has HTTP/3 off"
+chk "$(docker exec "$P-gw" grep -c quic /data/nginx/current/nginx.conf)" 0 "no QUIC listener after the upgrade"
+# compression: gzip as before; Brotli and Zstandard are opt-in (CORVUS_COMPRESSION)
+PADU=$(head -c 3000 /dev/zero | tr '\0' a)
+# (the demo backend echoes the request headers as text: the padding makes the answer > 1 KB)
+cenc() { curl -s -o /dev/null -D - -H "Host:$DOM" -u ann:ann-pass-1234 -H "Accept-Encoding: $1" -H "X-Pad: $PADU" "http://$H:$PH/" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}'; }
+chk "$(cenc gzip)" gzip "existing host: gzip as before"
+chk "$(cenc br)" "" "existing host: no Brotli unless switched on"
+chk "$(cenc 'gzip, deflate, br, zstd')" gzip "existing host: gzip for a browser that accepts all three"
+chk "$(docker exec "$P-gw" grep -c -E 'brotli|zstd' /data/nginx/current/nginx.conf)" 0 "no Brotli or Zstandard in the configuration after the upgrade"
 sleep 3
 # records of the new image (with the appended fields) are parsed
 chk "$(c "$A/api/traffic/logs?q=/upgrade-blocked/x&limit=5" | js "sorted({l['status'] for l in d['items']})")" "[410]" "request log reads the new image's records"

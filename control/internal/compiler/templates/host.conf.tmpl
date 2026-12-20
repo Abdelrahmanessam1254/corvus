@@ -127,6 +127,12 @@
         # --- location advanced configuration (operator supplied) ---
 {{.Advanced}}
         # --- end location advanced configuration ---
+{{- if .CompressionOff}}
+            # "gzip off;" above: no Brotli or Zstandard here either.
+{{- range .CompressionOff}}
+            {{.}}
+{{- end}}
+{{- end}}
 {{- end}}
 {{- end -}}
 {{- define "upstream" -}}
@@ -230,6 +236,17 @@ server {
 {{- if .HTTP2}}
     http2 on;
 {{- end}}
+{{- if .HTTP3On}}
+    # HTTP/3 (QUIC, UDP {{.P.HTTPSPort}}); the socket options are on the unknown-host server.
+    listen {{.P.HTTPSPort}} quic;
+{{- if .P.IPv6}}
+    listen [::]:{{.P.HTTPSPort}} quic;
+{{- end}}
+    http3 on;
+    # Announced on TLS responses of the HTTPS port; replaces an Alt-Svc the upstream sends
+    # (elsewhere the value is empty, which leaves no Alt-Svc header).
+    more_set_headers "Alt-Svc: $corvus_alt_svc";
+{{- end}}
     ssl_certificate     {{.CertDir}}/fullchain.pem;
     ssl_certificate_key {{.CertDir}}/privkey.pem;
 {{- end}}
@@ -254,8 +271,8 @@ server {
 {{- if .UploadLimit}}
     client_max_body_size {{.UploadLimit}};{{if eq .UploadLimit "0"}}   # unlimited{{end}}
 {{- end}}
-{{- if .GzipOff}}
-    gzip off;
+{{- range .CompressionOff}}
+    {{.}}
 {{- end}}
 
     # Security rules and attack-pattern blocking run in the rewrite phase — before

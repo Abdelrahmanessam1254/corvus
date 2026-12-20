@@ -1,6 +1,6 @@
 # Corvus on the shared development server (prebuilt binary, test ports, demo backend).
-# Ports: 8081→80 (HTTP), 8443→443 (HTTPS), 9443 (admin UI), 8090 (TCP stream test), 8091/udp
-# (UDP stream test). Debug endpoints enabled for corvus-loadtest.
+# Ports: 8081→80 (HTTP), 8443→443 (HTTPS), 8443/udp→443/udp (HTTP/3), 9443 (admin UI), 8090
+# (TCP stream test), 8091/udp (UDP stream test). Debug endpoints enabled for corvus-loadtest.
 name: corvus-dev
 
 # Same hardening as the install compose (non-root, read-only, no capabilities, Redis ACL).
@@ -21,6 +21,7 @@ services:
     ports:
       - "8081:80"
       - "8443:443"
+      - "8443:443/udp"   # itest: HTTP/3 (QUIC)
       - "9443:9443"
       - "8090:8090"   # itest: TCP stream (port forwarding)
       - "8091:8091/udp"   # itest: UDP stream (IP bans on streams)
@@ -32,6 +33,10 @@ services:
       CORVUS_REDIS_HOST: redis
       CORVUS_REDIS_ACL_FILE: /redis-auth/users.acl
       CORVUS_DEBUG_ENDPOINTS: "1"
+      # UDP 443 is published on 8443: that is the port browsers are told to use for HTTP/3
+      CORVUS_HTTP3_PORT: "8443"
+      # Brotli and Zstandard are opt-in (default: gzip only); the dev stack offers all three
+      CORVUS_COMPRESSION: ${CORVUS_COMPRESSION:-gzip br zstd}
       CORVUS_ADMIN_HOSTS: ${CORVUS_ADMIN_HOSTS:-}
       # Test-only: issue certificates from the local Pebble ACME server.
       CORVUS_ACME_DIRECTORY: https://pebble:14000/dir

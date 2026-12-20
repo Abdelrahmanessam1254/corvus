@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./de/consolehost";
 import { challengeStrings } from "./de/challenge";
 import { underAttackStrings } from "./de/underattack";
 import { botsStrings } from "./de/bots";
+import { http3Strings } from "./de/http3";
 import { behaviourStrings } from "./de/behaviour";
 import { exceptionsStrings } from "./de/exceptions";
 import { signinStrings } from "./de/signin";
@@ -359,6 +360,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...http3Strings,
   ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,

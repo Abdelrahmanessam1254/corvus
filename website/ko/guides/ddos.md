@@ -50,3 +50,16 @@ Corvus는 내 서버에서 동작하므로, 다른 셀프 호스팅 소프트웨
 수는 없습니다. 그런 공격이 예상된다면 호스팅 업체의 DDoS 필터링이나 CDN을 앞에 두세요. Corvus는
 [Cloudflare와 그 밖의 프록시](../proxy/proxy-hosts.md#client-ip)에서 실제 클라이언트 IP를 읽어
 오므로 그 뒤에서도 그대로 동작합니다.
+
+!!! note "HTTP/3와 UDP"
+    [HTTP/3](../proxy/http3.md)를 켠 호스트가 있으면 Corvus는 UDP 443에서도 수신합니다. Corvus는 새 QUIC
+    클라이언트의 주소를 먼저 확인한 뒤에야 상태를 만들고(Retry) 0-RTT 데이터도 받지 않지만, UDP 패킷은 SYN
+    플러드처럼 커널이 처리하지 않고 게이트웨이가 직접 처리합니다. UDP 플러드를 받으면 `CORVUS_HTTP3=off`로
+    설정하거나 방화벽에서 UDP 443을 막으세요. 브라우저는 TCP로 돌아가고, 위의 보호 기능은 모두 그대로 동작합니다.
+
+!!! note "Brotli와 Zstandard는 메모리를 더 씁니다"
+    응답을 압축하는 동안 게이트웨이는 응답마다 압축기 상태를 들고 있습니다. gzip은 약 0.2 MB, Brotli는 약
+    0.5 MB, Zstandard는 약 1 MB입니다. Brotli와 Zstandard는 `CORVUS_COMPRESSION`에 직접 넣어야 켜집니다
+    ([환경 변수](../reference/configuration.md) 참고). 켜 두면 큰 텍스트 응답을 느리게 받아 가는 연결을 많이
+    열어 두는 클라이언트 하나가 gzip일 때보다 몇 배 많은 메모리를 붙잡을 수 있습니다. 컨테이너에 메모리 제한을
+    걸거나, 메모리가 넉넉하지 않은 게이트웨이에서는 꺼 두세요.

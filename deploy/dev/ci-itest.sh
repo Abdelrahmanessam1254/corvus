@@ -77,6 +77,15 @@ r=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"$CORVUS_HOST\"],\"forward
 [ "$r" = 201 ] || die "first proxy host answered $r"
 sleep 3
 
+# HTTP/3 checks: a curl with HTTP/3 (Alpine's has none; Debian's uses nghttp3 and OpenSSL 3.5),
+# from a digest-pinned base image, run by itest.sh on the host's network
+H3_BASE=debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
+CORVUS_H3_IMAGE=corvus-itest-h3curl:local
+printf 'FROM %s\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null && rm -rf /var/lib/apt/lists/*\n' "$H3_BASE" \
+  | docker build -q -t "$CORVUS_H3_IMAGE" - >/dev/null || die "HTTP/3 client image"
+docker run --rm "$CORVUS_H3_IMAGE" curl -V | grep -q 'HTTP3' || die "the HTTP/3 client's curl has no HTTP3 feature"
+export CORVUS_H3_IMAGE
+
 # large IP list feed checks: served by the fixtures service, memory read with docker stats
 CORVUS_CONTAINER=$(dc ps -q corvus)
 export CORVUS_FIXTURE_FEEDS=https://fixtures:8443 CORVUS_CONTAINER

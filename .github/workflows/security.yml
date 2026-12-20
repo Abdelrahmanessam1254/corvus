@@ -1,5 +1,6 @@
 # Edge security watch:
-#  - daily: are OpenResty / OpenSSL / PCRE2 / zlib still the newest upstream releases?
+#  - daily: are OpenResty / OpenSSL / PCRE2 / zlib / Brotli / Zstandard still the newest upstream
+#    releases, and are ngx_brotli / zstd-nginx-module still at the pinned commit?
 #    (OpenResty is a source tarball, which Dependabot does not track)
 #  - weekly + on main: build the image, scan it (OS packages + binaries), publish an SBOM.
 #  - weekly: do the verified bot networks compiled into corvus-control still match what the

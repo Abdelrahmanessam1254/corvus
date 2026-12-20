@@ -73,7 +73,9 @@ automated. The API is served on the admin port under `/api/`.
 
 Both examples send `"websocket": true` and `"block_exploits": true`. The console turns both on for a
 new host, but the API treats a missing `websocket` or `block_exploits` as `false`, so a host created
-without them has no exploit blocking. `http2`, `enabled` and `gzip` are on when left out.
+without them has no exploit blocking. `http2`, `enabled` and `gzip` are on when left out. `http3`
+([HTTP/3](../proxy/http3.md), needs a certificate) is off on a new host and unchanged when left out
+of an update.
 
 Every change goes through the same validation, test and versioned deployment as in the console.
 

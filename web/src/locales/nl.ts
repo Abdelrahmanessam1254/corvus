@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./nl/consolehost";
 import { challengeStrings } from "./nl/challenge";
 import { underAttackStrings } from "./nl/underattack";
 import { botsStrings } from "./nl/bots";
+import { http3Strings } from "./nl/http3";
 import { behaviourStrings } from "./nl/behaviour";
 import { exceptionsStrings } from "./nl/exceptions";
 import { signinStrings } from "./nl/signin";
@@ -359,6 +360,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...http3Strings,
   ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,

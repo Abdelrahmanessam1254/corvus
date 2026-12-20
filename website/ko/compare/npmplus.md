@@ -16,7 +16,6 @@ mentions:
 ## NPMplus를 고를 때
 
 - **NPM의 화면**에 최대한 가깝게 머물고 싶습니다.
-- **HTTP/3**가 필요합니다.
 - **CrowdSec**을 원합니다. 커뮤니티 차단 목록과, OWASP Core Rule Set을 쓰는 AppSec 컴포넌트입니다.
   NPMplus에서는 CRS 검사가 out-of-band로 실행된다는 점에 주의하세요. 일치한 요청 자체는 차단되지
   않지만, 여러 규칙에 걸린 IP는 차단됩니다.
@@ -39,7 +38,7 @@ mentions:
 |---|---|---|
 | 콘솔 | NPM의 콘솔 | 자체 콘솔, 같은 사용 방식 |
 | NPM에서 가져오기 | NPM 그 자체 (data 폴더 마이그레이션) | ✅ [NPM 가져오기](../getting-started/migrate-npm.md) |
-| HTTP/3 | ✅ | ❌ |
+| HTTP/3 | ✅ | ✅ (호스트별로 켬) |
 | WAF | 선택 사항인 CrowdSec AppSec (OWASP CRS, out-of-band) | ✅ 내장, 인라인으로 차단 |
 | 자동 차단 | CrowdSec 사용 시 | ✅ 내장 |
 | Rate Limit, 국가 규칙 | nginx 설정 직접 작성 | ✅ 콘솔에서 |

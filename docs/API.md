@@ -185,7 +185,7 @@ sign-in), `mfa_enabled` and `disabled`.
 | POST | `/api/deployments/{id}/rollback` | operator | Roll back to a version |
 
 Proxy host fields: `domains` (array), `forward_scheme` (`http`/`https`), `forward_host`,
-`forward_port`, `websocket`, `ssl_forced`, `http2`, `certificate_id` or `certificate_request`,
+`forward_port`, `websocket`, `ssl_forced`, `http2`, `http3`, `certificate_id` or `certificate_request`,
 `client_ip` (`direct`, `cloudflare`, `trusted_proxies`), `waitroom_id`, `waitroom_path`,
 `rate_limit_id`, `rate_limit_paths` (at most 20 `{"path": "/login", "rate_limit_id": 3}`: one more
 policy for paths starting with the prefix, any case; policies used on one host must share `status_code`
@@ -195,7 +195,9 @@ and `dry_run`; omitted keeps the stored list), `access_list_id` or `basic_auth`,
 `max_upload_mb`, `upstream_timeout_s`, `gzip`, `advanced_config`, `locations`, `extra_targets`,
 `content`, `page`, `notes`, `login`, `backend_tls`, `enabled`.
 `websocket` and `block_exploits` are `false` when omitted, unlike in the console, which starts a new
-host with both on; send them explicitly. `http2`, `enabled` and `gzip` default to `true` when omitted.
+host with both on; send them explicitly. `http2`, `enabled` and `gzip` default to `true` when omitted. `http3` (HTTP/3 over QUIC as well;
+needs a certificate, else `422` with code `needs_certificate`) is `false` on a new host and keeps its
+stored value when omitted from a `PUT`.
 `under_attack`, `under_attack_config`, `fake_bots`, `locations`, `extra_targets`, `content`, `page`, `notes`,
 `login`, `backend_tls`, `body_oversize`, `body_oversize_pass` and `exploit_exempt` keep their stored value when omitted from a `PUT` (`"locations": []` removes all locations,
 `"extra_targets": []` all extra backends).
@@ -310,7 +312,7 @@ characters; it is not used by the gateway configuration.
 |---|---|---|
 | `max_upload_mb` | `null` | Largest request body in MB; `null` = global 100 MB, `0` = unlimited (0–1048576). Larger requests get 413 |
 | `upstream_timeout_s` | `null` | Upstream read and send timeout in seconds (1–86400); `null` = 60 s (1 h for WebSocket hosts) |
-| `gzip` | `true` | Compress text responses (HTML, CSS, JS, JSON, XML, SVG; ≥ 1 KB). Responses the upstream already compressed pass unchanged |
+| `gzip` | `true` | Compress text responses (HTML, CSS, JS, JSON, XML, SVG; ≥ 1 KB) with gzip, or with Zstandard or Brotli when the gateway offers them (`CORVUS_COMPRESSION`, gzip only by default) and the client accepts them (preference zstd, br, gzip). Responses the upstream already compressed pass unchanged. `false` turns every encoder off |
 
 An advanced configuration that sets `client_max_body_size`, `gzip`, `proxy_read_timeout` or
 `proxy_send_timeout` itself keeps its own value (also over `upstream_timeout_s` and the WebSocket
@@ -1046,7 +1048,7 @@ one such as `traffic_spike`, `redis_down`, `login_failed`), so a client can buil
 
 | Method | Path | Role | Description |
 |---|---|---|---|
-| GET / PUT | `/api/settings/network` | viewer / admin (session) | Trusted proxies, real IP header, admin allowlist, PROXY protocol listeners (see below) |
+| GET / PUT | `/api/settings/network` | viewer / admin (session) | Trusted proxies, real IP header, admin allowlist, PROXY protocol listeners (see below); GET also shows, read-only, `http3` (`enabled`: hosts may use HTTP/3, from `CORVUS_HTTP3`; `port`: the UDP port in `Alt-Svc`) and `compression` (the algorithms on offer) |
 | POST | `/api/settings/network/cloudflare/refresh` | admin | Refresh Cloudflare IP ranges |
 | GET / PUT | `/api/settings/sso` | admin / admin (session) | OIDC settings (see below) |
 | POST | `/api/settings/sso/test` | admin | Test OIDC discovery (see below) |

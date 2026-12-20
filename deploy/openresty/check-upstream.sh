@@ -1,6 +1,8 @@
 #!/bin/sh
 # Compares the versions pinned in build.sh with the newest upstream releases (same branch:
-# OpenSSL stays on the 3.5 LTS line). Uses only `git ls-remote` (no API tokens).
+# OpenSSL stays on the 3.5 LTS line). The two nginx modules without usable releases
+# (ngx_brotli, zstd-nginx-module) are pinned by commit and compared with the default branch's
+# head. Uses only `git ls-remote` (no API tokens).
 #
 # Prints one line per component:
 #   ok <name> <pinned>               the pinned version is the newest upstream release
@@ -59,10 +61,38 @@ check() { # name pinned-variable repo tag-prefix version-regex
   fi
 }
 
+# check_head <name> <pinned-commit-variable> <repo>: the pinned commit against the head of the
+# repository's default branch (a newer commit is reported as an update to review).
+check_head() {
+  have=$(pinned "$2")
+  if [ -z "$have" ]; then
+    echo "?  $1 ($2 not found in build.sh)"
+    failures=$((failures + 1))
+  elif ! out=$(git ls-remote "https://github.com/$3" HEAD 2>/dev/null); then
+    echo "?  $1 $have (lookup failed)"
+    failures=$((failures + 1))
+  else
+    want=$(printf '%s\n' "$out" | sed -n 's/^\([0-9a-f]\{40\}\)[[:space:]]*HEAD$/\1/p' | head -1)
+    if [ -z "$want" ]; then
+      echo "?  $1 $have (no HEAD commit)"
+      failures=$((failures + 1))
+    elif [ "$have" = "$want" ]; then
+      echo "ok $1 $have"
+    else
+      echo "!! $1 $have -> $want"
+      updates=$((updates + 1))
+    fi
+  fi
+}
+
 check openresty OPENRESTY_VERSION openresty/openresty v '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'
 check openssl   OPENSSL_VERSION   openssl/openssl openssl- '3\.5\.[0-9]+'
 check pcre2     PCRE2_VERSION     PCRE2Project/pcre2 pcre2- '10\.[0-9]+'
 check zlib      ZLIB_VERSION      madler/zlib v '1\.[0-9]+(\.[0-9]+)*'
+check brotli    BROTLI_VERSION    google/brotli v '1\.[0-9]+\.[0-9]+'
+check zstd      ZSTD_VERSION      facebook/zstd v '1\.[0-9]+\.[0-9]+'
+check_head ngx_brotli        NGX_BROTLI_COMMIT google/ngx_brotli
+check_head zstd-nginx-module ZSTD_NGINX_COMMIT tokers/zstd-nginx-module
 
 if [ "$updates" -gt 0 ]; then exit 1; fi
 if [ "$failures" -gt 0 ]; then exit 2; fi

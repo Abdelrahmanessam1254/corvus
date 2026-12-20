@@ -30,6 +30,7 @@ services:
     ports:
       - '80:80'
       - '443:443'
+      - '443:443/udp'
       - '9443:9443'
     volumes:
       - ./data:/data
@@ -38,6 +39,7 @@ services:
 | Port | Purpose |
 |---|---|
 | 80 / 443 | Gateway: the traffic you proxy |
+| 443/udp | HTTP/3 (QUIC), used only by proxy hosts with [HTTP/3](../proxy/http3.md) switched on |
 | 9443 | Admin console and API. Allow only trusted networks (firewall, or *Network → Admin console allowed networks*) |
 
 !!! warning "ufw and firewalld do not filter ports published by Docker"
@@ -70,7 +72,7 @@ docker compose up -d
 
     ```bash
     docker run -d --name corvus --restart unless-stopped \
-      -p 80:80 -p 443:443 -p 9443:9443 \
+      -p 80:80 -p 443:443 -p 443:443/udp -p 9443:9443 \
       -v "$PWD/data:/data" \
       --log-opt max-size=10m --log-opt max-file=3 \
       ghcr.io/corvus-gateway/gateway:latest

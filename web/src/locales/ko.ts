@@ -26,6 +26,7 @@ import { koConsoleHost } from "./consolehost.i18n";
 import { koChallenge } from "./challenge.i18n";
 import { koUnderAttack } from "./underattack.i18n";
 import { koBots } from "./bots.i18n";
+import { koHttp3 } from "./http3.i18n";
 import { koBehaviour } from "./behaviour.i18n";
 import { koExceptions } from "./exceptions.i18n";
 import { koSignin } from "./signin.i18n";
@@ -270,6 +271,7 @@ export const ko = {
   ...koChallenge,
   ...koUnderAttack,
   ...koBots,
+  ...koHttp3,
   ...koBehaviour,
   ...koExceptions,
   ...koSignin,

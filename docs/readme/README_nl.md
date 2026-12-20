@@ -45,7 +45,7 @@ Bespaart Corvus je het vastschroeven van een WAF aan je reverse proxy? Een ster 
 | Configuratie met versies en terugdraaien, elke wijziging getest met `openresty -t` | ✅ | ❌¹ | 🧩 handmatig (`nginx -t`, eigen back-ups) |
 
 ✅ ingebouwd · 🧩 vereist extra configuratie, een module of een ander hulpmiddel · ⚠️ gedeeltelijk · ❌ niet beschikbaar.
-¹ Gegevens over NPM uit de vergelijking van de Corvus-maintainer, gecontroleerd in november 2026; NPM kan sindsdien veranderd zijn. Corvus is jong (1.x) en heeft geen HTTP/3, configuratie via Docker-labels of SSO vóór applicaties — zie de [volledige vergelijking](https://corvusgateway.org/docs/compare/) voor situaties waarin andere oplossingen beter passen.
+¹ Gegevens over NPM uit de vergelijking van de Corvus-maintainer, gecontroleerd in november 2026; NPM kan sindsdien veranderd zijn. Corvus is jong (1.x) en heeft geen configuratie via Docker-labels of SSO vóór applicaties — zie de [volledige vergelijking](https://corvusgateway.org/docs/compare/) voor situaties waarin andere oplossingen beter passen.
 
 Corvus is een gratis, open-source (Apache-2.0), zelf gehoste **reverse proxy met een ingebouwde
 web application firewall (WAF)**. Hij is net zo eenvoudig te gebruiken als Nginx Proxy Manager

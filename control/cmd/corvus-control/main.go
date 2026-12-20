@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -207,6 +208,64 @@ func geoipDisabled() bool {
 		warnUnknownWord("CORVUS_GEOIP", raw, "on", "on or off")
 	}
 	return false
+}
+
+// http3Allowed reads CORVUS_HTTP3: "on" (default) lets proxy hosts with HTTP/3 switched
+// on be served over QUIC; "off" is the gateway-wide kill switch (no UDP socket at all,
+// whatever the hosts say). Any other value keeps the default and is logged as a warning.
+func http3Allowed(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "off":
+		return false
+	case "", "on":
+	default:
+		warnUnknownWord("CORVUS_HTTP3", strings.TrimSpace(raw), "on", "on or off")
+	}
+	return true
+}
+
+// http3Port reads CORVUS_HTTP3_PORT: the public UDP port browsers are told to use for
+// HTTP/3 (Alt-Svc), when Docker publishes the container's UDP 443 on another port. Empty
+// means def (the HTTPS port); a value that is not a port is logged and def used.
+func http3Port(raw string, def int) int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return def
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > 65535 {
+		warnUnknownWord("CORVUS_HTTP3_PORT", raw, strconv.Itoa(def), "a port number from 1 to 65535")
+		return def
+	}
+	return n
+}
+
+// compressionSetting reads CORVUS_COMPRESSION: the response compression algorithms the
+// gateway offers, words out of gzip, br and zstd separated by spaces or commas ("off":
+// none). Empty means the default, gzip only (Brotli and Zstandard are opt-in). A value
+// with an unknown word is logged as a warning and the default used, so a typo never
+// switches compression off.
+func compressionSetting(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return compiler.DefaultCompression()
+	}
+	words := strings.FieldsFunc(strings.ToLower(raw), func(r rune) bool { return r == ' ' || r == ',' || r == '\t' })
+	if len(words) == 1 && words[0] == "off" {
+		return []string{}
+	}
+	out := []string{}
+	for _, w := range words {
+		if !compiler.KnownCompression(w) {
+			warnUnknownWord("CORVUS_COMPRESSION", raw, strings.Join(compiler.DefaultCompression(), " "),
+				"gzip, br and zstd separated by spaces or commas, or off")
+			return compiler.DefaultCompression()
+		}
+		if !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	return out
 }
 
 // loopbackMode returns CORVUS_LOOPBACK: "host" (default) or "container". The value is
@@ -460,6 +519,11 @@ func run() error {
 	}
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
+	paths.HTTP3 = http3Allowed(os.Getenv("CORVUS_HTTP3"))
+	paths.HTTP3Port = http3Port(os.Getenv("CORVUS_HTTP3_PORT"), paths.HTTPSPort)
+	paths.Compression = compressionSetting(os.Getenv("CORVUS_COMPRESSION"))
+	slog.Info("gateway HTTP/3 and compression", "http3_allowed", paths.HTTP3, "http3_port", paths.HTTP3Port,
+		"compression", strings.Join(paths.Compression, " "))
 	hosts := adminHosts(env("CORVUS_ADMIN_HOSTS", ""), slog.Default())
 	if err := certs.EnsureSelfSigned(paths.DefaultCert, "corvus-default", hosts); err != nil {
 		return fmt.Errorf("default certificate: %w", err)

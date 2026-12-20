@@ -8,7 +8,7 @@ The whole build is one file, [`deploy/Dockerfile`](../../deploy/Dockerfile):
 
 | Stage | Input | Output |
 |---|---|---|
-| `openresty` | [`deploy/openresty/build.sh`](../../deploy/openresty/build.sh), `deploy/openresty/patches/`, the source tarballs it downloads | `/usr/local/openresty` (nginx, LuaJIT, Lua libraries; OpenSSL, PCRE2 and zlib linked statically) |
+| `openresty` | [`deploy/openresty/build.sh`](../../deploy/openresty/build.sh), `deploy/openresty/patches/`, the source tarballs it downloads | `/usr/local/openresty` (nginx, LuaJIT, Lua libraries; OpenSSL, PCRE2, zlib, Brotli and Zstandard linked statically) |
 | `web` | `web/` | the admin console bundle (JavaScript, CSS, fonts) |
 | `control` | `go.mod`, `go.sum`, `control/`, the bundle from `web` | `corvus-control` (Go, static, the bundle is embedded) |
 | `artifacts` | the three outputs above | the same three outputs in an empty image, for inspection |
@@ -26,8 +26,8 @@ never replace them.
 
 | Build argument | Applies to | How it is used |
 |---|---|---|
-| `CC` | nginx and its modules, LuaJIT, OpenSSL, PCRE2, zlib | the C compiler (`--with-cc`, and `CC` for OpenSSL's `./config`) |
-| `CFLAGS`, `CPPFLAGS` | the same five | appended after the project's `-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC` for nginx, PCRE2 and zlib; appended to OpenSSL's own flags and to LuaJIT's `XCFLAGS` |
+| `CC` | nginx and its modules, LuaJIT, OpenSSL, PCRE2, zlib, Brotli, Zstandard | the C compiler (`--with-cc`, and `CC` for OpenSSL's `./config`) |
+| `CFLAGS`, `CPPFLAGS` | the same seven | appended after the project's `-O2 -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIC` for nginx, PCRE2, zlib, Brotli and Zstandard; appended to OpenSSL's own flags and to LuaJIT's `XCFLAGS` |
 | `LDFLAGS` | nginx, LuaJIT | appended after the project's `-Wl,-z,relro -Wl,-z,now -pie` for nginx; passed to LuaJIT's link steps. OpenSSL, PCRE2 and zlib are static libraries inside nginx, so they have no link step of their own that ends up in the image |
 | `GOFLAGS` | `corvus-control` | the Go toolchain reads it from the environment (for example `-tags=…`) |
 | `GO_GCFLAGS` | `corvus-control` | `go build -gcflags` |
@@ -61,7 +61,7 @@ docker build -f deploy/Dockerfile \
 
 ## Debugging information
 
-- **C code.** nginx, LuaJIT, OpenSSL, PCRE2 and zlib are always compiled with `-g`, and nothing
+- **C code.** nginx, LuaJIT, OpenSSL, PCRE2, zlib, Brotli and Zstandard are always compiled with `-g`, and nothing
   strips them: nginx's `make install` copies the binary as it was linked, and OpenResty builds
   LuaJIT with `TARGET_STRIP=@:`. The published image therefore already contains the symbol table
   and DWARF data of `nginx` and `libluajit`. Pass more with `--build-arg CFLAGS="-g3 -O0"`.
@@ -91,7 +91,7 @@ another:
   `./control/cmd/corvus-control` and the embedded files itself and rebuilds what changed. There
   is no per-directory build.
 - `web/` is one npm package built by one Vite run.
-- OpenResty, OpenSSL, PCRE2, zlib and LuaJIT are third-party sources with their own build
+- OpenResty, OpenSSL, PCRE2, zlib, LuaJIT, Brotli and Zstandard are third-party sources with their own build
   systems. `build.sh` always builds them from freshly unpacked, checksum-verified tarballs in an
   empty container, in one invocation; there is no incremental state that could be out of date.
 
@@ -113,7 +113,7 @@ image configuration and every layer).
 |---|---|
 | Source | the Git commit |
 | Base and toolchain images (Alpine, Go, Node.js) | `@sha256:` digests in `deploy/Dockerfile` |
-| OpenResty, OpenSSL, PCRE2, zlib sources | SHA-256 values in `deploy/openresty/build.sh`, checked before unpacking |
+| OpenResty, OpenSSL, PCRE2, zlib, Brotli, Zstandard, ngx_brotli and zstd-nginx-module sources | SHA-256 values in `deploy/openresty/build.sh`, checked before unpacking (the two modules are pinned by commit) |
 | Go modules | `go.sum` |
 | npm packages | `web/package-lock.json` (`npm ci`, integrity hashes) |
 | Timestamps | OpenSSL's "built on" date comes from `SOURCE_DATE_EPOCH`, which `build.sh` sets to the date of the OpenSSL source; file times in the image are set to `SOURCE_DATE_EPOCH` of the build (the commit time in the release workflow) with BuildKit's `rewrite-timestamp` |

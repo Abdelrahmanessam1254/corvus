@@ -17,7 +17,7 @@ security layer built in.
 
 - You like configuration in a file under version control, and a two-line site config.
 - You also need a **web server** (static files, PHP via FastCGI, templates), not only a proxy.
-- You want **HTTP/3**, on-demand TLS, or a local CA for internal names.
+- You want on-demand TLS, or a local CA for internal names.
 - You are comfortable building Caddy with modules (`xcaddy`) for extras.
 
 ## Choose Corvus if
@@ -40,7 +40,7 @@ security layer built in.
 | Configuration | Caddyfile / JSON / admin API | Web console / HTTP API |
 | Automatic HTTPS | ✅ (Let's Encrypt, ZeroSSL, local CA) | ✅ (Let's Encrypt) |
 | DNS challenge | Module per DNS provider | 12 providers built in |
-| HTTP/3 | ✅ | ❌ |
+| HTTP/3 | ✅ | ✅ (per host, opt-in) |
 | Static file server, FastCGI | ✅ | ❌ (only [static pages](../proxy/proxy-hosts.md#serve-a-page-instead-of-a-backend)) |
 | WAF, bans, rate limits | Third-party modules | ✅ built in |
 | Traffic monitor, alerts | ❌ | ✅ |

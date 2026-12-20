@@ -43,7 +43,7 @@ What Corvus does **not** promise:
 | Administrator → configuration | Signed-in users | Privilege escalation, configuration injection into nginx | Role checks on every API route; all fields validated (`control/internal/validate`) before rendering; advanced nginx snippets limited to administrators and tested with `openresty -t` |
 | Internet → control plane (feeds, ACME, rule bundles) | Remote servers | Tampered rule bundles, downgrade | Rule bundles accepted only with a valid Ed25519 signature and a newer version; TLS certificate verification for all outbound HTTPS of the control plane |
 | Gateway → backends | The network between the gateway and a service | Impersonated backend, eavesdropping on forwarded requests (cookies, `Authorization`) | For `https` backends the certificate chain and name are verified before the request is sent (default for new hosts; public CAs or the host's own CA); an existing or imported host keeps verification off until the administrator turns it on, and the console shows that. `http` backends are the administrator's explicit choice for services on a trusted network |
-| Build → image | Upstream sources | Supply-chain compromise | OpenResty, OpenSSL and PCRE2 built from sources with pinned SHA-256 and verified signatures; actions pinned to commit SHAs; dependency and image scanning |
+| Build → image | Upstream sources | Supply-chain compromise | OpenResty, OpenSSL, PCRE2, zlib, Brotli and Zstandard built from sources with pinned SHA-256 (and verified signatures where upstream signs); the ngx_brotli and zstd-nginx-module filters pinned by commit and archive SHA-256; actions pinned to commit SHAs; dependency and image scanning |
 
 ## Secure design principles applied
 

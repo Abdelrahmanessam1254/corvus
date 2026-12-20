@@ -24,6 +24,11 @@ docker compose -f docker-compose.hardened.yml up -d
     HTTP/2)은 호스트의 최대 업로드 크기까지입니다. 이런 업로드가 더 클 수 있다면 `tmpfs` 크기를
     늘리세요.
 
+!!! note "HTTP/3"
+    강화 compose 파일도 UDP 443을 게시합니다. [HTTP/3](../proxy/http3.md)는 추가 권한이 필요 없으므로(Corvus는
+    QUIC 패킷 분배에 eBPF를 쓰지 않습니다) 이 모드에서도 그대로 동작합니다. 호스트에서 켜기 전에는 UDP에서
+    아무것도 수신하지 않습니다.
+
 ## 이미지 검증
 
 릴리즈 이미지는 태그된 소스로 GitHub Actions에서 빌드되고, [Sigstore](https://www.sigstore.dev/)

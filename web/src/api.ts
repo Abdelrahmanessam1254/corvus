@@ -165,7 +165,10 @@ export interface ProxyHost {
   max_upload_mb?: number | null;
   /** Upstream read/send timeout in seconds; null = default (60 s, WebSocket 1 h). */
   upstream_timeout_s?: number | null;
+  /** Response compression (gzip; Brotli and Zstandard when CORVUS_COMPRESSION offers them). */
   gzip?: boolean;
+  /** Also served over HTTP/3 (QUIC, UDP); needs a certificate. Unset = off. */
+  http3?: boolean;
   /** Free text shown in the console only. */
   notes?: string;
   under_attack?: UnderAttackMode;
@@ -393,6 +396,10 @@ export interface NetworkSettings {
   admin_allow?: string[];
   proxy_protocol?: ProxyProtocolSettings;
   cloudflare?: { ipv4: number; ipv6: number; updated_at?: string; source?: "builtin" | "remote" };
+  /** Read-only, from the gateway's environment: HTTP/3 allowed (CORVUS_HTTP3) and the UDP port announced. */
+  http3?: { enabled: boolean; port: number };
+  /** Read-only: the response compression algorithms offered (CORVUS_COMPRESSION). */
+  compression?: string[];
 }
 
 /** Basic-auth credential set (IP allow/deny moved to security rules). */

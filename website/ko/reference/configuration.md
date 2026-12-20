@@ -45,11 +45,14 @@ services:
 | `CORVUS_LOOPBACK=container` | 전달 대상 `127.0.0.1`/`localhost`가 Docker 호스트 대신 컨테이너 자신을 가리키게 합니다 |
 | `CORVUS_SUPERVISOR` | `auto`(기본값): Corvus가 컨테이너의 첫 프로세스(PID 1)이면 작은 감독 프로세스가 대신 실행되고 컨트롤 플레인을 자식으로 시작합니다. 컨트롤 플레인이 예기치 않게 멈추면(비정상 종료, 메모리 부족으로 커널이 종료) 게이트웨이는 메모리에 있는 차단 목록, 카운터, 로그인 세션을 그대로 유지한 채 계속 서비스하고, 컨트롤 플레인은 몇 초 안에 다시 시작해 게이트웨이를 이어받습니다. [컨트롤 플레인이 다시 시작되었습니다](troubleshooting.md#control-plane-restarted) 참고 · `on`: Corvus가 PID 1이 아닐 때도(예: `docker run --init`) 사용 · `off`: 감독 프로세스 없이 이전 버전처럼 컨트롤 플레인이 PID 1 |
 | `CORVUS_IPV6` | `auto`(기본값): 시스템에 IPv6가 있으면 IPv6로도 수신 · `off`: IPv4만 · `on`: 항상 IPv6로 수신하고 전달 대상도 IPv6 주소로 조회 |
+| `CORVUS_HTTP3` | `on`(기본값): [HTTP/3](../proxy/http3.md)를 켠 프록시 호스트를 QUIC으로도 제공 · `off`: 호스트 설정과 관계없이 어떤 호스트도 HTTP/3로 제공하지 않고, 게이트웨이가 HTTP/3용 UDP 소켓을 열지 않음 |
+| `CORVUS_HTTP3_PORT` | 브라우저에 HTTP/3용으로 알려 주는 UDP 포트(`Alt-Svc`). 공유기나 NAT 포워딩을 거친 뒤 인터넷에서 클라이언트가 접속하는 포트를 적으며, Docker가 게시한 포트와 다를 수 있습니다. `8443:443/udp`로 게시하고 공유기가 UDP 443을 8443으로 넘겨 준다면 `443` 그대로 두세요. 기본값: `443` |
+| `CORVUS_COMPRESSION` | 게이트웨이가 쓰는 응답 압축 방식. `gzip`, `br`(Brotli), `zstd`(Zstandard) 중에서 공백이나 쉼표로 구분해 적거나 `off`로 끕니다. 기본값: `gzip`(Brotli·Zstandard가 생기기 전 버전과 같음). Brotli와 Zstandard는 직접 켜야 합니다. 압축 중인 응답 하나가 보내는 동안 게이트웨이 메모리를 Brotli는 약 0.5 MB, Zstandard는 약 1 MB 차지하고(gzip은 약 0.2 MB), Zstandard는 `zstd;q=0`으로 거부한 클라이언트에게도 보내집니다. 클라이언트가 여러 방식을 받으면 `zstd`, `br`, `gzip` 순으로 고릅니다. 모르는 단어가 있으면 로그에 남기고 기본값을 씁니다 |
 | `PUID` / `PGID` | 컨테이너를 실행하고 `./data`를 소유할 사용자와 그룹(기본값 `10001`). 예: NAS 사용자 |
 | `CORVUS_ACME_DIRECTORY` | Let's Encrypt 대신 쓸 다른 CA의 ACME 디렉터리 URL. 예: 사설 step-ca `https://ca.internal/acme/acme/directory` |
 | `LEGO_CA_CERTIFICATES` | ACME 클라이언트가 신뢰할 사설 CA의 PEM 파일(컨테이너에 마운트). 예: `/data/ca.pem` |
 
-`CORVUS_UPDATE_CHECK`와 `CORVUS_ADMIN_TLS`는 `true`/`false`(또는 `1`/`0`)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다. `CORVUS_GEOIP`와 `CORVUS_IPV6`는 각 행에 적힌 단어를, `CORVUS_LOOPBACK`은 `host`(기본값) 또는 `container`(소문자 그대로)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다.
+`CORVUS_UPDATE_CHECK`와 `CORVUS_ADMIN_TLS`는 `true`/`false`(또는 `1`/`0`)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다. `CORVUS_GEOIP`, `CORVUS_IPV6`, `CORVUS_HTTP3`, `CORVUS_COMPRESSION`은 각 행에 적힌 단어를, `CORVUS_LOOPBACK`은 `host`(기본값) 또는 `container`(소문자 그대로)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다.
 
 ## 데이터 디렉터리
 

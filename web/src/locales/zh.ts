@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./zh/consolehost";
 import { challengeStrings } from "./zh/challenge";
 import { underAttackStrings } from "./zh/underattack";
 import { botsStrings } from "./zh/bots";
+import { http3Strings } from "./zh/http3";
 import { behaviourStrings } from "./zh/behaviour";
 import { exceptionsStrings } from "./zh/exceptions";
 import { signinStrings } from "./zh/signin";
@@ -360,6 +361,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...http3Strings,
   ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,

@@ -2,13 +2,16 @@
 # Build from the repository root:  docker build -f deploy/Dockerfile -t corvus .
 #
 # OpenResty is compiled from verified sources (deploy/openresty/build.sh): OpenResty 1.31.9.1
-# (nginx 1.31.9), OpenSSL 3.5.10, PCRE2 10.50, zlib 1.4 on Alpine 3.24 — the official image links an older
-# OpenSSL. Unused nginx modules (HTTP/3, mp4, flv, dav, mail, ssi …) are not compiled in.
+# (nginx 1.31.9), OpenSSL 3.5.10, PCRE2 10.50, zlib 1.4, Brotli 1.2.1 and Zstandard 1.6.0 (with the
+# ngx_brotli and zstd-nginx-module filters) on Alpine 3.24 — the official image links an older
+# OpenSSL. Unused nginx modules (mp4, flv, dav, mail, ssi …) are not compiled in; HTTP/3 is, but
+# no UDP socket is opened unless a proxy host switches it on.
 #
 # Toolchain options are build arguments; what the caller passes is added to the project's own
 # flags, not used instead of them (docs/assurance/reproducible-build.md has examples):
 #   CC, CFLAGS, CPPFLAGS, LDFLAGS   C compiler and linker options for nginx, LuaJIT, OpenSSL,
-#                                   PCRE2 and zlib, after the hardening flags in build.sh
+#                                   PCRE2, zlib, Brotli and Zstandard, after the hardening flags
+#                                   in build.sh
 #   GOFLAGS, GO_GCFLAGS             Go toolchain options for corvus-control
 #   GO_LDFLAGS                      Go linker flags; the default "-s -w" drops the symbol table
 #                                   and DWARF data, --build-arg GO_LDFLAGS= keeps them
@@ -73,7 +76,7 @@ ENV PATH=/usr/local/openresty/bin:/usr/local/openresty/nginx/sbin:$PATH CORVUS_D
 RUN addgroup -S -g 10001 corvus && adduser -S -D -H -u 10001 -G corvus -s /sbin/nologin corvus  && mkdir -p /data /redis-auth && chown corvus:corvus /data /redis-auth \
  && sed -i -E 's/^(corvus|valkey):([^:]*):[0-9]+:/\1:\2::/' /etc/shadow
 VOLUME ["/data"]
-EXPOSE 80 443 9443
+EXPOSE 80 443 443/udp 9443
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s \
   CMD wget -q -O /dev/null http://127.0.0.1:9180/healthz || exit 1
 STOPSIGNAL SIGTERM

@@ -238,6 +238,8 @@ by a location's path or forward host.
   **None (HTTP only)**. See [Certificates](certificates.md).
 - **Force HTTPS** redirects HTTP to HTTPS and sends `Strict-Transport-Security`.
 - **HTTP/2** on HTTPS connections.
+- **HTTP/3** also serves the host over QUIC (UDP 443). Off by default; it needs a certificate and
+  UDP 443 published and open. See [HTTP/3](http3.md).
 
 ### Client IP
 
@@ -451,7 +453,7 @@ Attach an [access queue](../access-queue.md) and choose the **Protected path** (
 |---|---|---|
 | **Maximum upload size** | 100 MB | Largest request body. `0` = unlimited. Larger uploads get `413` |
 | **Upstream timeout** | 60 s (1 h with WebSocket) | How long Corvus waits for your service to answer. Empty: 60 s, or 1 h for WebSocket hosts; a value you set applies as is. A `proxy_read_timeout` or `proxy_send_timeout` in the advanced nginx config replaces it |
-| **Gzip compression** | On | Compresses text responses (HTML, CSS, JS, JSON …). Responses that are already compressed pass unchanged |
+| **Compression** | On | Compresses text responses (HTML, CSS, JS, JSON, SVG …) of 1 KB or more with gzip, or with Zstandard or Brotli when the gateway offers them (`CORVUS_COMPRESSION`, [Configuration](../reference/configuration.md); gzip only by default) and the browser accepts them (`Accept-Encoding`). Responses that are already compressed pass unchanged; responses vary on `Accept-Encoding`. Off turns every encoder off. A `gzip off;` anywhere in the advanced nginx config (also inside a `location`) turns Brotli and Zstandard off for the whole host; in a custom location's advanced config, for that location |
 | **Advanced nginx config** | empty | Nginx directives inserted into the host's `server` block (administrators only). Directives that run code or make the gateway write files it names are refused (`*_by_lua*`, `include`, `proxy_store`, `*_temp_path`, …); `access_log` and `error_log` may write to `off`, `stderr`, `syslog:` or a `*.log` file. A `location / { … }` here replaces the default location. The host's rate limit, password protection and access queue on `/` also apply to every location you define here (write `auth_basic off;` in a location that must stay open) |
 
 ### Notes

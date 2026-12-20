@@ -40,13 +40,36 @@ http {
 
     # Compress text responses (proxy hosts can turn it off). Responses the upstream
     # already compressed are passed through; event streams are not buffered.
+{{- if .P.Compresses "gzip"}}
     gzip on;
     gzip_comp_level 5;
     gzip_min_length 1024;
     gzip_proxied any;
+{{- end}}
     gzip_vary on;
-    gzip_types text/plain text/css text/xml text/javascript application/javascript application/json
-               application/xml application/rss+xml application/atom+xml application/manifest+json image/svg+xml;
+{{- if .P.Compresses "gzip"}}
+    gzip_types {{template "compress_types"}};
+{{- end}}
+{{- if or (.P.Compresses "br") (.P.Compresses "zstd")}}
+    # Brotli and Zstandard (opt-in, CORVUS_COMPRESSION) follow the same policy as gzip: the
+    # same types, minimum length and status codes (200, 403, 404), proxied responses too,
+    # Vary: Accept-Encoding. A client that accepts several encodings gets zstd, then br,
+    # then gzip. Levels and window keep the memory each compressing response holds near
+    # 0.5 MB (Brotli) and 1 MB (Zstandard); gzip needs about 0.2 MB.
+{{- end}}
+{{- if .P.Compresses "br"}}
+    brotli on;
+    brotli_comp_level 5;
+    brotli_window 256k;
+    brotli_min_length 1024;
+    brotli_types {{template "compress_types"}};
+{{- end}}
+{{- if .P.Compresses "zstd"}}
+    zstd on;
+    zstd_comp_level 1;
+    zstd_min_length 1024;
+    zstd_types {{template "compress_types"}};
+{{- end}}
 
     # Slow-client / resource exhaustion limits (F7)
     client_header_timeout 15s;
@@ -114,6 +137,23 @@ http {
     ssl_session_cache shared:corvus_ssl:10m;
     ssl_session_timeout 1d;
     ssl_session_tickets off;             # no ticket key rotation → disable tickets
+{{- if .HTTP3Hosts}}
+    # HTTP/3 ({{.HTTP3Hosts}} host(s)). No 0-RTT: early data can be replayed by anyone who
+    # captured it, so a replayed request would be counted and checked again only as a
+    # copy (rate limits, bans and security rules assume one request per send).
+    ssl_early_data off;
+    # Address validation (Retry) before any connection state is kept: a spoofed source
+    # address cannot make the gateway answer large handshakes to a victim, at the cost
+    # of one round trip on new connections.
+    quic_retry on;
+    # Alt-Svc tells browsers HTTP/3 is available, only on TLS connections to the HTTPS
+    # port (not on plain HTTP, nor on the PROXY protocol listener, which load balancers
+    # use and which has no UDP side). Hosts with HTTP/3 send it (host.conf).
+    map "$https:$server_port" $corvus_alt_svc {
+        default "";
+        "on:{{.P.HTTPSPort}}" 'h3=":{{.P.AltSvcPort}}"; ma=86400';
+    }
+{{- end}}
 
     lua_package_path "{{.P.LuaDir}}/?.lua;;";
     lua_shared_dict corvus_wr_state 1m;   # waiting room Redis circuit breaker
@@ -373,6 +413,14 @@ http {
         listen [::]:{{.P.HTTPPort}} default_server;
         listen [::]:{{.P.HTTPSPort}} ssl default_server;
 {{- end}}
+{{- if .HTTP3Hosts}}
+        # HTTP/3: the only QUIC listen with reuseport for each address (nginx allows the
+        # option once per address and port); proxy hosts with HTTP/3 add a plain one.
+        listen {{.P.HTTPSPort}} quic reuseport default_server;
+{{- if .P.IPv6}}
+        listen [::]:{{.P.HTTPSPort}} quic reuseport default_server;
+{{- end}}
+{{- end}}
 {{- if .P.PPHTTPPort}}
         listen {{.P.PPHTTPPort}} proxy_protocol default_server;
         listen {{.P.PPHTTPSPort}} ssl proxy_protocol default_server;
@@ -394,6 +442,12 @@ http {
         set $corvus_bot "";
         set $corvus_scnx "";
         set $corvus_rlx "";
+{{- if .HTTP3Hosts}}
+        # A browser may reuse an HTTP/3 connection of a host for another name on the same
+        # certificate (connection coalescing); when that host has no HTTP/3 the request
+        # lands here. 421 makes the browser retry over a new (TCP) connection.
+        if ($http3) { return 421; }
+{{- end}}
 
         location ^~ /.well-known/acme-challenge/ {
             proxy_http_version 1.1;
@@ -452,3 +506,5 @@ stream {
     include {{.Dir}}/streams/*.conf;
 }
 {{- end}}
+{{- define "compress_types"}}text/plain text/css text/xml text/javascript application/javascript application/json
+               application/xml application/rss+xml application/atom+xml application/manifest+json image/svg+xml{{end}}

@@ -295,6 +295,21 @@ like `stream 3: refused 5 connections from banned addresses` in the gateway log.
 refused, they may all arrive with one address, such as the Docker bridge gateway with Docker's
 userland proxy: see [Streams → IP bans](../proxy/streams.md#ip-bans).
 
+## HTTP/3 is not used { #http3-not-used }
+
+Browsers use HTTP/3 only after an `Alt-Svc` header told them about it, so the first visit is always
+over TCP. If they never switch:
+
+- **HTTP/3** must be on for the host, and the host needs a certificate whose files exist (an order
+  still pending does not count). The console warns under the switch when the gateway runs with
+  `CORVUS_HTTP3=off`.
+- `curl -sI https://<host>/` over TCP should show `alt-svc: h3=":443"; ma=86400`. A different port
+  there comes from `CORVUS_HTTP3_PORT`.
+- UDP 443 must be published (`443:443/udp`) and open in every firewall on the way: host, cloud
+  provider, router. A blocked UDP port is not an error; browsers simply stay on TCP.
+- Behind Cloudflare or a load balancer that speaks the PROXY protocol, HTTP/3 ends there, not at
+  Corvus. See [HTTP/3](../proxy/http3.md#limits).
+
 ## `sendfile() failed (9: Bad file descriptor)` in the logs
 
 Harmless: the backend answered before it read the whole upload. The request itself completed.

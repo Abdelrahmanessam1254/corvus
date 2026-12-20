@@ -26,6 +26,7 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"   # HTTP/3 (QUIC): used only by proxy hosts with HTTP/3 switched on
       - "9443:9443"   # admin console — allow only trusted networks
     tmpfs:
       # request bodies that body inspection reads (Content-Length within the inspection

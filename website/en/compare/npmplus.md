@@ -16,7 +16,6 @@ not a fork: it has its own console with the same workflow and builds the protect
 ## Choose NPMplus if
 
 - You want to stay as close to **NPM's interface** as possible.
-- You need **HTTP/3**.
 - You want **CrowdSec**: its community blocklist and its AppSec component with the OWASP Core Rule
   Set. Note that in NPMplus the CRS check runs out-of-band: a matching request is not blocked
   itself, but an IP that triggers several rules gets banned.
@@ -39,7 +38,7 @@ not a fork: it has its own console with the same workflow and builds the protect
 |---|---|---|
 | Console | NPM's | Own, same workflow |
 | Import from NPM | It is NPM (migration of the data folder) | ✅ [Import from NPM](../getting-started/migrate-npm.md) |
-| HTTP/3 | ✅ | ❌ |
+| HTTP/3 | ✅ | ✅ (per host, opt-in) |
 | WAF | Optional CrowdSec AppSec (OWASP CRS, out-of-band) | ✅ built in, blocks inline |
 | Automatic bans | With CrowdSec | ✅ built in |
 | Rate limits, country rules | Custom nginx config | ✅ in the console |

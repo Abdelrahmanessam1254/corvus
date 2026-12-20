@@ -133,7 +133,7 @@ test("every option of the proxy host form is operable and labelled", async ({ pa
 
   await d.getByLabel("Maximum upload size").fill("250");
   await d.getByLabel("Upstream timeout").fill("120");
-  await d.getByRole("switch", { name: "Gzip compression" }).click();
+  await d.getByRole("switch", { name: "Compression", exact: true }).click();
   await d.getByLabel("Advanced nginx config").fill("add_header X-Test 1;");
   await d.getByLabel("Notes").fill("Shop frontend");
   await d.getByRole("switch", { name: "WebSocket support" }).press("Space");
@@ -143,7 +143,14 @@ test("every option of the proxy host form is operable and labelled", async ({ pa
   await d.getByLabel("Certificate", { exact: true }).selectOption({ label: "Request a new certificate (Let's Encrypt)" });
   await snap(page, "proxy-host-acme");
   await a11y("proxy-host-acme-fields", { themes: ["light"] });
+  // HTTP/3 needs a certificate: available with one, switched off again when it is removed
+  const h3 = d.getByRole("switch", { name: "HTTP/3", exact: true });
+  await expect(h3).toBeEnabled();
+  await h3.click();
+  await expect(h3).toBeChecked();
   await d.getByLabel("Certificate", { exact: true }).selectOption({ label: "None" });
+  await expect(h3).not.toBeChecked();
+  await expect(h3).toBeDisabled();
 
   // connection check runs against the forward target (nothing listens there: a failure is reported in text)
   const check = d.getByRole("button", { name: "Check connection" }).first();

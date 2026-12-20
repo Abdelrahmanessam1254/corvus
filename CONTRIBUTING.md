@@ -173,7 +173,7 @@ deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:
 in `deploy/dev/itest-admin.txt` (mode 600), so the kept console can still be signed in to.
 
 The image build takes toolchain options as build arguments and adds them to the project's own
-flags: `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS` for the C code (nginx, LuaJIT, OpenSSL, PCRE2, zlib),
+flags: `CC`, `CFLAGS`, `CPPFLAGS`, `LDFLAGS` for the C code (nginx, LuaJIT, OpenSSL, PCRE2, zlib, Brotli, Zstandard),
 `GOFLAGS`, `GO_GCFLAGS`, `GO_LDFLAGS` for `corvus-control`. A build that keeps all debugging
 information: `docker build -f deploy/Dockerfile --build-arg GO_LDFLAGS= -t corvus:debug .`
 `deploy/dev/repro-check.sh` builds the image twice from scratch and compares the results bit

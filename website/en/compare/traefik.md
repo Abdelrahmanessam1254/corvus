@@ -19,7 +19,6 @@ opposite approach: you add hosts in a console, and the security layer is built i
 - You run **Kubernetes** or Docker Swarm, or keep everything in Git.
 - You need middlewares such as ForwardAuth (for Authelia or Authentik), circuit breakers or
   in-flight request limits.
-- You want HTTP/3.
 
 ## Choose Corvus if
 

@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./en/consolehost";
 import { challengeStrings } from "./en/challenge";
 import { underAttackStrings } from "./en/underattack";
 import { botsStrings } from "./en/bots";
+import { http3Strings } from "./en/http3";
 import { behaviourStrings } from "./en/behaviour";
 import { exceptionsStrings } from "./en/exceptions";
 import { signinStrings } from "./en/signin";
@@ -272,6 +273,7 @@ export const en: Record<keyof typeof ko, string> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...http3Strings,
   ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,

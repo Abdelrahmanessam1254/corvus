@@ -250,7 +250,7 @@ LLMS_FACTS = {
         "Image: ghcr.io/corvus-gateway/gateway (amd64, arm64)",
         "Install: one docker-compose.yml; ports 80/443 for traffic, 9443 for the admin console",
         "Intro video (2 min): https://youtu.be/wtd2yBssBUk",
-        "Not a fit: Kubernetes ingress, configuration from Docker labels, HTTP/3, servers with no public IP (use a tunnel in front)",
+        "Not a fit: Kubernetes ingress, configuration from Docker labels, servers with no public IP (use a tunnel in front)",
     ],
     "ko": [
         "라이선스: Apache-2.0, 모든 기능 무료, 유료 버전 없음",
@@ -258,7 +258,7 @@ LLMS_FACTS = {
         "이미지: ghcr.io/corvus-gateway/gateway (amd64, arm64)",
         "설치: docker-compose.yml 하나, 트래픽은 80/443, 관리 콘솔은 9443 포트",
         "소개 영상(2분, 영어): https://youtu.be/wtd2yBssBUk",
-        "맞지 않는 경우: 쿠버네티스 인그레스, Docker 라벨로 설정, HTTP/3, 공인 IP가 없는 서버(앞에 터널 필요)",
+        "맞지 않는 경우: 쿠버네티스 인그레스, Docker 라벨로 설정, 공인 IP가 없는 서버(앞에 터널 필요)",
     ],
 }
 

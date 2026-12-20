@@ -200,6 +200,13 @@ jobs:
       # there is no fallback for an image built without it.
       - name: The image has the stream Lua module
         run: docker run --rm --entrypoint sh corvus/gateway:ci -c 'openresty -V 2>&1 | grep -q ngx_stream_lua'
+      # HTTP/3 for hosts that switch it on, and Brotli and Zstandard next to gzip
+      - name: The image has HTTP/3 and the Brotli and Zstandard filters
+        run: |
+          v=$(docker run --rm --entrypoint openresty corvus/gateway:ci -V 2>&1)
+          for m in http_v3_module ngx_brotli zstd-nginx-module; do
+            echo "$v" | grep -q -- "$m" || { echo "missing: $m"; exit 1; }
+          done
       - name: Pre-flight checks of ci-itest.sh (regression test)
         run: bash deploy/dev/ci-itest-test.sh
       - name: Integration checks (dev stack, deploy/dev/itest.sh)

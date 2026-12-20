@@ -5,7 +5,7 @@ and a control plane that stores the configuration and drives the data plane.
 
 ```
                  Internet
-                    │ 80 / 443 (HTTP, TLS, HTTP/2, TCP/UDP streams)
+                    │ 80 / 443 (HTTP, TLS, HTTP/2, HTTP/3 on UDP 443, TCP/UDP streams)
 ┌───────────────────▼──────────────────────────────────────────────┐
 │ Data plane: OpenResty (nginx + LuaJIT)                           │
 │   gateway/lua/corvus/*   bans · security rules · exploit/body    │

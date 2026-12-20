@@ -24,6 +24,11 @@ docker compose -f docker-compose.hardened.yml up -d
     HTTP/2), up to the host's maximum upload size. Raise the `tmpfs` size if such uploads can be
     larger.
 
+!!! note "HTTP/3"
+    The hardened compose file publishes UDP 443 too. [HTTP/3](../proxy/http3.md) needs no extra
+    capability (Corvus does not use eBPF to route QUIC packets), so it works unchanged in this mode;
+    nothing listens on UDP until a host switches it on.
+
 ## Verify the image
 
 Release images are built by GitHub Actions from the tagged source and signed keylessly with

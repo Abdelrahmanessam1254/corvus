@@ -75,6 +75,26 @@ Database migrations only go forward: when a new version starts, it applies datab
   `CORVUS_SCENARIO_DICT_MB`, and `corvus_scn_sim` 2 MB).
 - The database gains a `scenario` column on IP bans and a table of daily scenario totals. An
   earlier version ignores both after a downgrade.
+- **HTTP/3 (QUIC)** can be switched on per proxy host (TLS section). It is off on every host after
+  the upgrade, and the gateway opens no UDP socket until a host with a certificate turns it on.
+  The install compose files now publish `443:443/udp`; add it to your own compose file or
+  `docker run` before you turn HTTP/3 on, and open UDP 443 in your firewalls. `CORVUS_HTTP3=off`
+  turns HTTP/3 off for the whole gateway. See [HTTP/3](../proxy/http3.md).
+- **Brotli and Zstandard compression** can be switched on for the whole gateway with
+  `CORVUS_COMPRESSION=gzip br zstd` (or `gzip br`). Without it, the gateway compresses with gzip
+  exactly as before. Each response Brotli compresses holds about 0.5 MB of gateway memory until
+  it is sent, and Zstandard about 1 MB (gzip about 0.2 MB), so many slow downloads of large text
+  responses use more memory; set a memory limit on the container if you turn them on. A client
+  that refuses Zstandard with `zstd;q=0` may still get it. See
+  [Configuration](../reference/configuration.md).
+- The host switch **Gzip** is now called **Compression** and turns every encoder off. A
+  `gzip off;` in a host's advanced nginx config, at any level (also inside a `location`), turns
+  Brotli and Zstandard off for the whole host; in a custom location's advanced config, for that
+  location.
+- The image is about 9 MB larger (about 4 MB more to download): the gateway gains the HTTP/3 code
+  and the Brotli and Zstandard compressors.
+- The database gains an `http3` column on proxy hosts. An earlier version ignores it after a
+  downgrade.
 
 ## Notes for 1.11.0 { #notes-1-11 }
 

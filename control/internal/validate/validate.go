@@ -135,6 +135,9 @@ func ProxyHost(h *store.ProxyHost) error {
 	if h.SSLForced && h.CertificateID == nil {
 		errs.add("ssl_forced", "needs_certificate", "HTTPS redirect requires a certificate")
 	}
+	if h.HTTP3 && h.CertificateID == nil {
+		errs.add("http3", "needs_certificate", "HTTP/3 requires a certificate")
+	}
 	if h.ClientIP == "" {
 		h.ClientIP = "direct"
 	}
