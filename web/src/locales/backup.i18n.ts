@@ -6,7 +6,7 @@ export const koBackup = {
   backupSecretsWarn: "인증서 개인 키와 DB의 비밀 값을 복호화하는 키가 포함됩니다. 비밀번호처럼 다루세요: 암호화된 곳에, 접근을 제한해 보관하세요.",
   backupPgNote: "이 설치는 PostgreSQL을 사용하므로 백업에는 인증서와 비밀 키만 들어갑니다. DB는 pg_dump로 따로 백업하세요.",
   backupExcluded: "포함되지 않는 항목: 생성된 설정 버전, 트래픽 기록, 요청 로그, 국가 DB(다시 생성되거나 다시 내려받습니다).",
-  backupDownload: "백업 다운로드", backupStarted: "백업을 만드는 중입니다. 곧 다운로드가 시작됩니다.",
+  backupDownload: "백업 다운로드",
   restoreTitle: "백업에서 복원",
   restoreHow: "업로드한 파일을 검사한 뒤 복원 대기 상태로 둡니다. 다음 재시작 때 현재 설정·인증서·비밀 키를 백업 내용으로 바꾸며, 기존 파일은 데이터 디렉터리의 restore-backup-<시각>/ 에 보관됩니다.",
   restoreChoose: "백업 파일 선택", restoreUpload: "업로드 후 검사", restoreChecked: "백업 파일을 검사했습니다",

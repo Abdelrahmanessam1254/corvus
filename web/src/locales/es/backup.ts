@@ -7,7 +7,7 @@ export const backupStrings: Record<BackupKey, string> = {
   backupSecretsWarn: "Incluye las claves privadas de los certificados y la clave que descifra los secretos de la base de datos. Trátela como una contraseña: guárdela cifrada y con acceso restringido.",
   backupPgNote: "Esta instalación usa PostgreSQL: la copia solo contiene certificados y secretos. Haga la copia de la base de datos con pg_dump.",
   backupExcluded: "No incluido: versiones de configuración generadas, historial de tráfico, registros de solicitudes y la base de países (se regeneran o se vuelven a descargar).",
-  backupDownload: "Descargar copia", backupStarted: "Creando la copia; la descarga empezará en breve.",
+  backupDownload: "Descargar copia",
   restoreTitle: "Restaurar desde una copia",
   restoreHow: "El archivo subido se comprueba y queda preparado. En el próximo reinicio sustituye la configuración, los certificados y los secretos actuales; los archivos actuales se guardan en restore-backup-<hora>/ del directorio de datos.",
   restoreChoose: "Elegir archivo de copia", restoreUpload: "Subir y comprobar", restoreChecked: "Copia comprobada",

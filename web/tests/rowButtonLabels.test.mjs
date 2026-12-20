@@ -20,6 +20,6 @@ describe("row action labels", () => {
 
   it("includes each archive filename and hides its icons", () => {
     assert.match(retention, /<Download className="[^"]*" aria-hidden \/>\{t\("download"\)\}<span className="sr-only">: \{f\.name\}<\/span>/);
-    assert.match(retention, /<Download className="[^"]*" aria-hidden \/>Combined<span className="sr-only">: \{f\.name\}<\/span>/);
+    assert.match(retention, /<Download className="[^"]*" aria-hidden \/>\{t\("combinedFormat"\)\}<span className="sr-only">: \{f\.name\}<\/span>/);
   });
 });

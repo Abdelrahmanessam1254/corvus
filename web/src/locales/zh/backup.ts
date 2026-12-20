@@ -7,7 +7,7 @@ export const backupStrings: Record<BackupKey, string> = {
   backupSecretsWarn: "其中包括证书私钥以及用于解密数据库中机密信息的密钥。请像对待密码一样保管：加密存储并限制访问。",
   backupPgNote: "此安装使用 PostgreSQL：备份仅包含证书和密钥。请使用 pg_dump 单独备份数据库。",
   backupExcluded: "不包含：生成的配置版本、流量历史、请求日志和国家数据库（会重新生成或重新下载）。",
-  backupDownload: "下载备份", backupStarted: "正在创建备份，下载即将开始。",
+  backupDownload: "下载备份",
   restoreTitle: "从备份恢复",
   restoreHow: "上传的归档会先经过检查并暂存。下次重启时将替换当前的设置、证书和密钥；原有文件保存在数据目录的 restore-backup-<时间>/ 中。",
   restoreChoose: "选择备份文件", restoreUpload: "上传并检查", restoreChecked: "备份已检查",

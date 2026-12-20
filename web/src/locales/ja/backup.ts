@@ -7,7 +7,7 @@ export const backupStrings: Record<BackupKey, string> = {
   backupSecretsWarn: "証明書の秘密鍵と、データベース内のシークレットを復号する鍵が含まれます。パスワードと同様に、暗号化しアクセスを制限して保管してください。",
   backupPgNote: "このインストールは PostgreSQL を使用しているため、バックアップには証明書とシークレットのみが含まれます。データベースは pg_dump で別途バックアップしてください。",
   backupExcluded: "含まれないもの: 生成された設定バージョン、トラフィック履歴、リクエストログ、国データベース（再生成または再ダウンロードされます）。",
-  backupDownload: "バックアップをダウンロード", backupStarted: "バックアップを作成しています。まもなくダウンロードが始まります。",
+  backupDownload: "バックアップをダウンロード",
   restoreTitle: "バックアップから復元",
   restoreHow: "アップロードしたアーカイブを検査して待機状態にします。次回の再起動時に現在の設定・証明書・シークレットを置き換え、既存のファイルはデータディレクトリの restore-backup-<時刻>/ に保管されます。",
   restoreChoose: "バックアップファイルを選択", restoreUpload: "アップロードして検査", restoreChecked: "バックアップを検査しました",

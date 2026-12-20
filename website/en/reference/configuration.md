@@ -22,6 +22,7 @@ services:
 |---|---|
 | `CORVUS_ADMIN_HOSTS` | Extra names/IPs for the admin console certificate, e.g. `corvus.example.com,203.0.113.10`. When you add one later, the self-signed certificate is created again (with a new key) at the next start; a certificate you placed in `/data/certs/default` yourself is kept. Entries are host names or IP addresses without `https://`, a port or a path; anything else is left out of the certificate with a warning in the log |
 | `CORVUS_ADMIN_LISTEN` | Address and port for the admin console and API (default `:9443`). If changed, update the `ports:` mapping in `docker-compose.yml`; streams cannot use this port |
+| `CORVUS_HEALTH_LISTEN` | Address of an optional health listener for keepalived, load balancers and container health checks, e.g. `127.0.0.1:9200` or `:9200` (default: off). It answers `GET` without signing in, with a single word and nothing else. `/healthz` answers `ok` while Corvus runs. `/readyz` answers `ready`, or status `503` and the reason: `starting` (the configuration is still being deployed at startup), `stopping` (shutting down), `gateway-down` (the gateway is not running or not answering), `safe-mode` (the gateway runs the [safe configuration](troubleshooting.md#gateway-stopped) and serves none of your sites), `no-config` (nothing has been deployed yet) or `db-down` (the database does not answer). With `CORVUS_GATEWAY=off` only the database counts. Publish the port only to `127.0.0.1` or a trusted network, never to the internet. Streams cannot use this port. An invalid value, or a port Corvus already listens on (80, 443, the admin port, 9180, 9181 or the bundled Valkey port 6379), is logged and the listener stays off. The image's own Docker health check is not changed by it; see [A standby Corvus](../guides/standby-pair.md#readiness) for an example |
 | `CORVUS_ADMIN_CERT` | PEM path inside the container for the admin TLS certificate (default `/data/certs/default/fullchain.pem`). Must be set together with `CORVUS_ADMIN_KEY`; setting only one stops startup with an error. Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
 | `CORVUS_ADMIN_KEY` | PEM path inside the container for the admin TLS private key (default `/data/certs/default/privkey.pem`). Must be set together with `CORVUS_ADMIN_CERT`. Used only with `CORVUS_ADMIN_TLS` enabled and read at startup |
 | `CORVUS_DB_URL` | Use PostgreSQL instead of SQLite, e.g. `postgres://corvus:…@db:5432/corvus`. When the database is on another machine, add `?sslmode=verify-full` (and `sslrootcert=` for a private CA) so the connection is encrypted and the server's certificate is checked; without `sslmode` the driver encrypts only if the server offers it and does not verify |
@@ -54,6 +55,15 @@ services:
 | `LEGO_CA_CERTIFICATES` | PEM file(s) of a private CA the ACME client should trust (mount it into the container), e.g. `/data/ca.pem` |
 
 `CORVUS_UPDATE_CHECK` and `CORVUS_ADMIN_TLS` take `true`/`false` (or `1`/`0`), and any other value is ignored with a warning in the log at startup; `CORVUS_GEOIP`, `CORVUS_IPV6`, `CORVUS_HTTP3` and `CORVUS_COMPRESSION` take the words shown in their rows and `CORVUS_LOOPBACK` takes `host` (default) or `container` (exactly, in lower case); any other value is ignored with a warning in the log at startup.
+
+The image's Docker health check asks the gateway. On a node that runs without it
+(`CORVUS_GATEWAY=off`), set `CORVUS_HEALTH_LISTEN` and point the check at the health listener
+instead:
+
+```yaml
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9200/healthz"]
+```
 
 ## Data directory
 

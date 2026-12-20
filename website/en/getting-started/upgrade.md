@@ -95,6 +95,18 @@ Database migrations only go forward: when a new version starts, it applies datab
   and the Brotli and Zstandard compressors.
 - The database gains an `http3` column on proxy hosts. An earlier version ignores it after a
   downgrade.
+- **Database migrations take a lock.** When two Corvus processes start on the same database at
+  once (an overlapping restart, a second container on the same PostgreSQL database), the second now
+  waits for the first to finish migrating instead of failing to start. The database is still
+  migrated by whichever version opens it first. A process of an earlier version does not take the
+  lock, so do not start an old and a new version on the same database at the same moment.
+- **Optional health listener**: `CORVUS_HEALTH_LISTEN` (for example `127.0.0.1:9200`) serves
+  `/healthz` and `/readyz` for keepalived, load balancers and container health checks; `/readyz`
+  also reports a gateway in the safe configuration or shutting down. Nothing changes unless you set
+  it, and the port is then reserved: a stream that already uses it stops the deployment, so choose a
+  free port. A port Corvus already listens on, such as 9180 or the admin port, is refused and the
+  listener stays off. See [Configuration](../reference/configuration.md) and
+  [A standby Corvus](../guides/standby-pair.md#readiness).
 
 ## Notes for 1.11.0 { #notes-1-11 }
 

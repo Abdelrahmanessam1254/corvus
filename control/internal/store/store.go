@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"sort"
 	"strings"
 	"time"
@@ -243,8 +244,47 @@ func (s *Store) ConfigRev(ctx context.Context) (int64, error) {
 	return v, err
 }
 
+// migrationLockID is the PostgreSQL advisory lock that serializes migrations between
+// processes sharing one database ("corvus" in ASCII). It must never change: two versions
+// using different keys would not exclude each other.
+const migrationLockID int64 = 0x636f72767573
+
+// migrationBusyTimeout is how long (ms) a SQLite migration run waits for another process
+// that is migrating the same file (a table rebuild can take a while on a large database).
+// The connection goes back to the DSN's 5000 ms afterwards.
+const migrationBusyTimeout = 600000
+
+// Test hooks: migrationPreClaimHook runs after a version was found missing and before its
+// transaction starts, migrationApplyHook after the version was claimed and before its SQL.
+var migrationPreClaimHook, migrationApplyHook func(version string)
+
+// migrate applies the embedded migrations that are not recorded in schema_migrations.
+// Several processes may open the same database at once (an overlapping restart, a second
+// container on the same PostgreSQL), so every migration first claims its version inside
+// its own transaction: the process that inserts the row runs the SQL, the others find the
+// row and skip it. On SQLite the claim is the transaction's first write, so it takes the
+// write lock (as BEGIN IMMEDIATE would) and the others wait for the commit; on PostgreSQL a
+// transaction-level advisory lock does the same (it also works behind PgBouncer in
+// transaction mode).
 func (s *Store) migrate(ctx context.Context) error {
-	if _, err := s.q.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMP NOT NULL)`); err != nil {
+	conn, err := s.migrationConn(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Close()
+	if s.dialect == SQLite {
+		if _, err := conn.ExecContext(ctx, fmt.Sprintf("PRAGMA busy_timeout = %d", migrationBusyTimeout)); err != nil {
+			return err
+		}
+		defer conn.ExecContext(context.Background(), "PRAGMA busy_timeout = 5000")
+	}
+	q := s.wrap(conn)
+	waited := false // the "waiting" message is logged once per run
+	err = s.migrationTx(ctx, conn, &waited, func(tx querier) error {
+		_, err := tx.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (version TEXT PRIMARY KEY, applied_at TIMESTAMP NOT NULL)`)
+		return err
+	})
+	if err != nil {
 		return err
 	}
 	names, err := fs.Glob(migrations, "migrations/*.sql")
@@ -254,37 +294,103 @@ func (s *Store) migrate(ctx context.Context) error {
 	sort.Strings(names)
 	for _, name := range names {
 		version := strings.TrimSuffix(strings.TrimPrefix(name, "migrations/"), ".sql")
+		// cheap check without a write lock, so an up-to-date database opens without waiting
 		var n int
-		if err := s.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version = ?`, version).Scan(&n); err != nil {
+		if err := q.QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations WHERE version = ?`, version).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {
 			continue
 		}
+		if migrationPreClaimHook != nil {
+			migrationPreClaimHook(version)
+		}
 		body, _ := migrations.ReadFile(name)
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, migrationSQL(s.dialect, string(body))); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("migration %s: %w", version, err)
-		}
-		if hook := afterMigration[version]; hook != nil {
-			if err := hook(ctx, &Store{db: s.db, q: s.wrap(tx), tx: true, dialect: s.dialect}); err != nil {
-				tx.Rollback()
+		err := s.migrationTx(ctx, conn, &waited, func(tx querier) error {
+			res, err := tx.ExecContext(ctx, `INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?) ON CONFLICT(version) DO NOTHING`, version, now())
+			if err != nil {
+				return err
+			}
+			if n, err := res.RowsAffected(); err != nil {
+				return err
+			} else if n == 0 {
+				return errMigrationClaimed // another process applied it meanwhile
+			}
+			if migrationApplyHook != nil {
+				migrationApplyHook(version)
+			}
+			if _, err := tx.ExecContext(ctx, migrationSQL(s.dialect, string(body))); err != nil {
 				return fmt.Errorf("migration %s: %w", version, err)
 			}
-		}
-		if _, err := s.wrap(tx).ExecContext(ctx, `INSERT INTO schema_migrations(version, applied_at) VALUES (?, ?)`, version, now()); err != nil {
-			tx.Rollback()
-			return err
-		}
-		if err := tx.Commit(); err != nil {
+			if hook := afterMigration[version]; hook != nil {
+				if err := hook(ctx, &Store{db: s.db, q: tx, tx: true, dialect: s.dialect}); err != nil {
+					return fmt.Errorf("migration %s: %w", version, err)
+				}
+			}
+			return nil
+		})
+		if err != nil && !errors.Is(err, errMigrationClaimed) {
 			return err
 		}
 	}
 	return nil
+}
+
+var errMigrationClaimed = errors.New("migration applied by another process")
+
+// migrationConn opens the connection the migrations run on. A new SQLite connection
+// switches the file to WAL; when several processes do that to a new database at once,
+// SQLite reports "database is locked" to all but one without waiting (it would otherwise
+// deadlock), so that error is retried for a while.
+func (s *Store) migrationConn(ctx context.Context) (*sql.Conn, error) {
+	deadline := time.Now().Add(30 * time.Second)
+	for wait := 20 * time.Millisecond; ; wait = min(2*wait, 500*time.Millisecond) {
+		conn, err := s.db.Conn(ctx)
+		if err == nil || s.dialect != SQLite || !isBusy(err) || time.Now().After(deadline) {
+			return conn, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+}
+
+// isBusy reports whether err is SQLite's "database is locked" (SQLITE_BUSY).
+func isBusy(err error) bool {
+	return strings.Contains(err.Error(), "SQLITE_BUSY") || strings.Contains(err.Error(), "database is locked")
+}
+
+// migrationTx runs fn in a transaction on conn; on PostgreSQL the transaction first takes
+// the migration advisory lock, which it holds until it commits or rolls back.
+func (s *Store) migrationTx(ctx context.Context, conn *sql.Conn, waited *bool, fn func(tx querier) error) error {
+	tx, err := conn.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if s.dialect == Postgres {
+		var got bool
+		if err := tx.QueryRowContext(ctx, `SELECT pg_try_advisory_xact_lock($1)`, migrationLockID).Scan(&got); err != nil {
+			tx.Rollback()
+			return err
+		}
+		if !got {
+			if !*waited {
+				*waited = true
+				slog.Info("waiting for another Corvus process to finish database migrations")
+			}
+			if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1)`, migrationLockID); err != nil {
+				tx.Rollback()
+				return err
+			}
+		}
+	}
+	if err := fn(s.wrap(tx)); err != nil {
+		tx.Rollback()
+		return err
+	}
+	return tx.Commit()
 }
 
 // oversizeOrPass: the stored oversize setting ("" from callers that do not set it is the

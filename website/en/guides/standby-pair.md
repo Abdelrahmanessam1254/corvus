@@ -118,6 +118,37 @@ vrrp_instance CORVUS {
 }
 ```
 
+### Fail over when no site is served (optional) { #readiness }
+
+The check above asks whether the gateway answers. A primary whose gateway fell back to the
+[safe configuration](../reference/troubleshooting.md#gateway-stopped) (it serves none of your
+sites) still passes it, and so does one that is shutting down. To move the address in those
+cases too, turn on the health listener on both machines in `docker-compose.yml`:
+
+```yaml
+    environment:
+      CORVUS_HEALTH_LISTEN: 127.0.0.1:9200
+```
+
+With host networking it listens on the machine's own loopback address only. Then check readiness
+instead in `/usr/local/sbin/corvus-ha-check`:
+
+```sh
+#!/bin/sh
+exec curl -fs -o /dev/null -m 2 http://127.0.0.1:9200/readyz
+```
+
+What changes:
+
+- The address also moves while the primary restarts or its control plane restarts after a crash,
+  not only when its gateway stops answering. It comes back once the primary has deployed its
+  configuration again.
+- The copy in [step 4](#copy) uses the same check, so a primary that is not ready is not copied
+  from: settings that sent it to the safe configuration do not reach the standby.
+- When neither machine is ready, keepalived takes the address away from both. With the default
+  check, a primary in the safe configuration would keep it, though it serves no site either.
+- The container's Docker health check is not affected: it keeps asking the gateway.
+
 ## 3. Use the virtual IP as the source address { #source-address }
 
 The `virtual_routes` line above adds a route to your network with the virtual IP as its

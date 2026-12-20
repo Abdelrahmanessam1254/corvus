@@ -20,7 +20,7 @@ description: "트래픽 관제로 호스트별·경로별 요청, 오류, 응답
 
 ## 요청 로그 { #request-logs }
 
-경로, IP, 유입 출처, UTM 값으로 요청을 검색하고, 상태로 거르고, **CSV**, **JSON**, **Combined**(nginx의
+경로, IP, 유입 출처, UTM 값으로 요청을 검색하고, 상태로 거르고, **CSV**, **JSON**, **Combined 형식**(nginx의
 표준 액세스 로그 형식, [방문자 통계](#visitor-statistics) 참고)로 내보낼 수 있습니다. 행을 누르면 시각,
 전체 요청, IP, User-Agent, 유입 출처, UTM 값, 요청 참조 ID, 공격 패턴·본문 검사·Rate Limit·보안 규칙
 결과, 차단 상태, 접속 대기열 판정, 그 요청에 적용된 [보안 예외](../security/exceptions.md) 같은 상세
@@ -94,8 +94,8 @@ Referer와 다른 쿼리 파라미터는 요청 로그, 내보낸 파일, 통계
 1. **데이터 보관 → 요청 로그 저장**에서 **모든 요청**을 고릅니다. (**주요 요청만**은 오류와 차단만
    남기므로 통계에는 부족합니다.)
 2. 로그를 nginx **combined** 형식으로 내보냅니다.
-    - **트래픽 관제 → 요청 로그 → Combined**: 지금 필터에 맞는 최근 요청(최대 1000개)
-    - **데이터 보관 → 요청 로그 파일 → Combined**: 하루치 전체를 내려받으면서 변환. 이 페이지는
+    - **트래픽 관제 → 요청 로그 → Combined 형식**: 지금 필터에 맞는 최근 요청(최대 1000개)
+    - **데이터 보관 → 요청 로그 파일 → Combined 형식**: 하루치 전체를 내려받으면서 변환. 이 페이지는
       **관리자** 계정에만 표시됩니다. 운영자 토큰으로 `GET /api/traffic/archives`로 날짜 목록을 받고
       `GET /api/traffic/archives/{name}?format=combined`로 파일을 내려받을 수 있습니다
       ([HTTP API](../reference/api.md) 참고).

@@ -1132,10 +1132,25 @@ chk "$(c $A/api/proxy-hosts/$SP | js "(d['content'], d['page']['template'])")" "
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$SP
 rm -f "$T/page.json" "$T/page.out"
 
+echo "[health]"
+# The optional health listener (CORVUS_HEALTH_LISTEN, not published): reached from inside
+# the container. Liveness answers "ok"; readiness "ready" once the gateway serves the
+# deployed configuration; only fixed words, nothing else.
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  hz() { docker exec "$CORVUS_CONTAINER" wget -q -O - "http://127.0.0.1:9200$1" 2>/dev/null; }
+  chk "$(hz /healthz)" ok "health listener: /healthz"
+  chk "$(hz /readyz)" ready "health listener: /readyz"
+  chk "$(hz /metrics; echo "status $?")" "status 1" "health listener: other paths are not served"
+else
+  echo "  SKIP  health listener (needs CORVUS_CONTAINER)"
+fi
+
 echo "[streams]"
 # TCP port forwarding: container port 8090 (published by deploy/dev/docker-compose.yml) → demo:80.
 for id in $(c $A/api/streams | js "' '.join(str(s['id']) for s in d if s['incoming_port']==8090)"); do c -o /dev/null -X DELETE $A/api/streams/$id; done
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/streams -d '{"incoming_port":9443,"tcp_forwarding":true,"forward_host":"demo","forward_port":80}')" 422 "port used by Corvus (admin) rejected"
+# the health listener's port (CORVUS_HEALTH_LISTEN=:9200 in deploy/dev/docker-compose.yml)
+chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/streams -d '{"incoming_port":9200,"tcp_forwarding":true,"forward_host":"demo","forward_port":80}')" 422 "port used by Corvus (health checks) rejected"
 SID=$(c -X POST $A/api/streams -d '{"incoming_port":8090,"tcp_forwarding":true,"forward_host":"demo","forward_port":80}' | js "d.get('stream',{}).get('id')")
 [ -n "$SID" ] && [ "$SID" != None ] && ok "TCP stream created" || bad "TCP stream not created"
 sleep 2

@@ -234,7 +234,7 @@ function Logs({ qs, poll, initialQ = "" }: { qs: string; poll: number; initialQ?
           <span className="text-xs text-fg-subtle num">{t("nItems", { n: items.length })}</span>
           <Button size="sm" loading={exp.busy && exporting === "csv"} disabled={exp.busy} onClick={() => void doExport("csv")}><Download className="h-3.5 w-3.5" />CSV</Button>
           <Button size="sm" loading={exp.busy && exporting === "json"} disabled={exp.busy} onClick={() => void doExport("json")}><Download className="h-3.5 w-3.5" />JSON</Button>
-          <Button size="sm" loading={exp.busy && exporting === "combined"} disabled={exp.busy} onClick={() => void doExport("combined")} title={t("combinedHint")}><Download className="h-3.5 w-3.5" />Combined</Button>
+          <Button size="sm" loading={exp.busy && exporting === "combined"} disabled={exp.busy} onClick={() => void doExport("combined")} title={t("combinedHint")}><Download className="h-3.5 w-3.5" />{t("combinedFormat")}</Button>
         </div>
       </Toolbar>
       <RefreshError res={res} className="m-3" />

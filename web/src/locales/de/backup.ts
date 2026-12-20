@@ -7,7 +7,7 @@ export const backupStrings: Record<BackupKey, string> = {
   backupSecretsWarn: "Sie enthält die privaten Schlüssel der Zertifikate und den Schlüssel, mit dem Geheimnisse in der Datenbank entschlüsselt werden. Behandeln Sie sie wie ein Passwort: verschlüsselt und zugriffsbeschränkt aufbewahren.",
   backupPgNote: "Diese Installation nutzt PostgreSQL: Die Sicherung enthält nur Zertifikate und Geheimnisse. Sichern Sie die Datenbank mit pg_dump.",
   backupExcluded: "Nicht enthalten: erzeugte Konfigurationsversionen, Traffic-Verlauf, Request-Logs und die Länderdatenbank (werden neu erzeugt bzw. neu heruntergeladen).",
-  backupDownload: "Sicherung herunterladen", backupStarted: "Sicherung wird erstellt – der Download beginnt gleich.",
+  backupDownload: "Sicherung herunterladen",
   restoreTitle: "Aus einer Sicherung wiederherstellen",
   restoreHow: "Das hochgeladene Archiv wird geprüft und vorgemerkt. Beim nächsten Neustart ersetzt es die aktuellen Einstellungen, Zertifikate und Geheimnisse; die bisherigen Dateien bleiben in restore-backup-<Zeit>/ im Datenverzeichnis erhalten.",
   restoreChoose: "Sicherungsdatei wählen", restoreUpload: "Hochladen und prüfen", restoreChecked: "Sicherung geprüft",

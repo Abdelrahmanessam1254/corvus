@@ -7,7 +7,7 @@ export const backupStrings: Record<BackupKey, string> = {
   backupSecretsWarn: "Hij bevat de privésleutels van certificaten en de sleutel waarmee geheimen in de database worden ontsleuteld. Behandel hem als een wachtwoord: bewaar hem versleuteld en met beperkte toegang.",
   backupPgNote: "Deze installatie gebruikt PostgreSQL: de back-up bevat alleen certificaten en geheimen. Maak een back-up van de database met pg_dump.",
   backupExcluded: "Niet inbegrepen: gegenereerde configuratieversies, verkeersgeschiedenis, verzoeklogs en de landendatabase (die worden opnieuw opgebouwd of opnieuw gedownload).",
-  backupDownload: "Back-up downloaden", backupStarted: "De back-up wordt gemaakt — de download begint zo.",
+  backupDownload: "Back-up downloaden",
   restoreTitle: "Herstellen vanuit een back-up",
   restoreHow: "Het geüploade archief wordt gecontroleerd en klaargezet. Bij de volgende herstart vervangt het de huidige instellingen, certificaten en geheimen; de huidige bestanden blijven bewaard in restore-backup-<time>/ in de gegevensmap.",
   restoreChoose: "Back-upbestand kiezen", restoreUpload: "Uploaden en controleren", restoreChecked: "Back-up gecontroleerd",

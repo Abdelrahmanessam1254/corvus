@@ -56,6 +56,7 @@ type Paths struct {
 	ResolverIPv6 bool
 	AdminPort    int // admin console/API port inside the container (9443); 0 = unknown
 	RedisPort    int // loopback port of the bundled Valkey (6379); 0 = none
+	HealthPort   int // port of the optional health listener (CORVUS_HEALTH_LISTEN); 0 = off
 	// PPHTTPPort / PPHTTPSPort are the PROXY protocol listeners from the network
 	// settings (see WithNetwork); 0 = off. Every public server also listens on them.
 	PPHTTPPort  int
@@ -196,7 +197,7 @@ func (p Paths) ReservedPorts() map[int]string {
 		port int
 		what string
 	}{{p.HTTPPort, "HTTP"}, {p.HTTPSPort, "HTTPS"}, {p.StatusPort, "gateway status"}, {p.ACMEPort, "ACME challenges"},
-		{p.AdminPort, "admin console"}, {p.RedisPort, "access-queue store (Valkey)"},
+		{p.AdminPort, "admin console"}, {p.RedisPort, "access-queue store (Valkey)"}, {p.HealthPort, "health checks"},
 		{p.PPHTTPPort, "PROXY protocol HTTP"}, {p.PPHTTPSPort, "PROXY protocol HTTPS"}} {
 		if r.port > 0 {
 			out[r.port] = r.what

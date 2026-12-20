@@ -37,6 +37,8 @@ services:
       CORVUS_HTTP3_PORT: "8443"
       # Brotli and Zstandard are opt-in (default: gzip only); the dev stack offers all three
       CORVUS_COMPRESSION: ${CORVUS_COMPRESSION:-gzip br zstd}
+      # Health listener (/healthz, /readyz), not published: itest.sh reaches it from inside
+      CORVUS_HEALTH_LISTEN: ":9200"
       CORVUS_ADMIN_HOSTS: ${CORVUS_ADMIN_HOSTS:-}
       # Test-only: issue certificates from the local Pebble ACME server.
       CORVUS_ACME_DIRECTORY: https://pebble:14000/dir

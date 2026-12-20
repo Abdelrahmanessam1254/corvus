@@ -36,6 +36,7 @@ import (
 	"corvus/control/internal/feeds"
 	"corvus/control/internal/gateway"
 	"corvus/control/internal/geoip"
+	"corvus/control/internal/health"
 	"corvus/control/internal/history"
 	"corvus/control/internal/ipset"
 	"corvus/control/internal/live"
@@ -145,6 +146,34 @@ func resolverSetting(raw, def string) string {
 		return def
 	}
 	return strings.Join(servers, " ")
+}
+
+// healthListen reads CORVUS_HEALTH_LISTEN, the address of the optional health listener
+// (/healthz, /readyz): "host:port", ":port" or a bare port. Empty means off; a value that
+// is not an address, or whose port Corvus already listens on (reserved: port -> use), is
+// logged and leaves the listener off, so Corvus still starts.
+func healthListen(raw string, reserved map[int]string) (addr string, port int) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", 0
+	}
+	if !strings.Contains(raw, ":") {
+		raw = ":" + raw
+	}
+	_, p, err := net.SplitHostPort(raw)
+	n, perr := strconv.ParseUint(p, 10, 16)
+	if err != nil || perr != nil || n == 0 {
+		warnUnknownWord("CORVUS_HEALTH_LISTEN", raw, "off", "an address such as :9200 or 127.0.0.1:9200")
+		return "", 0
+	}
+	if what, ok := reserved[int(n)]; ok {
+		// the health listener binds early: it would take the port from the gateway, the
+		// admin console or Valkey, and the error would then name that listener instead
+		slog.Warn("CORVUS_HEALTH_LISTEN uses a port Corvus already listens on; the health listener stays off",
+			"value", raw, "port", n, "used_by", what)
+		return "", 0
+	}
+	return raw, int(n)
 }
 
 // validResolver reports whether s is an IPv4 address, an IPv6 address in brackets or a
@@ -517,6 +546,23 @@ func run() error {
 	if paths.ScenarioDictMB, err = compiler.ScenarioDictSize(os.Getenv("CORVUS_SCENARIO_DICT_MB")); err != nil {
 		slog.Error("behaviour scenario memory", "err", err)
 	}
+	// Access-queue store. Without CORVUS_REDIS_HOST the image runs its own Redis-compatible
+	// server (Valkey) on loopback, so a single container is a complete install; set
+	// CORVUS_REDIS_HOST to use an external Redis instead (shared by several gateways).
+	redisHost, redisPort := env("CORVUS_REDIS_HOST", ""), env("CORVUS_REDIS_PORT", "6379")
+	embeddedRedis := redisHost == "" && withGateway
+	// Ports Corvus listens on itself may not be taken by streams (TCP/UDP forwarding).
+	adminListen := env("CORVUS_ADMIN_LISTEN", ":9443")
+	if _, port, err := net.SplitHostPort(adminListen); err == nil {
+		paths.AdminPort, _ = strconv.Atoi(port)
+	}
+	if embeddedRedis {
+		paths.RedisPort, _ = strconv.Atoi(redisPort)
+	}
+	// The health listener may not take one of those ports; its own port is then reserved
+	// like them (the PROXY protocol ports are checked against it when they are saved).
+	healthAddr, healthPort := healthListen(os.Getenv("CORVUS_HEALTH_LISTEN"), paths.ReservedPorts())
+	paths.HealthPort = healthPort
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
 	paths.HTTP3 = http3Allowed(os.Getenv("CORVUS_HTTP3"))
@@ -540,21 +586,21 @@ func run() error {
 	}
 	defer st.Close()
 	slog.Info("configuration database", "engine", st.Dialect())
+	// Optional health listener: up before the long part of the startup, so /healthz
+	// answers and /readyz says "starting" meanwhile. A bind failure is logged only.
+	ready := &health.Handler{Active: st.ActiveVersion}
+	if healthAddr != "" {
+		healthSrv := ready.Server(healthAddr)
+		defer healthSrv.Close() // last: /readyz says "stopping" during the shutdown
+		go func() {
+			slog.Info("health checks listening", "addr", healthAddr)
+			if err := healthSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				slog.Error("health listener not started", "addr", healthAddr, "err", err)
+			}
+		}()
+	}
 
 	redisScript := env("CORVUS_REDIS_SCRIPT", "/opt/corvus/redis/waitroom.lua")
-	// Access-queue store. Without CORVUS_REDIS_HOST the image runs its own Redis-compatible
-	// server (Valkey) on loopback, so a single container is a complete install; set
-	// CORVUS_REDIS_HOST to use an external Redis instead (shared by several gateways).
-	redisHost, redisPort := env("CORVUS_REDIS_HOST", ""), env("CORVUS_REDIS_PORT", "6379")
-	embeddedRedis := redisHost == "" && withGateway
-	// Ports Corvus listens on itself may not be taken by streams (TCP/UDP forwarding).
-	adminListen := env("CORVUS_ADMIN_LISTEN", ":9443")
-	if _, port, err := net.SplitHostPort(adminListen); err == nil {
-		paths.AdminPort, _ = strconv.Atoi(port)
-	}
-	if embeddedRedis {
-		paths.RedisPort, _ = strconv.Atoi(redisPort)
-	}
 	if redisHost == "" {
 		redisHost = "127.0.0.1"
 	}
@@ -745,6 +791,13 @@ func run() error {
 	if or != nil {
 		go or.Supervise(ctx, gatewayBootFailure(ctx, dep))
 	}
+	// readiness checks start now; the fields are set before SetStarted, which is what
+	// makes the handler read them
+	if or != nil {
+		ready.Gateway = func() bool { running, _ := or.Status(); return running }
+		ready.ProbeURL = "http://127.0.0.1:9180/healthz"
+	}
+	ready.SetStarted()
 
 	lv, err := live.New(net.JoinHostPort(redisHost, redisPort), redisUser, redisPass, redisScript)
 	if err != nil {
@@ -955,6 +1008,8 @@ func run() error {
 	case err := <-errc:
 		runErr = fmt.Errorf("admin server: %w", err)
 	}
+	// first, so load balancers and keepalived move traffic away during the graceful stop
+	ready.SetStopping()
 	// Save traffic history first: the container runtime kills the process 10 s after the
 	// stop signal (Docker's default), and both a slow console request (admin server
 	// shutdown) and open WebSockets (graceful nginx stop) can take that long.

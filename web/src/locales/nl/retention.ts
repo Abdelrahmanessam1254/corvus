@@ -14,5 +14,5 @@ export const retentionStrings: Record<RetentionKey, string> = {
   archives: "Verzoeklogbestanden", noArchives: "Geen logbestanden", noArchivesDesc: "Met het verzoeklog ingeschakeld verschijnt hier één bestand per dag.",
   fileName: "Bestand", fileSize: "Grootte", fileModified: "Gewijzigd", retentionSaved: "Bewaarinstellingen opgeslagen",
   logModeAllHint: "“Alle verzoeken” komt overeen met de toegangslogs per host van Nginx Proxy Manager en is nodig voor bezoekersstatistieken (verkeersbronnen, UTM-campagnes).",
-  referrer: "Herkomst (referrer)", combinedHint: "Downloaden in het nginx-formaat combined (voor loganalysetools zoals GoAccess)",
+  referrer: "Herkomst (referrer)", combinedHint: "Downloaden in het nginx-formaat combined (voor loganalysetools zoals GoAccess)", combinedFormat: "Combined-formaat",
 };

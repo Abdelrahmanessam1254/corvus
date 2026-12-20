@@ -117,7 +117,7 @@ func TestRenderStreams(t *testing.T) {
 }
 
 func TestStreamConflict(t *testing.T) {
-	p := Paths{HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181, AdminPort: 9443, RedisPort: 6379}
+	p := Paths{HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181, AdminPort: 9443, RedisPort: 6379, HealthPort: 9200}
 	others := []store.Stream{
 		{ID: 1, IncomingPort: 5000, TCP: true, Enabled: true},
 		{ID: 2, IncomingPort: 6000, UDP: true, Enabled: true},
@@ -132,6 +132,7 @@ func TestStreamConflict(t *testing.T) {
 		{store.Stream{IncomingPort: 9443, TCP: true}, true}, // reserved even when disabled
 		{store.Stream{IncomingPort: 6379, TCP: true, Enabled: true}, true},
 		{store.Stream{IncomingPort: 9180, TCP: true, Enabled: true}, true},
+		{store.Stream{IncomingPort: 9200, UDP: true, Enabled: true}, true}, // health listener
 		{store.Stream{IncomingPort: 5000, TCP: true, Enabled: true}, true},
 		{store.Stream{IncomingPort: 5000, UDP: true, Enabled: true}, false}, // other protocol
 		{store.Stream{ID: 1, IncomingPort: 5000, TCP: true, Enabled: true}, false},
@@ -187,5 +188,18 @@ func TestRenderStreamsResolverIPv6(t *testing.T) {
 		if n := strings.Count(readFile(t, filepath.Join(out, "nginx.conf")), want); n != 2 { // http and stream
 			t.Errorf("ResolverIPv6=%v: %q found %d times, want 2", v6, want, n)
 		}
+	}
+}
+
+// The health listener's port is reserved only while the listener is on.
+func TestReservedPortsHealth(t *testing.T) {
+	p := Paths{HTTPPort: 80, HTTPSPort: 443, StatusPort: 9180, ACMEPort: 9181, AdminPort: 9443}
+	st := store.Stream{IncomingPort: 9200, TCP: true, Enabled: true}
+	if why := StreamConflict(p, nil, &st); why != "" {
+		t.Fatalf("health listener off, stream on 9200 refused: %s", why)
+	}
+	p.HealthPort = 9200
+	if why := StreamConflict(p, nil, &st); why != "port 9200 is used by Corvus (health checks)" {
+		t.Fatalf("health listener on: %q", why)
 	}
 }
