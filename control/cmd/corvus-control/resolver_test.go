@@ -3,6 +3,8 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -22,6 +24,61 @@ func TestDefaultResolver(t *testing.T) {
 	}
 	if got := defaultResolver(filepath.Join(t.TempDir(), "missing")); got != "127.0.0.11" {
 		t.Errorf("missing file: got %q", got)
+	}
+}
+
+// CORVUS_RESOLVER: good values are normalized for nginx; one bad entry means the default
+// for the whole value, with one warning.
+func TestResolverSetting(t *testing.T) {
+	const def = "127.0.0.11"
+	for _, tc := range []struct {
+		raw      string
+		want     string
+		wantWarn bool
+	}{
+		{raw: "", want: def},
+		{raw: "1.1.1.1", want: "1.1.1.1"},
+		{raw: "9.9.9.9:5353", want: "9.9.9.9:5353"},
+		{raw: "1.1.1.1:65535", want: "1.1.1.1:65535"},
+		{raw: "2001:4860:4860::8888", want: "[2001:4860:4860::8888]"},
+		{raw: "[2001:4860:4860::8888]", want: "[2001:4860:4860::8888]"},
+		{raw: "[::1]:53", want: "[::1]:53"},
+		{raw: "dns.example.com", want: "dns.example.com"},
+		{raw: "DNS.example.com:5353", want: "DNS.example.com:5353"},
+		{raw: "my_dns", want: "my_dns"}, // a Compose service name
+		{raw: "app_dns_1:5353", want: "app_dns_1:5353"},
+		{raw: "1.1.1.1,8.8.8.8", want: "1.1.1.1 8.8.8.8"},
+		{raw: "1.1.1.1 ,  ::1\t[::1]:53", want: "1.1.1.1 [::1] [::1]:53"},
+
+		{raw: ",", want: def, wantWarn: true},
+		{raw: "1.1.1.1;", want: def, wantWarn: true},
+		{raw: "1.1.1.1{}", want: def, wantWarn: true},
+		{raw: "1.1.1.1 valid=10s", want: def, wantWarn: true},
+		{raw: "bad/one bad/two", want: def, wantWarn: true}, // still one warning
+		{raw: "1.1.1.1:", want: def, wantWarn: true},
+		{raw: "1.1.1.1:0", want: def, wantWarn: true},
+		{raw: "1.1.1.1:99999", want: def, wantWarn: true},
+		{raw: "1.1.1.999", want: def, wantWarn: true},
+		{raw: "http://1.1.1.1", want: def, wantWarn: true},
+		{raw: "*.example.com", want: def, wantWarn: true},
+		{raw: "[1.1.1.1]", want: def, wantWarn: true},
+		{raw: "[::1", want: def, wantWarn: true},
+		{raw: "[::1]53", want: def, wantWarn: true},
+		{raw: "[", want: def, wantWarn: true},
+		{raw: ":53", want: def, wantWarn: true},
+	} {
+		t.Run(tc.raw, func(t *testing.T) {
+			out := captureLog(t)
+			if got := resolverSetting(tc.raw, def); got != tc.want {
+				t.Errorf("CORVUS_RESOLVER=%q: got %q, want %q", tc.raw, got, tc.want)
+			}
+			logged := tc.raw
+			if strings.ContainsAny(logged, " =") { // slog quotes these values
+				logged = strconv.Quote(logged)
+			}
+			checkWarning(t, out.String(), "CORVUS_RESOLVER", logged, def,
+				"IP addresses or host names, separated by spaces", tc.wantWarn)
+		})
 	}
 }
 

@@ -121,6 +121,54 @@ func defaultResolver(resolvConf string) string {
 	return first
 }
 
+// resolverSetting turns CORVUS_RESOLVER into the server list of nginx's "resolver"
+// directive: servers may be separated by spaces or commas, and an IPv6 address may be
+// written without brackets. nginx refuses the whole configuration over one bad entry, so
+// then the default is used instead, and a warning is logged. Empty also means the default.
+func resolverSetting(raw, def string) string {
+	if raw == "" {
+		return def
+	}
+	servers := strings.Fields(strings.ReplaceAll(raw, ",", " "))
+	valid := len(servers) > 0
+	for i, s := range servers {
+		if strings.Contains(s, ":") && net.ParseIP(s) != nil {
+			servers[i] = "[" + s + "]"
+		} else if !validResolver(s) {
+			valid = false
+		}
+	}
+	if !valid {
+		warnUnknownWord("CORVUS_RESOLVER", raw, def, "IP addresses or host names, separated by spaces")
+		return def
+	}
+	return strings.Join(servers, " ")
+}
+
+// validResolver reports whether s is an IPv4 address, an IPv6 address in brackets or a
+// host name, each with an optional port.
+func validResolver(s string) bool {
+	host := s
+	if i := strings.LastIndex(s, ":"); i > strings.LastIndex(s, "]") {
+		if port, err := strconv.ParseUint(s[i+1:], 10, 16); err != nil || port == 0 {
+			return false
+		}
+		host = s[:i]
+	}
+	if strings.HasPrefix(host, "[") && strings.HasSuffix(host, "]") {
+		ip := host[1 : len(host)-1]
+		return strings.Contains(ip, ":") && net.ParseIP(ip) != nil
+	}
+	if strings.Trim(host[strings.LastIndex(host, ".")+1:], "0123456789") == "" {
+		// ends in a number: an IPv4 address, or a typo of one such as 1.1.1.999
+		return net.ParseIP(host) != nil
+	}
+	// Compose service and container names may contain underscores, which validate.Domain
+	// does not allow
+	name := strings.ReplaceAll(strings.ToLower(host), "_", "-")
+	return !strings.HasPrefix(name, "*") && validate.Domain(name)
+}
+
 // ipv6Settings turns CORVUS_IPV6 into the gateway's IPv6 behaviour:
 //   - "auto" (default): listen on IPv6 when the system has it; the resolver keeps
 //     returning IPv4 addresses only.
@@ -390,7 +438,7 @@ func run() error {
 		LuaDir:      env("CORVUS_LUA_DIR", "/opt/corvus/lua"),
 		HTMLDir:     env("CORVUS_HTML_DIR", "/opt/corvus/html"),
 		MimeTypes:   env("CORVUS_MIME_TYPES", "/usr/local/openresty/nginx/conf/mime.types"),
-		Resolver:    env("CORVUS_RESOLVER", defaultResolver("/etc/resolv.conf")),
+		Resolver:    resolverSetting(env("CORVUS_RESOLVER", ""), defaultResolver("/etc/resolv.conf")),
 		HTTPPort:    80,
 		HTTPSPort:   443,
 		StatusPort:  9180,
