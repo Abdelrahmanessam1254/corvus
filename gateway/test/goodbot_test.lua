@@ -532,6 +532,33 @@ run_timers()
 eq(#seeds, 2, "seed: without resty.random, from the clock and the worker")
 math.randomseed = rs -- luacheck: ignore 122
 
+-- cached_check: the log phase (behaviour scenarios) never starts a lookup
+gb.init(cfg({ rdns = true, ns = { host = "127.0.0.11", port = 53 } }))
+D.data, D.exp = {}, {}
+timers = {}
+local function cached(ip, ua, ctx_v, logged)
+  local c = req(ip, ua)
+  c.__botv = ctx_v
+  if logged then ngx.var.corvus_bot = logged end
+  return gb.cached_check(c)
+end
+eq(cached("198.51.100.240", GOOGLE), "f", "cached_check: no cached verdict: the one without reverse DNS")
+eq(#timers, 0, "cached_check: never starts a reverse DNS lookup")
+eq(D:get("k:198.51.100.240"), nil, "cached_check: spends no lookup budget")
+eq(cached("66.249.66.1", GOOGLE), "v", "cached_check: published networks")
+eq(cached("198.51.100.240", CHROME), nil, "cached_check: no claim")
+D:set("c:googlebot|198.51.100.241", "v", 600)
+eq(cached("198.51.100.241", GOOGLE), "v", "cached_check: a cached reverse DNS verdict")
+eq(cached("198.51.100.242", GOOGLE, "v"), "v", "cached_check: the verdict of this request (ctx)")
+eq(cached("198.51.100.242", GOOGLE, nil, "v:googlebot"), "v", "cached_check: the verdict of this request ($corvus_bot)")
+eq(cached("198.51.100.243", GOOGLE, "p", "p:googlebot"), "f", "cached_check: a pending verdict is looked up again")
+eq(cached("66.249.66.1", "bingbot/2.0"), "u", "cached_check: a missing list is unknown")
+eq(#timers, 0, "cached_check: still no lookup")
+gb.init(cfg({ generated = NOW - 31 * 86400 }))
+eq(cached("198.51.100.244", GOOGLE), "u", "cached_check: an old snapshot is unknown")
+gb.init(nil)
+eq(cached("198.51.100.244", GOOGLE), nil, "cached_check: verified bots not configured")
+
 os.remove(gpath)
 os.remove(upath)
 T.done("goodbot_test")

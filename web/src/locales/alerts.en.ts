@@ -37,10 +37,11 @@ export const enAlerts: Record<keyof typeof koAlerts, string> = {
   rule_login_failed: "Admin login failures", ruled_login_failed: "Alerts when failed logins within the window exceed the threshold.",
   rule_log_dropped: "Access log records dropped", ruled_log_dropped: "Alerts when the gateway cannot deliver access log records to corvus-control. Security events in them are not counted for automatic bans and the other alerts.",
   rule_stream_bans_snapshot: "Stream IP bans not applied", ruled_stream_bans_snapshot: "Alerts when streams that apply IP bans cannot refuse banned clients with the current ban list (the list file is missing, damaged or could not be written, or the stream status stopped updating).",
+  rule_scenario_pressure: "Behaviour scenarios missed detections", ruled_scenario_pressure: "Alerts when behaviour scenario counters are evicted from full memory, hits are dropped over the per-minute cap, or a scenario fails in the gateway.",
   thrl_error_rate: "5xx rate ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "vs. average", thrl_rate_limited: "Blocked ≥", thrl_exploit: "Detected ≥",
   thrl_waitroom_queue: "Waiting ≥", thrl_cert_expiry: "Days left ≤", thrl_login_failed: "Failures ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx error rate spike · {s}", alt_latency_p95: "Latency degraded · {s}", alt_traffic_spike: "Traffic spike", alt_rate_limited: "Many requests rate-limited · {s}", alt_exploit: "Attack attempts increased · {s}",
   alt_security_events: "Security events increased · {s}", alt_attack_source: "Repeated attacks from {s}", alt_scan_suspect: "Possible scanner · {s}", alt_waitroom_queue: "Visitors waiting in access queue · {s}", alt_redis_down: "Cache DB unreachable",
-  alt_cert_expiry: "Certificate expiring · {s}", alt_acme_failed: "Certificate issuance/renewal failed · {s}", alt_deploy_failed: "Configuration rejected · version #{s}", alt_login_failed: "Repeated admin login failures", alt_log_dropped: "Access log records dropped", alt_stream_bans_snapshot: "Stream IP bans not applied",
+  alt_cert_expiry: "Certificate expiring · {s}", alt_acme_failed: "Certificate issuance/renewal failed · {s}", alt_deploy_failed: "Configuration rejected · version #{s}", alt_login_failed: "Repeated admin login failures", alt_log_dropped: "Access log records dropped", alt_stream_bans_snapshot: "Stream IP bans not applied", alt_scenario_pressure: "Behaviour scenarios missed detections",
 };

@@ -149,3 +149,31 @@ func TestBotFeature(t *testing.T) {
 		t.Fatal("bot stage or reserved prefix")
 	}
 }
+
+// Behaviour scenarios (ADR-007): skipped by security exceptions only, at the stage of
+// automatic bans (the gateway evaluates such exceptions at the start of the rewrite
+// phase); "scenario:" is not reserved.
+func TestScenarioIDs(t *testing.T) {
+	ids := ScenarioIDs()
+	if !slices.Equal(ids, []string{"scenario:http-probing", "scenario:sensitive-files"}) {
+		t.Fatalf("ScenarioIDs = %v", ids)
+	}
+	for _, id := range ids {
+		e, ok := Lookup(id)
+		if !ok || e.Kind != KindScenario || !e.Skippable || e.Rule || e.Stage != StageAutoban || e.Warn != "" {
+			t.Errorf("%s: %+v %v", id, e, ok)
+		}
+		if IsReserved(id) {
+			t.Errorf("%s is reserved", id)
+		}
+	}
+	if _, ok := Lookup("scenario:nope"); ok {
+		t.Error("an unknown scenario is accepted")
+	}
+	if _, ok := Lookup("scenario"); ok {
+		t.Error("the whole scenario set is not an id in M1")
+	}
+	if StageOf([]string{"scenario:http-probing"}) != StageAutoban {
+		t.Error("scenario stage")
+	}
+}

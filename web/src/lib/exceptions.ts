@@ -5,7 +5,7 @@
 import vocab from "./detections.gen.json" with { type: "json" };
 import type { RuleCondition, RuleField, RuleOperator } from "../api";
 
-export type DetectionKind = "feature" | "exploit" | "signature" | "body" | "evasion" | "category";
+export type DetectionKind = "feature" | "exploit" | "signature" | "body" | "evasion" | "category" | "scenario";
 export interface Detection { id: string; kind: DetectionKind; category?: string; skippable: boolean; rule: boolean; stage: number; warn?: WarnClass }
 export type WarnClass = "all_hosts" | "capacity_hole" | "client_controlled" | "body_off";
 
@@ -35,8 +35,9 @@ const byId = new Map(DETECTIONS.map((d) => [d.id, d]));
 export const detection = (id: string): Detection | undefined => byId.get(id);
 
 /** The groups the skip step shows, in order. Evasion results are listed, never selectable. */
-export const SKIP_GROUPS: { key: "features" | "exploits" | "categories" | "signatures" | "bodyResults" | "evasion"; ids: string[] }[] = [
+export const SKIP_GROUPS: { key: "features" | "scenarios" | "exploits" | "categories" | "signatures" | "bodyResults" | "evasion"; ids: string[] }[] = [
   { key: "features", ids: DETECTIONS.filter((d) => d.kind === "feature").map((d) => d.id) },
+  { key: "scenarios", ids: DETECTIONS.filter((d) => d.kind === "scenario").map((d) => d.id) },
   { key: "exploits", ids: DETECTIONS.filter((d) => d.kind === "exploit").map((d) => d.id) },
   { key: "categories", ids: DETECTIONS.filter((d) => d.kind === "category").map((d) => d.id) },
   { key: "signatures", ids: DETECTIONS.filter((d) => d.kind === "signature").map((d) => d.id) },

@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./nl/consolehost";
 import { challengeStrings } from "./nl/challenge";
 import { underAttackStrings } from "./nl/underattack";
 import { botsStrings } from "./nl/bots";
+import { behaviourStrings } from "./nl/behaviour";
 import { exceptionsStrings } from "./nl/exceptions";
 import { signinStrings } from "./nl/signin";
 import { inspectionStrings } from "./nl/inspection";
@@ -258,12 +259,13 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   rule_login_failed: "Mislukte beheerdersaanmeldingen", ruled_login_failed: "Meldt wanneer het aantal mislukte aanmeldingen binnen het tijdvenster de drempelwaarde overschrijdt.",
   rule_log_dropped: "Verloren toegangslogs", ruled_log_dropped: "Meldt wanneer de gateway toegangslogregels niet aan corvus-control kan doorgeven. Beveiligingsgebeurtenissen daarin tellen niet mee voor automatische blokkades en andere meldingen.",
   rule_stream_bans_snapshot: "IP-blokkades niet actief op streams", ruled_stream_bans_snapshot: "Meldt wanneer streams die IP-blokkades toepassen geblokkeerde clients niet met de huidige blokkadelijst kunnen weigeren (het lijstbestand ontbreekt of is beschadigd, of de streamstatus wordt niet meer bijgewerkt).",
+  rule_scenario_pressure: "Gedragsscenario's misten detecties", ruled_scenario_pressure: "Meldt wanneer tellers van gedragsscenario's uit vol geheugen worden verdrongen, treffers boven het minuutplafond worden verworpen of een scenario faalt in de gateway.",
   thrl_error_rate: "5xx-percentage ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "t.o.v. gemiddelde", thrl_rate_limited: "Geblokkeerd ≥", thrl_exploit: "Gedetecteerd ≥",
   thrl_waitroom_queue: "Wachtend ≥", thrl_cert_expiry: "Resterende dagen ≤", thrl_login_failed: "Mislukte pogingen ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Toename van 5xx-foutpercentage · {s}", alt_latency_p95: "Verhoogde latentie · {s}", alt_traffic_spike: "Verkeerspiek", alt_rate_limited: "Toename van snelheidslimieten · {s}", alt_exploit: "Meer exploitpogingen · {s}",
   alt_security_events: "Toename van beveiligingsgebeurtenissen · {s}", alt_attack_source: "Herhaalde aanvallen vanaf {s}", alt_scan_suspect: "Vermoedelijke scanner · {s}", alt_waitroom_queue: "Wachtende bezoekers in wachtrij · {s}", alt_redis_down: "Cachedatabase niet verbonden",
-  alt_cert_expiry: "Certificaat verloopt · {s}", alt_acme_failed: "Aanvraag/vernieuwing van certificaat mislukt · {s}", alt_deploy_failed: "Configuratie geweigerd · versie #{s}", alt_login_failed: "Herhaaldelijk mislukte beheerdersaanmeldingen", alt_log_dropped: "Toegangslogregels verloren", alt_stream_bans_snapshot: "IP-blokkades niet actief op streams",
+  alt_cert_expiry: "Certificaat verloopt · {s}", alt_acme_failed: "Aanvraag/vernieuwing van certificaat mislukt · {s}", alt_deploy_failed: "Configuratie geweigerd · versie #{s}", alt_login_failed: "Herhaaldelijk mislukte beheerdersaanmeldingen", alt_log_dropped: "Toegangslogregels verloren", alt_stream_bans_snapshot: "IP-blokkades niet actief op streams", alt_scenario_pressure: "Gedragsscenario's misten detecties",
   // users
   navUsers: "Gebruikers", usersDesc: "Beheer wie met welke rechten toegang heeft tot de console.",
   roleAdmin: "Beheerder", roleOperator: "Operator", roleViewer: "Kijker",
@@ -357,6 +359,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -385,7 +388,7 @@ export const nlAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Proxyhost", stream: "Stream", redirection_host: "Doorverwijzingshost", waitroom: "Wachtrij", certificate: "Certificaat", dns_credential: "DNS-inloggegevens", deploy: "Uitrol", auth: "Authenticatie", setup: "Installatie",
     rate_limit: "Snelheidslimiet", access_list: "Basic-authenticatie", security_rule: "Beveiligingsregel", ip_list: "IP-lijst", geoip: "Landendatabase", settings: "Instellingen", network: "Netwerk", import: "Import", mfa: "MFA", user: "Account", ban: "IP-blokkade", autoban: "Automatische blokkade", sso: "SSO", token: "API-token", alert_channel: "Meldingskanaal", alert_rules: "Meldingsregels", backup: "Back-up", managed_rules: "Beheerde regels", page: "Pagina", retention: "Bewaartermijn", unknown_hosts: "Onbekende hosts", bots: "Geverifieerde bots",
-    traffic: "Verkeer", under_attack: "Aanvalsmodus", signin_user: "Aanmeldgebruiker", signin_group: "Aanmeldgroep", exception: "Beveiligingsuitzondering",
+    traffic: "Verkeer", under_attack: "Aanvalsmodus", signin_user: "Aanmeldgebruiker", signin_group: "Aanmeldgroep", exception: "Beveiligingsuitzondering", scenario: "Gedragsscenario",
   },
   verb: {
     create: "aangemaakt", update: "gewijzigd", delete: "verwijderd", upload: "geüpload", apply: "toegepast", rollback: "teruggedraaid", login: "aangemeld", logout: "afgemeld",

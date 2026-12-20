@@ -112,6 +112,7 @@ threshold.
 | Repeated login page failures | Many failed or refused sign-ins on one host's [login page](../security/login-page.md#failed-sign-ins), counted across all client addresses (the service keeps one hour) | `warning` · 20 in 10 min |
 | Sign-in user two-step sign-in | A sign-in user registered an authenticator app or signed in with a recovery code ([login page](../security/login-page.md#two-step-verification)) | `warning` · on each event |
 | Access log records dropped | The gateway could not deliver access log records to the control plane (it was not listening, could not keep up, or the gateway had no timer left to send them). Security events in those records, such as attack detections and failed sign-ins, are not counted for automatic bans or the other rules | `warning` · 1 record in 5 min |
+| Behaviour scenarios missed detections | [Behaviour scenarios](../security/behaviour.md) may have missed clients: counters were pushed out of full memory (`CORVUS_SCENARIO_DICT_MB`), hits were dropped over the per-minute cap, or a scenario failed in the gateway | `warning` · 1 in 5 min |
 | Stream IP bans not applied | An enabled [stream](../proxy/streams.md#ip-bans) applies IP bans, but the gateway's stream workers report that the ban list file is missing or damaged, or stopped reporting for 30 seconds (streams then let banned clients through), or Corvus could not write the file (streams then keep an outdated list) | `warning` |
 
 All rules are on by default. Thresholds and windows can be changed per rule: a window must be

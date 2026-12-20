@@ -26,6 +26,9 @@ func maxWindowS(id string) int {
 	if perIPRule(id) || id == "log_dropped" {
 		return perIPMaxWindowS
 	}
+	if id == "scenario_pressure" {
+		return 86400 // the per-minute scenario counts keep a day
+	}
 	return 0
 }
 
@@ -86,6 +89,9 @@ var Catalog = []RuleInfo{
 	// TCP/UDP streams do not refuse banned clients with the current ban list (the list
 	// file is missing or damaged, or the stream workers stopped reporting)
 	{"stream_bans_snapshot", Rule{true, "warning", 0, 0, 0}, nil, ""},
+	// behaviour scenarios lose detections: the gateway's counters were full (entries
+	// pushed out), hits went over the per-minute cap, or a scenario failed
+	{"scenario_pressure", Rule{true, "warning", 1, 300, 0}, []string{"threshold", "window_s"}, ""},
 }
 
 func DefaultSettings() Settings {

@@ -129,6 +129,10 @@ http {
     lua_shared_dict corvus_lim 10m;       # per-client budgets for body inspection and challenge pages (corvus/limiter.lua)
     lua_shared_dict corvus_stats 1m;      # access log records dropped (read by corvus-control, /log-drops)
     lua_shared_dict corvus_bot_dns 2m;    # verified bots: reverse DNS verdicts and lookup budgets (corvus/goodbot.lua)
+    # behaviour scenarios (corvus/scenario.lua): per-client counters, about 130,000 entries
+    # per 16 MB (CORVUS_SCENARIO_DICT_MB); the least recently used go first when full
+    lua_shared_dict corvus_scn {{.P.ScenarioDictMBOrDefault}}m;
+    lua_shared_dict corvus_scn_sim 2m;    # behaviour scenarios: simulation counts and samples
     resolver {{.P.Resolver}} ipv6={{if .P.ResolverIPv6}}on{{else}}off{{end}} valid=30s;
     resolver_timeout 5s;
 
@@ -302,6 +306,7 @@ http {
         set $corvus_xskip "";
         set $corvus_exc "";
         set $corvus_bot "";
+        set $corvus_scnx "";
         set $corvus_rlx "";
         set $corvus_skip "";
         set $corvus_auth "off";
@@ -333,6 +338,11 @@ http {
         location = /bad-behaviour {
             default_type application/json;
             content_by_lua_block { require("corvus.rules").bad_behaviour_hits() }
+        }
+        # Behaviour scenario counters and samples, polled by corvus-control (loopback only).
+        location = /scenarios {
+            default_type application/json;
+            content_by_lua_block { require("corvus.rules").scenarios() }
         }
         # Access log records the gateway could not send, polled by corvus-control (loopback only).
         location = /log-drops {
@@ -382,6 +392,7 @@ http {
         set $corvus_xskip "";
         set $corvus_exc "";
         set $corvus_bot "";
+        set $corvus_scnx "";
         set $corvus_rlx "";
 
         location ^~ /.well-known/acme-challenge/ {

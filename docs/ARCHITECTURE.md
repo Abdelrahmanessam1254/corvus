@@ -44,6 +44,7 @@ and a control plane that stores the configuration and drives the data plane.
 | `control/internal/gateway`, `conncheck` | Go | Runs OpenResty as a child process; tests a forward target the way the gateway reaches it |
 | `control/internal/acme`, `certs` | Go | Certificate issuance, renewal and storage |
 | `control/internal/traffic`, `history`, `alerts`, `autoban` | Go | Collects the access log, keeps statistics, raises alerts and bans repeat attackers |
+| `control/internal/scenario` | Go | Behaviour scenarios (ADR-007): settings, the configuration pushed to the gateway with the ban list, and the gateway's counters and samples |
 | `control/internal/underattack`, `live` | Go | Automatic under-attack mode per host; live access-queue numbers read from Redis |
 | `control/internal/sigs`, `feeds`, `geoip`, `ipset`, `netcfg` | Go | Signed managed-rule bundles, IP list feeds and their compact binary files, country data, trusted proxies and Cloudflare ranges |
 | `control/internal/signin` | Go | Checks the credentials entered on the login page in front of proxy hosts; the gateway forwards the form over a Unix socket and never sees password hashes or TOTP secrets |
@@ -96,6 +97,25 @@ seed file corvus-control writes (`/data/run/bans-seed.json`, where present).
 
 The gateway counts access log records it could not deliver (`corvus_stats` shared dict,
 `/log-drops` on the status port); the control plane shows them, exports them and alerts on them.
+
+## Behaviour scenarios
+
+Behaviour scenarios (ADR-007) count what one client does
+over several requests in the log phase of proxy hosts (`gateway/lua/corvus/scenario.lua`, called
+from `rules.lua` after the access log record). corvus-control pushes their settings with the ban
+list (`PUT /bans`, field `scn`); a scenario in simulation only counts and keeps samples, which
+corvus-control reads every 15 seconds from `/scenarios` on the status port, and a scenario that is
+on bans through the same pending-ban queue as bad behaviour. Every evaluation, and the compiling
+of new settings, runs inside a `pcall`: an error switches that scenario (or, for settings, every
+scenario) off in the worker and lets the request through. Requests a browser made for a page
+(`Sec-Fetch-Site` other than `none`, or a `Referer` without it) and the hosts and paths left out of
+bad behaviour are not counted. Shared dicts:
+
+| Dict | Size | Contents |
+|---|---|---|
+| `corvus_scn` | 16 MB (`CORVUS_SCENARIO_DICT_MB`, 8–256) | Window buckets, distinct-path markers, hit markers, evidence paths. Full memory evicts the least recently used entries; no hit is made while entries were pushed out within the last two windows (a dropped hit), so evictions only miss detections |
+| `corvus_scn_sim` | 2 MB | Simulation and dropped-hit totals, samples until corvus-control reads them |
+| `corvus_bb`, `corvus_bb_q`, `corvus_bans` | unchanged | Bad-behaviour counters (still separate in M1), pending bans, local bans |
 
 ## Data
 

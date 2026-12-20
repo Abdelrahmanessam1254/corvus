@@ -25,6 +25,7 @@ import { consoleHostStrings } from "./fr/consolehost";
 import { challengeStrings } from "./fr/challenge";
 import { underAttackStrings } from "./fr/underattack";
 import { botsStrings } from "./fr/bots";
+import { behaviourStrings } from "./fr/behaviour";
 import { exceptionsStrings } from "./fr/exceptions";
 import { signinStrings } from "./fr/signin";
 import { inspectionStrings } from "./fr/inspection";
@@ -258,12 +259,13 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   rule_login_failed: "Échecs de connexion administrateur", ruled_login_failed: "Alerte lorsque les échecs de connexion dans la fenêtre dépassent le seuil.",
   rule_log_dropped: "Journaux d'accès perdus", ruled_log_dropped: "Alerte lorsque la passerelle ne peut pas transmettre les journaux d'accès à corvus-control. Leurs événements de sécurité ne comptent ni pour les bannissements automatiques ni pour les autres alertes.",
   rule_stream_bans_snapshot: "Bannissements IP non appliqués aux flux", ruled_stream_bans_snapshot: "Alerte lorsque les flux qui appliquent les bannissements IP ne peuvent pas refuser les clients bannis avec la liste actuelle (fichier de liste manquant ou endommagé, ou état des flux qui n'est plus mis à jour).",
+  rule_scenario_pressure: "Détections manquées par les scénarios de comportement", ruled_scenario_pressure: "Alerte quand des compteurs des scénarios de comportement sont évincés faute de mémoire, que des détections sont écartées au-delà du plafond par minute ou qu'un scénario échoue dans la passerelle.",
   thrl_error_rate: "Taux 5xx ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "vs moyenne", thrl_rate_limited: "Bloquées ≥", thrl_exploit: "Détectées ≥",
   thrl_waitroom_queue: "En attente ≥", thrl_cert_expiry: "Jours restants ≤", thrl_login_failed: "Échecs ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Pic du taux d'erreurs 5xx · {s}", alt_latency_p95: "Latence dégradée · {s}", alt_traffic_spike: "Pic de trafic", alt_rate_limited: "Hausse des requêtes limitées · {s}", alt_exploit: "Hausse des tentatives d'exploit · {s}",
   alt_security_events: "Hausse des événements de sécurité · {s}", alt_attack_source: "Attaques répétées depuis {s}", alt_scan_suspect: "Scanner suspecté · {s}", alt_waitroom_queue: "Attente dans la file d'accès · {s}", alt_redis_down: "Base de cache déconnectée",
-  alt_cert_expiry: "Certificat arrivant à expiration · {s}", alt_acme_failed: "Échec d'émission/renouvellement du certificat · {s}", alt_deploy_failed: "Configuration rejetée · version #{s}", alt_login_failed: "Échecs répétés de connexion administrateur", alt_log_dropped: "Journaux d'accès perdus", alt_stream_bans_snapshot: "Bannissements IP non appliqués aux flux",
+  alt_cert_expiry: "Certificat arrivant à expiration · {s}", alt_acme_failed: "Échec d'émission/renouvellement du certificat · {s}", alt_deploy_failed: "Configuration rejetée · version #{s}", alt_login_failed: "Échecs répétés de connexion administrateur", alt_log_dropped: "Journaux d'accès perdus", alt_stream_bans_snapshot: "Bannissements IP non appliqués aux flux", alt_scenario_pressure: "Détections manquées par les scénarios de comportement",
   // users
   navUsers: "Utilisateurs", usersDesc: "Gérez qui peut accéder à la console et avec quelles autorisations.",
   roleAdmin: "Administrateur", roleOperator: "Opérateur", roleViewer: "Lecteur",
@@ -357,6 +359,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -383,7 +386,7 @@ export const frAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Hôte proxy", stream: "Flux", redirection_host: "Hôte de redirection", waitroom: "File d'accès", certificate: "Certificat", dns_credential: "Identifiants DNS", deploy: "Déploiement", auth: "Authentification", setup: "Configuration",
     rate_limit: "Limitation de débit", access_list: "Authentification Basic", security_rule: "Règle de sécurité", ip_list: "Liste d'IP", geoip: "Base des pays", settings: "Paramètres", network: "Réseau", import: "Importation", mfa: "MFA", user: "Compte", ban: "Blocage d'IP", autoban: "Blocage automatique", sso: "SSO", token: "Jeton d'API", alert_channel: "Canal d'alerte", alert_rules: "Règles d'alerte", backup: "Sauvegarde", managed_rules: "Règles gérées", page: "Page", retention: "Conservation des données", unknown_hosts: "Hôtes inconnus", bots: "Robots vérifiés",
-    traffic: "Trafic", under_attack: "Mode « sous attaque »", signin_user: "Utilisateur de connexion", signin_group: "Groupe de connexion", exception: "Exception de sécurité",
+    traffic: "Trafic", under_attack: "Mode « sous attaque »", signin_user: "Utilisateur de connexion", signin_group: "Groupe de connexion", exception: "Exception de sécurité", scenario: "Scénario de comportement",
   },
   verb: {
     create: "· création", update: "· modification", delete: "· suppression", upload: "· importation", apply: "· application", rollback: "· retour arrière", login: "· connexion", logout: "· déconnexion",

@@ -117,6 +117,13 @@ attack-pattern blocking, security rules, rate limits, detections toward automati
 scanner count. Other paths on the same host still count. A change reaches the gateway a few seconds
 after saving; responses already counted stay in its window until it passes.
 
+#### Behaviour scenarios
+
+[Behaviour scenarios](behaviour.md) ban clients that probe for paths or look for sensitive files,
+and start in simulation. Their bans appear in this list with the scenario next to the source (for
+example `corvus/sensitive-files`), use the scenario's own first ban duration and escalate like every
+automatic ban. They act only while **Enable automatic bans** is on.
+
 ### Manual bans
 
 **Ban IP** bans an address, or a whole IPv6 `/64` written as `2001:db8:1:2::/64`, for 15 minutes up

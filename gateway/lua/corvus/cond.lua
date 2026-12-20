@@ -367,6 +367,58 @@ guarded = function(ctx, c, host)
   return true
 end
 
+-- Hosts and path prefixes whose responses are not counted by bad behaviour and the
+-- behaviour scenarios (bad_behaviour_exclude), as pushed: "<domain>" or "<domain>/<path
+-- prefix>", the domain as the admin wrote it and matched against the request's host
+-- ($host), "*.suffix" against its subdomains (see host_path_in). Compiled to domain
+-- (lower case) → true (the whole domain) or a list of prefixes; nil when there are none.
+local function host_paths(list)
+  if type(list) ~= "table" then return nil end
+  local ex
+  for _, e in ipairs(list) do
+    if type(e) == "string" and e ~= "" then
+      local h, p = e, nil
+      local i = find(e, "/", 1, true)
+      if i then
+        h, p = sub(e, 1, i - 1), sub(e, i)
+      end
+      h = lower(h)
+      ex = ex or {}
+      if not p or p == "/" then
+        ex[h] = true
+      elseif ex[h] ~= true then
+        local l = ex[h] or {}
+        l[#l + 1] = p
+        ex[h] = l
+      end
+    end
+  end
+  return ex
+end
+
+-- host_path_in: whether the entries of ex (host_paths) cover a request for host h (lower
+-- case, as $host) and path uri: an entry for h itself or a wildcard "*.suffix" that h is
+-- a subdomain of, at any depth (as nginx matches server names). Only the domain the
+-- request names counts, never the other domains of the proxy host that served it.
+local function host_path_in(ex, h, uri)
+  local e = ex[h]
+  local i = 0
+  while true do
+    if e == true then return true end
+    if e then
+      for j = 1, #e do
+        local p = e[j]
+        if sub(uri, 1, #p) == p then return true end
+      end
+    end
+    i = find(h, ".", i + 1, true)
+    if not i then return false end
+    e = ex["*" .. sub(h, i)]
+  end
+end
+
+_M.host_paths = host_paths
+_M.host_path_in = host_path_in
 _M.ip_matcher = ip_matcher
 _M.ip_in = ip_in
 _M.key_exempt = key_exempt

@@ -100,7 +100,13 @@ SID=$(c -X POST "$A/api/streams" -d '{"incoming_port":8090,"tcp_forwarding":true
 RET='{"log_mode":"notable","log_days":21,"log_max_mb":512,"stats_days":40,"events_days":45}'
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT "$A/api/settings/retention" -d "$RET")" 200 "retention settings saved"
 chk "$(c -o /dev/null -w '%{http_code}' -X PUT "$A/api/settings/network" -d '{"trusted_proxies":["10.123.0.0/16"],"real_ip_header":"X-Forwarded-For"}')" 200 "network settings saved"
-echo "  created: certificate $CID, access list $ACL, proxy host $HID, security rule $RID, stream $SID"
+# automatic bans with bad behaviour on, and a ban: kept as they are by the upgrade (behaviour
+# scenarios arrive in simulation and change neither)
+AB_OLD=$(c "$A/api/settings/autoban" | js "__import__('json').dumps(dict(d, enabled=True, bad_behaviour=True, bad_behaviour_threshold=50, exempt=['192.0.2.0/24']), sort_keys=True)")
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT "$A/api/settings/autoban" -d "$AB_OLD")" 200 "automatic bans with bad behaviour saved"
+AB_OLD=$(c "$A/api/settings/autoban" | js "__import__('json').dumps(d, sort_keys=True)")
+BID=$(c -X POST "$A/api/bans" -d '{"ip":"198.51.100.77","duration_s":0,"reason":"upgrade-ban"}' | js "d['id']")
+echo "  created: certificate $CID, access list $ACL, proxy host $HID, security rule $RID, stream $SID, ban $BID"
 sleep 3
 served old
 stop old || die "cannot stop the old image"
@@ -140,6 +146,11 @@ chk "$(c "$A/api/streams" | js "[(s['incoming_port'], s['forward_host'], s['forw
 chk "$(c "$A/api/streams" | js "[s.get('ignore_bans') for s in d if s['id']==$SID]")" "[False]" "stream applies IP bans after the upgrade"
 chk "$(c "$A/api/settings/retention" | js "(d['settings']['log_days'], d['settings']['stats_days'], d['settings']['events_days'])")" "(21, 40, 45)" "retention settings kept"
 chk "$(c "$A/api/settings/network" | js "d['trusted_proxies']")" "['10.123.0.0/16']" "network settings kept"
+chk "$(c "$A/api/settings/autoban" | js "(lambda o: sorted(k for k in o if o[k] != d.get(k)))(__import__('json').loads('''$AB_OLD'''))")" "[]" "automatic ban and bad-behaviour settings kept"
+chk "$(c "$A/api/bans" | js "[(b['ip'], b['reason'], b.get('scenario')) for b in d if b['id']==$BID]")" "[('198.51.100.77', 'upgrade-ban', None)]" "ban kept, without a scenario"
+chk "$(c "$A/api/scenarios" | js "[(s['id'], s['settings']['mode']) for s in d['scenarios']]")" "[('corvus/http-probing', 'simulate'), ('corvus/sensitive-files', 'simulate')]" "behaviour scenarios arrive in simulation"
+r=""; for _ in $(seq 1 30); do r=$(c "$A/api/scenarios" | js "(d['last_poll'] is not None, d.get('poll_error', ''))"); [ "$r" = "(True, '')" ] && break; sleep 1; done
+chk "$r" "(True, '')" "the gateway answers /scenarios"
 served new
 sleep 3
 # records of the new image (with the appended fields) are parsed

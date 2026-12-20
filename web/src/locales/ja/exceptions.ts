@@ -39,4 +39,7 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   logSecRule: "セキュリティルール",
   logBan: "ブロック状態",
   excListUsedN: "{n} 件の例外",
+  excGroup_scenarios: "振る舞いシナリオの集計",
+  exc_scenario_http_probing: "振る舞いシナリオ: パス探索",
+  exc_scenario_sensitive_files: "振る舞いシナリオ: 機密ファイル探索",
 };

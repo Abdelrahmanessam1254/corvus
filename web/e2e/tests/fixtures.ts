@@ -87,7 +87,7 @@ export { expect };
 
 /** Every route of the console (web/src/components/layout/Shell.tsx). */
 export const SCREENS = [
-  "/", "/proxy-hosts", "/redirection-hosts", "/streams", "/waitrooms", "/traffic", "/rate-limits", "/security-rules", "/security-exceptions", "/ip-lists", "/signin-users",
+  "/", "/proxy-hosts", "/redirection-hosts", "/streams", "/waitrooms", "/traffic", "/rate-limits", "/security-rules", "/security-exceptions", "/behaviour", "/ip-lists", "/signin-users",
   "/bans", "/certificates", "/network", "/settings/pages", "/deployments", "/audit", "/alerts", "/users", "/settings/sso", "/settings/tokens",
   "/settings/retention", "/import", "/account",
 ];

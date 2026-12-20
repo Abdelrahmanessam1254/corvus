@@ -504,6 +504,9 @@ directory returns `409` (`invalid_version_dir`).
 | GET / POST | `/api/bans` | viewer / operator | IP bans |
 | DELETE | `/api/bans/{id}` | operator | Remove a ban |
 | POST | `/api/bans/{id}/permanent` | operator | Make a ban permanent |
+| GET | `/api/scenarios` | viewer | Behaviour scenarios: definitions, settings, counts and samples (see below) |
+| PUT | `/api/scenarios/{name}` | operator | Change a scenario's mode, threshold, window or first ban (`{name}` is `http-probing` or `sensitive-files`) |
+| POST | `/api/scenarios/{name}/reset` | operator | Back to the defaults (simulation included) |
 | GET / PUT | `/api/settings/autoban` | viewer / operator | Automatic ban settings (threshold, first and longest ban, permanent ban from offense N, bad behaviour; see below) |
 | GET | `/api/settings/pages` | viewer | Block and error pages plus unknown-host handling: `{ "pages": { "block" \| "error": { "custom", "html", "default_html" } }, "max_bytes", "placeholders", "unknown_hosts" }` |
 | PUT | `/api/settings/pages/{page}` | operator | Set a custom page (`page` = `block` or `error`, body `{ "html" }`, at most 64 KB of UTF-8) and deploy |
@@ -531,7 +534,8 @@ until removed, up to `31536000`, 365 days; anything outside returns `422`) and `
 most 200 characters with no control characters; when empty or invalid, `manual` is stored). Banning an
 IP that was banned before adds one to its `offenses`. A ban in a response carries `id`, `ip`,
 `reason`, `source` (`auto` or `manual`), `offenses`, `created_at`, `expires_at` (`null` means until
-removed) and `created_by` (left out when empty). `POST` returns `201` with the ban, `GET` returns the
+removed), `created_by` (left out when empty) and `scenario` (the behaviour scenario of an automatic
+ban such as `corvus/http-probing`; left out otherwise). `POST` returns `201` with the ban, `GET` returns the
 active (not expired) bans as a bare array, newest first, `POST /api/bans/{id}/permanent` returns the
 updated ban, and `DELETE` returns `{"status": "ok"}`.
 
@@ -739,7 +743,7 @@ requests, whatever the order of the security rules. Fields:
 | `enabled` | Default `true` |
 | `scope`, `host_ids` | `hosts` (default) with at least one proxy host id, or `all` (every proxy host, also hosts added later) |
 | `match` | `{ "groups": [[condition, …], …] }`: up to 4 groups (OR) of up to 8 conditions (AND), as in security rules but limited to `http.path_normalized` (`eq`, `under`, `matches`), `http.method` (`in`), `ip.src` (`in`, `not_in`; networks or `list:<id>`), `ip.country` (`in`), `http.host` (`eq`, `in`) and `http.header` (`exists`, `eq`). `under` is a segment-aware prefix: `/api` covers `/api` and `/api/x`, not `/apix`. Path conditions do not hold when the raw request path hides encoded separators or dot segments. Other fields or operators return `422` with code `not_allowed` |
-| `skips` | 1–32 ids: `challenge`, `under_attack`, `exploits`, `exploits:<category>`, `body`, `body:<signature>`, `body:too_large`, `body:encoded`, `cat:<category>` (`sqli`, `xss`, `lfi`, `rce`, `deser`, `scanner`, `protocol`, `other`: attack patterns and signatures of that category), `ratelimit`, `waitroom`, `autoban`. Results of bodies that could not be inspected (`body:unreadable`, `body:items-overflow`, `body:unsupported-charset`, `body:unparsed-json`, `body:regex-error`, `body:multipart-anomaly`) return `not_skippable`; `det:`, `ratelimit:` and `bot:` ids are reserved (`reserved`) |
+| `skips` | 1–32 ids: `challenge`, `under_attack`, `exploits`, `exploits:<category>`, `body`, `body:<signature>`, `body:too_large`, `body:encoded`, `cat:<category>` (`sqli`, `xss`, `lfi`, `rce`, `deser`, `scanner`, `protocol`, `other`: attack patterns and signatures of that category), `ratelimit`, `waitroom`, `autoban`, `scenario:http-probing`, `scenario:sensitive-files` (not counted by that behaviour scenario). Results of bodies that could not be inspected (`body:unreadable`, `body:items-overflow`, `body:unsupported-charset`, `body:unparsed-json`, `body:regex-error`, `body:multipart-anomaly`) return `not_skippable`; `det:`, `ratelimit:` and `bot:` ids are reserved (`reserved`) |
 | `expires_at`, `review_at` | Optional RFC 3339 times. After `expires_at` the gateway stops applying the exception (it checks the time itself) and corvus-control redeploys without it; an expiry that is set or changed must lie in the future. `review_at` is a reminder only and must not lie after the expiry |
 | `origin` | Optional small object with a `kind` (default `{"kind":"manual"}`) |
 | `confirm` | Warning classes the client confirms (write only): `all_hosts` (scope `all`), `capacity_hole` (`ratelimit`, `waitroom`, `under_attack`, `challenge`), `client_controlled` (an `http.header` condition), `body_off` (`body`, `body:too_large`, `body:encoded`). A missing one returns `422` with field `confirm`, code `confirm_required` and the class as the message, one entry per class |
@@ -801,6 +805,36 @@ attack blocking still apply. The gateway matches each entry against the domain t
 host leaves the host's other domains (and, for a wildcard host, its other subdomains) counted, and a
 `*.suffix` entry covers every subdomain of `suffix`. Use it for the same kind of client when `bad_behaviour` is on. The list is pushed to the
 gateway with the ban list, so a change applies within seconds of saving.
+
+**Behaviour scenarios** (`/api/scenarios`, ADR-007): two built-in scenarios count per client in the
+gateway, `corvus/http-probing` (distinct paths the upstream answered with 400, 403 or 404, static
+files left out; default 15 in 30 s, first ban 900 s) and `corvus/sensitive-files` (distinct paths
+of the attack-pattern categories `dotfile` and `scanner`, any status; default 3 in 60 s, first ban
+14400 s).
+
+| Field (`PUT /api/scenarios/{name}`, all optional) | Allowed | Description |
+|---|---|---|
+| `mode` | `off`, `simulate`, `on` | Default `simulate`: hits are counted as would-ban and sampled, nobody is banned. `on` bans only while automatic bans are `enabled`; otherwise the gateway keeps simulating |
+| `threshold` | 2–500 | Distinct paths within the window |
+| `window_s` | 10–3600 | Window in seconds |
+| `duration_s` | 60–2592000 | First ban; doubles per repeat offense up to `max_duration_s`, and `permanent_after` applies |
+
+`PUT` returns the effective settings (`id`, `mode`, `threshold`, `window_s`, `duration_s`) and
+records `scenario.update` (before and after); a value outside the limits returns `422` with the field
+name. `POST …/reset` records `scenario.reset`. An unknown name returns `404`. `GET` returns
+`scenarios` (each with `id`, `name`, `key`, `exception_id`, `match`, `count`, `defaults`,
+`settings`, `stats` with `sim_24h`, `sim_7d`, `on_24h`, `on_7d`, `dropped_24h`, `errors_24h`, and
+`samples`: up to 50 recent hits with `key`, `host`, `n`, `window_s`, up to five `paths` as
+`"<status> <path>"` without query strings, `t` and `mode`), `autoban_enabled`, `limits`,
+`evictions`, `errors` and `hits` since corvus-control started, `evictions_24h`, `dropped_24h`,
+`errors_24h`, `last_poll` (`null` before the gateway was read) and `poll_error`. Samples are kept in
+memory only; the 24-hour counts are in memory and the daily totals (7 days) in the database.
+
+A scenario ban is stored with `source` `auto` and `scenario`, a reason like
+`probing: 15 missing paths in 30s on example.com`, and the audit action `ban.auto` with
+`detector: "scenario"`, `scenario`, `host`, `n` and `paths`. Requests are not counted for clients
+already banned, allowed requests, Corvus's own pages, `exempt` networks, verified bots, and requests
+a security exception exempts with `autoban` or `scenario:<name>`.
 
 **Lists** (`/api/ip-lists`) are referenced from security rules and exceptions as `list:<id>`. Fields: `name`,
 `description`, `kind` (`ip`, default, or `user_agent`; cannot change while rules or exceptions use the list),
@@ -1119,6 +1153,9 @@ format:
 | `corvus_security_rule_hits_24h` | Security rule matches in the last 24 hours, by `rule_id` |
 | `corvus_access_queue_waiting`, `corvus_access_queue_active` | Access queue counts |
 | `corvus_certificate_expiry_seconds` | Certificate expiry as a Unix timestamp (seconds); alert on `corvus_certificate_expiry_seconds - time()` |
+| `corvus_scenario_hits_total` | Behaviour scenario hits by `scenario` and `mode` (`sim`: would have banned, `on`: banned) since corvus-control started |
+| `corvus_scenario_dropped_total`, `corvus_scenario_errors_total` | Behaviour scenario hits dropped over the per-minute cap, and scenario errors in the gateway, by `scenario` |
+| `corvus_scenario_dict_evictions_total` | Behaviour scenario entries pushed out of full memory, by `dict` (`corvus_scn`, `corvus_scn_sim`) |
 | `corvus_stream_ban_rejects_total` | Connections (UDP: datagrams) refused on TCP/UDP streams from banned addresses, by `stream` (ID), since corvus-control started (or an adopted gateway started) |
 | `corvus_stream_bans_snapshot_ok` | `1` while every stream worker uses the current ban list (also `1` when no enabled stream applies the bans); `0` when the list file is missing, damaged or could not be written, or the workers stopped reporting |
 | `corvus_stream_bans_entries` | Address ranges in the stream workers' ban list (adjacent bans merged) |

@@ -67,6 +67,41 @@ type Paths struct {
 	// default ("" = unknown or the operator's own): a host that forwards to the console
 	// over HTTPS verifies against exactly this certificate.
 	ConsoleCert string
+	// ScenarioDictMB is the size of lua_shared_dict corvus_scn, the behaviour scenario
+	// counters (CORVUS_SCENARIO_DICT_MB, see ScenarioDictSize); 0 = DefaultScenarioDictMB.
+	ScenarioDictMB int
+}
+
+// Size of the behaviour scenario counters (lua_shared_dict corvus_scn, ADR-007): about
+// 130,000 entries per 16 MB.
+const (
+	DefaultScenarioDictMB = 16
+	MinScenarioDictMB     = 8
+	MaxScenarioDictMB     = 256
+)
+
+// ScenarioDictSize reads CORVUS_SCENARIO_DICT_MB: empty is the default; a value that is
+// not a whole number of megabytes in MinScenarioDictMB..MaxScenarioDictMB is an error,
+// returned with the default so the gateway still starts.
+func ScenarioDictSize(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return DefaultScenarioDictMB, nil
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < MinScenarioDictMB || n > MaxScenarioDictMB {
+		return DefaultScenarioDictMB, fmt.Errorf("CORVUS_SCENARIO_DICT_MB=%q: must be %d-%d (megabytes); using %d",
+			raw, MinScenarioDictMB, MaxScenarioDictMB, DefaultScenarioDictMB)
+	}
+	return n, nil
+}
+
+// ScenarioDictMBOrDefault is the rendered size of corvus_scn.
+func (p Paths) ScenarioDictMBOrDefault() int {
+	if p.ScenarioDictMB < MinScenarioDictMB || p.ScenarioDictMB > MaxScenarioDictMB {
+		return DefaultScenarioDictMB
+	}
+	return p.ScenarioDictMB
 }
 
 // DefaultCABundle is the public CA bundle of the image (Alpine ca-certificates).

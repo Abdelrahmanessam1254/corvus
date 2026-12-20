@@ -16,6 +16,7 @@ const pages = [
   ["SigninUsers", "users"],
   ["SigninUsers", "groups"],
   ["Waitrooms", "rooms"],
+  ["Behaviour", "res"],
 ];
 
 describe("RefreshError on polling lists", () => {

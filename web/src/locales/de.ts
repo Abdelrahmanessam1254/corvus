@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./de/consolehost";
 import { challengeStrings } from "./de/challenge";
 import { underAttackStrings } from "./de/underattack";
 import { botsStrings } from "./de/bots";
+import { behaviourStrings } from "./de/behaviour";
 import { exceptionsStrings } from "./de/exceptions";
 import { signinStrings } from "./de/signin";
 import { inspectionStrings } from "./de/inspection";
@@ -258,12 +259,13 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   rule_login_failed: "Fehlgeschlagene Admin-Anmeldungen", ruled_login_failed: "Warnt, wenn fehlgeschlagene Anmeldungen im Zeitfenster den Schwellenwert überschreiten.",
   rule_log_dropped: "Verlorene Zugriffsprotokolle", ruled_log_dropped: "Warnt, wenn das Gateway Zugriffsprotokolle nicht an corvus-control übergeben kann. Sicherheitsereignisse darin zählen weder für automatische Sperren noch für andere Warnungen.",
   rule_stream_bans_snapshot: "IP-Sperren auf Streams nicht aktiv", ruled_stream_bans_snapshot: "Warnt, wenn Streams mit IP-Sperren gesperrte Clients nicht mit der aktuellen Sperrliste abweisen können (die Listendatei fehlt oder ist beschädigt, oder der Stream-Status wird nicht mehr aktualisiert).",
+  rule_scenario_pressure: "Verhaltensszenarien haben Erkennungen verpasst", ruled_scenario_pressure: "Warnt, wenn Zähler der Verhaltensszenarien aus vollem Speicher verdrängt, Treffer über dem Minutenlimit verworfen werden oder ein Szenario im Gateway fehlschlägt.",
   thrl_error_rate: "5xx-Rate ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "ggü. Durchschnitt", thrl_rate_limited: "Blockiert ≥", thrl_exploit: "Erkannt ≥",
   thrl_waitroom_queue: "Wartend ≥", thrl_cert_expiry: "Resttage ≤", thrl_login_failed: "Fehlversuche ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Anstieg der 5xx-Fehlerrate · {s}", alt_latency_p95: "Erhöhte Latenz · {s}", alt_traffic_spike: "Traffic-Spitze", alt_rate_limited: "Anstieg der Ratenbegrenzung · {s}", alt_exploit: "Mehr Exploit-Versuche · {s}",
   alt_security_events: "Anstieg von Sicherheitsereignissen · {s}", alt_attack_source: "Wiederholte Angriffe von {s}", alt_scan_suspect: "Scanner-Verdacht · {s}", alt_waitroom_queue: "Wartende Besucher in Zugriffswarteschlange · {s}", alt_redis_down: "Cache-Datenbank getrennt",
-  alt_cert_expiry: "Zertifikat läuft ab · {s}", alt_acme_failed: "Zertifikatsausstellung/-erneuerung fehlgeschlagen · {s}", alt_deploy_failed: "Konfiguration abgelehnt · Version #{s}", alt_login_failed: "Wiederholt fehlgeschlagene Admin-Anmeldungen", alt_log_dropped: "Zugriffsprotokolle verloren", alt_stream_bans_snapshot: "IP-Sperren auf Streams nicht aktiv",
+  alt_cert_expiry: "Zertifikat läuft ab · {s}", alt_acme_failed: "Zertifikatsausstellung/-erneuerung fehlgeschlagen · {s}", alt_deploy_failed: "Konfiguration abgelehnt · Version #{s}", alt_login_failed: "Wiederholt fehlgeschlagene Admin-Anmeldungen", alt_log_dropped: "Zugriffsprotokolle verloren", alt_stream_bans_snapshot: "IP-Sperren auf Streams nicht aktiv", alt_scenario_pressure: "Verhaltensszenarien haben Erkennungen verpasst",
   // users
   navUsers: "Benutzer", usersDesc: "Verwalten Sie, wer mit welchen Berechtigungen auf die Konsole zugreifen kann.",
   roleAdmin: "Administrator", roleOperator: "Operator", roleViewer: "Betrachter",
@@ -357,6 +359,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -385,7 +388,7 @@ export const deAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Proxy-Host", stream: "Stream", redirection_host: "Weiterleitungs-Host", waitroom: "Zugriffswarteschlange", certificate: "Zertifikat", dns_credential: "DNS-Zugangsdaten", deploy: "Bereitstellung", auth: "Authentifizierung", setup: "Einrichtung",
     rate_limit: "Ratenbegrenzung", access_list: "Basic-Authentifizierung", security_rule: "Sicherheitsregel", ip_list: "IP-Liste", geoip: "Länderdatenbank", settings: "Einstellungen", network: "Netzwerk", import: "Import", mfa: "MFA", user: "Konto", ban: "IP-Sperre", autoban: "Automatische Sperre", sso: "SSO", token: "API-Token", alert_channel: "Alarmkanal", alert_rules: "Alarmregeln", backup: "Sicherung", managed_rules: "Verwaltete Regeln", page: "Seite", retention: "Datenaufbewahrung", unknown_hosts: "Unbekannte Hosts", bots: "Verifizierte Bots",
-    traffic: "Traffic", under_attack: "Angriffsmodus", signin_user: "Anmeldebenutzer", signin_group: "Anmeldegruppe", exception: "Sicherheitsausnahme",
+    traffic: "Traffic", under_attack: "Angriffsmodus", signin_user: "Anmeldebenutzer", signin_group: "Anmeldegruppe", exception: "Sicherheitsausnahme", scenario: "Verhaltensszenario",
   },
   verb: {
     create: "erstellt", update: "geändert", delete: "gelöscht", upload: "hochgeladen", apply: "angewendet", rollback: "zurückgesetzt", login: "angemeldet", logout: "abgemeldet",

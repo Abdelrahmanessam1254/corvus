@@ -358,6 +358,27 @@ function _M.check(ctx)
   return _M.verdict(ctx, bot)
 end
 
+-- cached_check(ctx): the verdict of the request's bot claim without starting a reverse DNS
+-- lookup, for the log phase (corvus/scenario.lua), or nil without a claim. The verdict
+-- the request already got ($corvus_bot, set when a check asked for one), else the
+-- published networks and a cached reverse DNS verdict.
+function _M.cached_check(ctx)
+  local v = ctx.__botv
+  if v and v ~= "p" then return v end
+  local logged = ngx.var.corvus_bot
+  if logged and logged ~= "" and sub(logged, 1, 1) ~= "p" then return sub(logged, 1, 1) end
+  if not B then return nil end
+  local bot = _M.claim(ctx)
+  if not bot then return nil end
+  local ip, bin = ipkey.remote()
+  if not bot.list or not bin then return "u" end
+  if iplist.has(bot.list, bin) then return "v" end
+  local d = B.rdns and #bot.rdns > 0 and dict()
+  local c = d and d:get("c:" .. bot.id .. "|" .. ipkey.client(ip))
+  if c then return c end
+  return fresh(ngx.time()) and "f" or "u"
+end
+
 -- Exposed for tests.
 _M._lookup = lookup
 

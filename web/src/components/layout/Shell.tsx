@@ -24,6 +24,7 @@ const Traffic = lazy(() => import("../../pages/Traffic"));
 const RateLimits = lazy(() => import("../../pages/RateLimits"));
 const SecurityRules = lazy(() => import("../../pages/SecurityRules"));
 const SecurityExceptions = lazy(() => import("../../pages/SecurityExceptions"));
+const Behaviour = lazy(() => import("../../pages/Behaviour"));
 const IpLists = lazy(() => import("../../pages/IpLists"));
 const Bans = lazy(() => import("../../pages/Bans"));
 const SigninUsers = lazy(() => import("../../pages/SigninUsers"));
@@ -186,6 +187,7 @@ export function Shell() {
                   <Route path="/rate-limits" element={<RateLimits />} />
                   <Route path="/security-rules" element={<SecurityRules />} />
                   <Route path="/security-exceptions" element={<SecurityExceptions />} />
+                  <Route path="/behaviour" element={<Behaviour />} />
                   <Route path="/ip-lists" element={<IpLists />} />
                   <Route path="/signin-users" element={<SigninUsers />} />
                   <Route path="/bans" element={<Bans />} />

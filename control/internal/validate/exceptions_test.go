@@ -37,7 +37,7 @@ func TestSecurityExceptionValid(t *testing.T) {
 	now := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
 	exp := now.Add(48 * time.Hour)
 	review := now.Add(24 * time.Hour)
-	e := exc([]string{" exploits:sqli ", "exploits:sqli", "cat:deser", "body:php-object", "challenge", "autoban", "body:custom-sig"},
+	e := exc([]string{" exploits:sqli ", "exploits:sqli", "cat:deser", "body:php-object", "challenge", "autoban", "body:custom-sig", "scenario:http-probing"},
 		npath("under", " /search "),
 		store.Condition{Field: "http.method", Operator: "in", Value: []string{"get", "post"}},
 		store.Condition{Field: "ip.src", Operator: "not_in", Value: []string{"192.0.2.0/24", "list:3"}},
@@ -53,7 +53,7 @@ func TestSecurityExceptionValid(t *testing.T) {
 		!slices.Equal(g[1].Value, []string{"GET", "POST"}) || g[3].Value[0] != "KR" || g[4].Value[0] != "shop.example.com" || g[4].CI {
 		t.Fatalf("normalised: %+v", e)
 	}
-	if !slices.Equal(e.Skips, []string{"exploits:sqli", "cat:deser", "body:php-object", "challenge", "autoban", "body:custom-sig"}) {
+	if !slices.Equal(e.Skips, []string{"exploits:sqli", "cat:deser", "body:php-object", "challenge", "autoban", "body:custom-sig", "scenario:http-probing"}) {
 		t.Fatalf("skips %q", e.Skips)
 	}
 	// challenge also skips the under-attack challenge
@@ -69,27 +69,28 @@ func TestSecurityExceptionRefused(t *testing.T) {
 		e    *store.SecurityException
 		want string
 	}{
-		"body field":      {exc([]string{"challenge"}, store.Condition{Field: "http.body", Operator: "contains", Value: []string{"x"}}), "match.groups.0.0:not_allowed"},
-		"user agent":      {exc([]string{"challenge"}, store.Condition{Field: "http.user_agent", Operator: "eq", Value: []string{"x"}}), "match.groups.0.0:not_allowed"},
-		"referer":         {exc([]string{"challenge"}, store.Condition{Field: "http.referer", Operator: "exists"}), "match.groups.0.0:not_allowed"},
-		"raw path":        {exc([]string{"challenge"}, store.Condition{Field: "http.path", Operator: "eq", Value: []string{"/"}}), "match.groups.0.0:not_allowed"},
-		"negative path":   {exc([]string{"challenge"}, npath("ne", "/x")), "match.groups.0.0:not_allowed"},
-		"starts_with":     {exc([]string{"challenge"}, npath("starts_with", "/x")), "match.groups.0.0:not_allowed"},
-		"header ne":       {exc([]string{"challenge"}, store.Condition{Field: "http.header", Name: "x-a", Operator: "ne", Value: []string{"1"}}), "match.groups.0.0:not_allowed"},
-		"country not_in":  {exc([]string{"challenge"}, store.Condition{Field: "ip.country", Operator: "not_in", Value: []string{"KR"}}), "match.groups.0.0:not_allowed"},
-		"relative path":   {exc([]string{"challenge"}, npath("under", "api")), "match.groups.0.0:invalid"},
-		"bad regex":       {exc([]string{"challenge"}, npath("matches", "(")), "match.groups.0.0:invalid"},
-		"long regex":      {exc([]string{"challenge"}, npath("matches", strings.Repeat("a", MaxRegexLen+1))), "match.groups.0.0:invalid"},
-		"bad host":        {exc([]string{"challenge"}, store.Condition{Field: "http.host", Operator: "eq", Value: []string{"*.example.com"}}), "match.groups.0.0:invalid"},
-		"bad network":     {exc([]string{"challenge"}, store.Condition{Field: "ip.src", Operator: "in", Value: []string{"nope"}}), "match.groups.0.0:invalid"},
-		"no condition":    {exc([]string{"challenge"}), "match:required"},
-		"unknown skip":    {exc([]string{"nope"}, npath("eq", "/")), "skips[0]:invalid"},
-		"evasion skip":    {exc([]string{"body:regex-error"}, npath("eq", "/")), "skips[0]:not_skippable"},
-		"reserved det":    {exc([]string{"det:sqli-001"}, npath("eq", "/")), "skips[0]:reserved"},
-		"reserved policy": {exc([]string{"ratelimit:4"}, npath("eq", "/")), "skips[0]:reserved"},
-		"reserved bot":    {exc([]string{"bot:googlebot"}, npath("eq", "/")), "skips[0]:reserved"},
-		"no skips":        {exc(nil, npath("eq", "/")), "skips:required"},
-		"too many skips":  {exc(slices.Repeat([]string{"challenge"}, MaxExceptionSkips+1), npath("eq", "/")), "skips:too_many"},
+		"body field":       {exc([]string{"challenge"}, store.Condition{Field: "http.body", Operator: "contains", Value: []string{"x"}}), "match.groups.0.0:not_allowed"},
+		"user agent":       {exc([]string{"challenge"}, store.Condition{Field: "http.user_agent", Operator: "eq", Value: []string{"x"}}), "match.groups.0.0:not_allowed"},
+		"referer":          {exc([]string{"challenge"}, store.Condition{Field: "http.referer", Operator: "exists"}), "match.groups.0.0:not_allowed"},
+		"raw path":         {exc([]string{"challenge"}, store.Condition{Field: "http.path", Operator: "eq", Value: []string{"/"}}), "match.groups.0.0:not_allowed"},
+		"negative path":    {exc([]string{"challenge"}, npath("ne", "/x")), "match.groups.0.0:not_allowed"},
+		"starts_with":      {exc([]string{"challenge"}, npath("starts_with", "/x")), "match.groups.0.0:not_allowed"},
+		"header ne":        {exc([]string{"challenge"}, store.Condition{Field: "http.header", Name: "x-a", Operator: "ne", Value: []string{"1"}}), "match.groups.0.0:not_allowed"},
+		"country not_in":   {exc([]string{"challenge"}, store.Condition{Field: "ip.country", Operator: "not_in", Value: []string{"KR"}}), "match.groups.0.0:not_allowed"},
+		"relative path":    {exc([]string{"challenge"}, npath("under", "api")), "match.groups.0.0:invalid"},
+		"bad regex":        {exc([]string{"challenge"}, npath("matches", "(")), "match.groups.0.0:invalid"},
+		"long regex":       {exc([]string{"challenge"}, npath("matches", strings.Repeat("a", MaxRegexLen+1))), "match.groups.0.0:invalid"},
+		"bad host":         {exc([]string{"challenge"}, store.Condition{Field: "http.host", Operator: "eq", Value: []string{"*.example.com"}}), "match.groups.0.0:invalid"},
+		"bad network":      {exc([]string{"challenge"}, store.Condition{Field: "ip.src", Operator: "in", Value: []string{"nope"}}), "match.groups.0.0:invalid"},
+		"no condition":     {exc([]string{"challenge"}), "match:required"},
+		"unknown skip":     {exc([]string{"nope"}, npath("eq", "/")), "skips[0]:invalid"},
+		"unknown scenario": {exc([]string{"scenario:nope"}, npath("eq", "/")), "skips[0]:invalid"},
+		"evasion skip":     {exc([]string{"body:regex-error"}, npath("eq", "/")), "skips[0]:not_skippable"},
+		"reserved det":     {exc([]string{"det:sqli-001"}, npath("eq", "/")), "skips[0]:reserved"},
+		"reserved policy":  {exc([]string{"ratelimit:4"}, npath("eq", "/")), "skips[0]:reserved"},
+		"reserved bot":     {exc([]string{"bot:googlebot"}, npath("eq", "/")), "skips[0]:reserved"},
+		"no skips":         {exc(nil, npath("eq", "/")), "skips:required"},
+		"too many skips":   {exc(slices.Repeat([]string{"challenge"}, MaxExceptionSkips+1), npath("eq", "/")), "skips:too_many"},
 		"no reason": {func() *store.SecurityException {
 			e := exc([]string{"challenge"}, npath("eq", "/"))
 			e.Reason = " "

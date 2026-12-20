@@ -25,6 +25,7 @@ import { consoleHostStrings } from "./ru/consolehost";
 import { challengeStrings } from "./ru/challenge";
 import { underAttackStrings } from "./ru/underattack";
 import { botsStrings } from "./ru/bots";
+import { behaviourStrings } from "./ru/behaviour";
 import { exceptionsStrings } from "./ru/exceptions";
 import { signinStrings } from "./ru/signin";
 import { inspectionStrings } from "./ru/inspection";
@@ -258,12 +259,13 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   rule_login_failed: "Неудачные входы администраторов", ruled_login_failed: "Оповещение, когда число неудачных входов в окне превышает порог.",
   rule_log_dropped: "Потеря журнала доступа", ruled_log_dropped: "Оповещение, когда шлюз не может передать записи журнала доступа в corvus-control. События безопасности в них не учитываются автоматическими блокировками и другими оповещениями.",
   rule_stream_bans_snapshot: "Блокировка IP не применяется к потокам", ruled_stream_bans_snapshot: "Оповещение, когда потоки с блокировкой IP не могут отклонять заблокированных клиентов по текущему списку (файл списка отсутствует или повреждён, либо состояние потоков перестало обновляться).",
+  rule_scenario_pressure: "Сценарии поведения пропустили обнаружения", ruled_scenario_pressure: "Оповещает, когда счётчики сценариев поведения вытесняются из заполненной памяти, срабатывания сверх поминутного лимита отбрасываются или сценарий завершается ошибкой в шлюзе.",
   thrl_error_rate: "Доля 5xx ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "к среднему", thrl_rate_limited: "Заблокировано ≥", thrl_exploit: "Обнаружено ≥",
   thrl_waitroom_queue: "Ожидают ≥", thrl_cert_expiry: "Осталось дней ≤", thrl_login_failed: "Неудач ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Рост доли ошибок 5xx · {s}", alt_latency_p95: "Рост задержки · {s}", alt_traffic_spike: "Всплеск трафика", alt_rate_limited: "Рост ограниченных запросов · {s}", alt_exploit: "Рост попыток эксплойтов · {s}",
   alt_security_events: "Рост событий безопасности · {s}", alt_attack_source: "Повторяющиеся атаки с {s}", alt_scan_suspect: "Подозрение на сканер · {s}", alt_waitroom_queue: "Ожидание в очереди доступа · {s}", alt_redis_down: "Кеш-БД отключена",
-  alt_cert_expiry: "Истечение сертификата · {s}", alt_acme_failed: "Ошибка выпуска/продления сертификата · {s}", alt_deploy_failed: "Конфигурация отклонена · версия #{s}", alt_login_failed: "Повторяющиеся неудачные входы администраторов", alt_log_dropped: "Потеряны записи журнала доступа", alt_stream_bans_snapshot: "Блокировка IP не применяется к потокам",
+  alt_cert_expiry: "Истечение сертификата · {s}", alt_acme_failed: "Ошибка выпуска/продления сертификата · {s}", alt_deploy_failed: "Конфигурация отклонена · версия #{s}", alt_login_failed: "Повторяющиеся неудачные входы администраторов", alt_log_dropped: "Потеряны записи журнала доступа", alt_stream_bans_snapshot: "Блокировка IP не применяется к потокам", alt_scenario_pressure: "Сценарии поведения пропустили обнаружения",
   // users
   navUsers: "Пользователи", usersDesc: "Управляйте тем, кто и с какими правами может работать в консоли.",
   roleAdmin: "Администратор", roleOperator: "Оператор", roleViewer: "Наблюдатель",
@@ -357,6 +359,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -383,7 +386,7 @@ export const ruAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Прокси-хост", stream: "Поток", redirection_host: "Хост перенаправления", waitroom: "Очередь доступа", certificate: "Сертификат", dns_credential: "Учётные данные DNS", deploy: "Развёртывание", auth: "Аутентификация", setup: "Настройка",
     rate_limit: "Ограничение запросов", access_list: "Basic-аутентификация", security_rule: "Правило безопасности", ip_list: "Список IP", geoip: "База стран", settings: "Настройки", network: "Сеть", import: "Импорт", mfa: "MFA", user: "Учётная запись", ban: "Блокировка IP", autoban: "Автоблокировка", sso: "SSO", token: "API-токен", alert_channel: "Канал оповещений", alert_rules: "Правила оповещений", backup: "Резервная копия", managed_rules: "Управляемые правила", page: "Страница", retention: "Хранение данных", unknown_hosts: "Неизвестные хосты", bots: "Проверенные боты",
-    traffic: "Трафик", under_attack: "Режим «под атакой»", signin_user: "Пользователь входа", signin_group: "Группа пользователей входа", exception: "Исключение безопасности",
+    traffic: "Трафик", under_attack: "Режим «под атакой»", signin_user: "Пользователь входа", signin_group: "Группа пользователей входа", exception: "Исключение безопасности", scenario: "Сценарий поведения",
   },
   verb: {
     create: "· создание", update: "· изменение", delete: "· удаление", upload: "· загрузка", apply: "· применение", rollback: "· откат", login: "· вход", logout: "· выход",

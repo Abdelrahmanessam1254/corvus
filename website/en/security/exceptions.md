@@ -41,6 +41,7 @@ an exception that a client can switch on is a hole.
 | | `waitroom` | The [access queue](../access-queue.md) (needs confirming) |
 | | `bot` | [Fake search engine and monitor handling](bots.md#fake-search-engines-and-monitors), for your own SEO crawler that sends a Googlebot User-Agent |
 | | `autoban` | The request is not counted toward [automatic bans](bans.md), scanner detection and security alerts. It is still refused if something refuses it |
+| Behaviour scenarios | `scenario:http-probing`, `scenario:sensitive-files` | The request is not counted by that [behaviour scenario](behaviour.md); `autoban` leaves it out of every scenario |
 | Attack-pattern categories | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | One category of **Block known exploit paths**; the others still block, and on hosts that only log attack patterns they are still logged |
 | Detection categories | `cat:sqli`, `cat:xss`, `cat:lfi`, `cat:rce`, `cat:deser`, `cat:scanner`, `cat:protocol`, `cat:other` | Every attack pattern and body signature of that category |
 | Body and header signatures | `body:<signature>`, for example `body:php-object` | One signature of [body inspection](../proxy/proxy-hosts.md#what-body-inspection-reads), also in headers and cookies |

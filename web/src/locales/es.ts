@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./es/consolehost";
 import { challengeStrings } from "./es/challenge";
 import { underAttackStrings } from "./es/underattack";
 import { botsStrings } from "./es/bots";
+import { behaviourStrings } from "./es/behaviour";
 import { exceptionsStrings } from "./es/exceptions";
 import { signinStrings } from "./es/signin";
 import { inspectionStrings } from "./es/inspection";
@@ -258,12 +259,13 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   rule_login_failed: "Inicios de sesión de administrador fallidos", ruled_login_failed: "Alerta cuando los inicios de sesión fallidos en la ventana superan el umbral.",
   rule_log_dropped: "Registros de acceso perdidos", ruled_log_dropped: "Alerta cuando la puerta de enlace no puede entregar registros de acceso a corvus-control. Sus eventos de seguridad no cuentan para los bloqueos automáticos ni para las demás alertas.",
   rule_stream_bans_snapshot: "Bloqueos de IP no aplicados en streams", ruled_stream_bans_snapshot: "Alerta cuando los streams que aplican bloqueos de IP no pueden rechazar clientes bloqueados con la lista actual (el archivo de la lista falta o está dañado, o el estado de los streams dejó de actualizarse).",
+  rule_scenario_pressure: "Escenarios de comportamiento con detecciones perdidas", ruled_scenario_pressure: "Avisa cuando los contadores de los escenarios de comportamiento se desalojan por memoria llena, se descartan aciertos por encima del límite por minuto o un escenario falla en el gateway.",
   thrl_error_rate: "Tasa 5xx ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "vs. media", thrl_rate_limited: "Bloqueadas ≥", thrl_exploit: "Detectados ≥",
   thrl_waitroom_queue: "En espera ≥", thrl_cert_expiry: "Días restantes ≤", thrl_login_failed: "Fallos ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Pico de la tasa de errores 5xx · {s}", alt_latency_p95: "Latencia degradada · {s}", alt_traffic_spike: "Pico de tráfico", alt_rate_limited: "Aumento de limitaciones de tasa · {s}", alt_exploit: "Aumento de intentos de exploit · {s}",
   alt_security_events: "Aumento de eventos de seguridad · {s}", alt_attack_source: "Ataques repetidos desde {s}", alt_scan_suspect: "Posible escáner · {s}", alt_waitroom_queue: "Espera en la cola de acceso · {s}", alt_redis_down: "Base de caché desconectada",
-  alt_cert_expiry: "Certificado por vencer · {s}", alt_acme_failed: "Error en la emisión/renovación del certificado · {s}", alt_deploy_failed: "Configuración rechazada · versión #{s}", alt_login_failed: "Inicios de sesión de administrador fallidos repetidos", alt_log_dropped: "Registros de acceso perdidos", alt_stream_bans_snapshot: "Bloqueos de IP no aplicados en streams",
+  alt_cert_expiry: "Certificado por vencer · {s}", alt_acme_failed: "Error en la emisión/renovación del certificado · {s}", alt_deploy_failed: "Configuración rechazada · versión #{s}", alt_login_failed: "Inicios de sesión de administrador fallidos repetidos", alt_log_dropped: "Registros de acceso perdidos", alt_stream_bans_snapshot: "Bloqueos de IP no aplicados en streams", alt_scenario_pressure: "Escenarios de comportamiento con detecciones perdidas",
   // users
   navUsers: "Usuarios", usersDesc: "Gestione quién puede acceder a la consola y con qué permisos.",
   roleAdmin: "Administrador", roleOperator: "Operador", roleViewer: "Lector",
@@ -357,6 +359,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -385,7 +388,7 @@ export const esAuditLabels: AuditLabels = {
   area: {
     proxy_host: "Host proxy", stream: "Stream", redirection_host: "Host de redirección", waitroom: "Cola de acceso", certificate: "Certificado", dns_credential: "Credencial DNS", deploy: "Implementación", auth: "Autenticación", setup: "Configuración inicial",
     rate_limit: "Límite de tasa", access_list: "Autenticación Basic", security_rule: "Regla de seguridad", ip_list: "Lista de IP", geoip: "Base de datos de países", settings: "Configuración", network: "Red", import: "Importación", mfa: "MFA", user: "Cuenta", ban: "Bloqueo de IP", autoban: "Bloqueo automático", sso: "SSO", token: "Token de API", alert_channel: "Canal de alertas", alert_rules: "Reglas de alerta", backup: "Copia de seguridad", managed_rules: "Reglas gestionadas", page: "Página", retention: "Retención de datos", unknown_hosts: "Hosts desconocidos", bots: "Bots verificados",
-    traffic: "Tráfico", under_attack: "Modo «bajo ataque»", signin_user: "Usuario de acceso", signin_group: "Grupo de acceso", exception: "Excepción de seguridad",
+    traffic: "Tráfico", under_attack: "Modo «bajo ataque»", signin_user: "Usuario de acceso", signin_group: "Grupo de acceso", exception: "Excepción de seguridad", scenario: "Escenario de comportamiento",
   },
   verb: {
     create: "creado", update: "actualizado", delete: "eliminado", upload: "subido", apply: "aplicado", rollback: "revertido", login: "inicio de sesión", logout: "cierre de sesión",

@@ -319,6 +319,20 @@
       "skippable": true,
       "rule": false,
       "stage": 3
+    },
+    {
+      "id": "scenario:http-probing",
+      "kind": "scenario",
+      "skippable": true,
+      "rule": false,
+      "stage": 32
+    },
+    {
+      "id": "scenario:sensitive-files",
+      "kind": "scenario",
+      "skippable": true,
+      "rule": false,
+      "stage": 32
     }
   ],
   "categories": [

@@ -1804,6 +1804,8 @@ JSON.EXC = {
     { id = 65, m = { { API } }, skip = { "under_attack" } },
     -- 6: compressed bodies under /upload
     { id = 66, m = { { cond("http.path_normalized", "under", { "/upload" }) } }, skip = { "body:encoded" } },
+    -- 7: the probing scenario under /probe (ADR-007)
+    { id = 67, m = { { cond("http.path_normalized", "under", { "/probe" }) } }, skip = { "scenario:http-probing" } },
   },
   hosts = {
     ["51"] = { rules = { 1 }, ex = { 1 }, exf = 4 },
@@ -1827,6 +1829,7 @@ JSON.EXC = {
     -- body inspection on, the only exception skips attack patterns
     ["59"] = { rules = {}, exploits = true, body = "log", ex = { 4 }, exf = 1 },
     ["60"] = { rules = {}, body = "block", ex = { 6 }, exf = 2 },
+    ["61"] = { rules = {}, ex = { 7 }, exf = 32 },
   },
   exploit_patterns = { { "sqli", "union select" }, { "xss", "<script" } },
 }
@@ -1984,6 +1987,52 @@ eq(
 request({ status = "403", ip = "192.0.2.94", vars = { corvus_exc = "c:63>challenge" } })
 rules.log(53)
 eq(bb:get("192.0.2.94|53"), 1, "other flags: counted")
+
+-- an exception for a behaviour scenario: named in $corvus_scnx at the start of the
+-- rewrite phase (the log phase reads it, also after an internal redirect)
+request({ uri = "/probe/x" })
+rules.rewrite(61)
+eq(
+  tostring(ngx.var.corvus_scnx) .. " " .. tostring(ngx.var.corvus_exc),
+  ",http-probing, :67>scenario:http-probing",
+  "scenario exception: $corvus_scnx and the log entry"
+)
+request({ uri = "/other" })
+rules.rewrite(61)
+eq(tostring(ngx.var.corvus_scnx), "nil", "outside the exception: no scenario left out")
+
+-- bad behaviour and a scenario on the same client: one pending record, from whichever
+-- bans first (the scenario runs first; bad behaviour then finds the client banned)
+local scn_ctl, scn_d, scn_sim = dict(), T.dict(), T.dict()
+ngx.shared.corvus_ctl, ngx.shared.corvus_scn, ngx.shared.corvus_scn_sim = scn_ctl, scn_d, scn_sim
+local function both(bb_threshold, t)
+  JSON.BANS = {
+    ips = {},
+    removed = {},
+    bb = { enabled = true, codes = { 404 }, threshold = bb_threshold, window = 60, duration = 900 },
+    scn = { v = 1, exempt = {}, s = { { k = "p", id = "corvus/http-probing", m = "on", t = t, w = 30, d = 900, b = 900 } } },
+  }
+  request({ method = "PUT", body = "BANS", headers = { x_corvus_status_key = STATUS_KEY } })
+  rules.set_bans()
+  T.set_time(ngx.time() + 5)
+end
+both(5, 2)
+for i = 1, 4 do
+  request({ status = "404", ip = "192.0.2.95", uri = "/miss" .. i, vars = { upstream_status = "404" } })
+  rules.log(53)
+end
+local pend = JSON[bb_q:get("p:192.0.2.95")]
+eq(pend and pend.scn, "corvus/http-probing", "the scenario banned first: its record")
+eq(bans:get("192.0.2.95") .. ":" .. tostring(bb:get("192.0.2.95|53")), "scn:1", "bad behaviour stopped counting")
+both(2, 5)
+for i = 1, 4 do
+  request({ status = "404", ip = "192.0.2.96", uri = "/miss" .. i, vars = { upstream_status = "404" } })
+  rules.log(53)
+end
+pend = JSON[bb_q:get("p:192.0.2.96")]
+eq(pend and tostring(pend.scn) .. ":" .. bans:get("192.0.2.96"), "nil:bb", "bad behaviour banned first: its record")
+eq(#scn_d:get_keys(0) > 0 and scn_d:get("o|p|192.0.2.96") == nil, true, "the scenario stopped counting")
+ngx.shared.corvus_ctl, ngx.shared.corvus_scn, ngx.shared.corvus_scn_sim = nil, nil, nil
 
 -- ---------------------------------------------------------------- monotonicity
 -- Random requests against random sets of exceptions: adding exceptions never refuses a

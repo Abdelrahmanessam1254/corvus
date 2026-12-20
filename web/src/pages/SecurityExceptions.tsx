@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AlertTriangle, ExternalLink, Eye, Pencil, Plus, ShieldOff, Trash2 } from "lucide-react";
 import { ApiError, api, type IpList, type ProxyHost } from "../api";
 import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../components/common";
@@ -18,6 +18,7 @@ import {
   warningsOf, whereErrors, whereFromGroup, type SecurityException, type WarnClass, type WhereForm,
 } from "../lib/exceptions";
 import { cn, fmtDateTime, relTime } from "../lib/utils";
+import { exceptionPrefill } from "../lib/scenarios";
 
 /** The label of a vocabulary id (exc_<id>), or the id itself when there is none (a signature of a newer bundle). */
 export function skipLabel(t: TFn, id: string): string {
@@ -78,6 +79,15 @@ export default function SecurityExceptions() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const count = list.data?.length ?? 0;
   const open = (e?: SecurityException) => setEditing({ id: e?.id ?? null, form: e ? formOf(e) : { ...blank, where: { ...blankWhere } }, tried: false });
+  // "Add exception" from elsewhere (a behaviour scenario sample): ?skip=<id>&ip=<client>
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const pre = exceptionPrefill(location.search, (id) => !!detection(id)?.skippable);
+    if (!pre) return;
+    if (can) setEditing({ id: null, form: { ...blank, skips: [pre.skip], where: { ...blankWhere, ips: pre.ip } }, tried: false });
+    navigate(location.pathname, { replace: true });
+  }, [location.search, location.pathname, navigate, can]);
 
   return (
     <>

@@ -167,6 +167,38 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 		}
 	}
 
+	if s.Scenarios != nil {
+		// behaviour scenarios (ADR-007), since corvus-control started
+		t := s.Scenarios.Totals()
+		ids := make([]string, 0, len(t.Hits))
+		for id := range t.Hits {
+			ids = append(ids, id)
+		}
+		sort.Strings(ids)
+		p.family("corvus_scenario_hits_total", "counter", "Behaviour scenario hits by scenario and mode (sim: would have banned, on: banned) since corvus-control started.")
+		for _, id := range ids {
+			p.sample("corvus_scenario_hits_total", float64(t.Hits[id]["sim"]), "scenario", id, "mode", "sim")
+			p.sample("corvus_scenario_hits_total", float64(t.Hits[id]["on"]), "scenario", id, "mode", "on")
+		}
+		p.family("corvus_scenario_dropped_total", "counter", "Behaviour scenario hits over the gateway's per-minute cap (2000 per scenario and node), neither banned nor sampled.")
+		for _, id := range ids {
+			p.sample("corvus_scenario_dropped_total", float64(t.Dropped[id]), "scenario", id)
+		}
+		p.family("corvus_scenario_errors_total", "counter", "Behaviour scenario errors in the gateway (the scenario is off in that worker until the next settings); scenario \"engine\": outside a scenario.")
+		errIDs := make([]string, 0, len(t.Errors))
+		for id := range t.Errors {
+			errIDs = append(errIDs, id)
+		}
+		sort.Strings(errIDs)
+		for _, id := range errIDs {
+			p.sample("corvus_scenario_errors_total", float64(t.Errors[id]), "scenario", id)
+		}
+		p.family("corvus_scenario_dict_evictions_total", "counter", "Entries the gateway pushed out of a full behaviour scenario shared dict (missed detections).")
+		for _, dict := range []string{"corvus_scn", "corvus_scn_sim"} {
+			p.sample("corvus_scenario_dict_evictions_total", float64(t.Evictions[dict]), "dict", dict)
+		}
+	}
+
 	if rooms, err := s.Store.ListWaitrooms(ctx); err == nil {
 		type rs struct {
 			name            string

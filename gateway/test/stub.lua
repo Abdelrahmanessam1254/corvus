@@ -178,6 +178,28 @@ local function decode_base64(s)
   return table.concat(out)
 end
 
+-- ngx.crc32_short: CRC-32 (IEEE, as zlib) of a string
+local CRC = {}
+for i = 0, 255 do
+  local c = i
+  for _ = 1, 8 do
+    if band(c, 1) == 1 then
+      c = bxor(rshift(c, 1), 0xedb88320)
+    else
+      c = rshift(c, 1)
+    end
+  end
+  CRC[i] = c
+end
+local function crc32(s)
+  local c = bnot(0)
+  for i = 1, #s do
+    c = bxor(rshift(c, 8), CRC[band(bxor(c, byte(s, i)), 255)])
+  end
+  c = bnot(c)
+  return c < 0 and c + 4294967296 or c
+end
+
 local now = 1700000000
 ngx = {
   WARN = 5,
@@ -185,14 +207,170 @@ ngx = {
   encode_base64 = encode_base64,
   decode_base64 = decode_base64,
   time = function() return now end,
+  now = function() return now end,
+  crc32_short = crc32,
   log = function() end,
   var = {},
   ctx = {},
   worker = { pid = function() return 1 end },
 }
 
-local M = { sha256 = sha256 }
+local M = { sha256 = sha256, crc32 = crc32 }
 function M.set_time(t) now = t end
+
+-- dict(opts): a stand-in for a lua_shared_dict with the parts of its interface the gateway
+-- uses. Entries expire with their TTL against ngx.time() (set_time). opts.cap: the number
+-- of entries it holds; a write of a new key beyond it pushes out the least recently used
+-- entry and reports it (forcible, the third result), as the real dict does when its
+-- memory is full, while safe_set / safe_add refuse with "no memory" instead.
+-- d.writes counts the calls that change it; d.nomem makes every write fail.
+function M.dict(opts)
+  opts = opts or {}
+  local d = { data = {}, exp = {}, used = {}, cap = opts.cap, writes = 0, tick = 0 }
+  local function live(self, k)
+    local e = self.exp[k]
+    if e and e <= ngx.time() then
+      self.data[k], self.exp[k], self.used[k] = nil, nil, nil
+    end
+    return self.data[k] ~= nil
+  end
+  local function touch(self, k)
+    self.tick = self.tick + 1
+    self.used[k] = self.tick
+  end
+  function d:count()
+    local n = 0
+    for k in pairs(self.data) do
+      if live(self, k) then n = n + 1 end
+    end
+    return n
+  end
+  -- full(k): whether a new entry for k does not fit without pushing another out
+  local function full(self, k) return self.cap ~= nil and not live(self, k) and self:count() >= self.cap end
+  local function evict(self)
+    local victim, at = nil, nil
+    for x in pairs(self.data) do
+      if at == nil or self.used[x] < at then
+        victim, at = x, self.used[x]
+      end
+    end
+    if victim then
+      self.data[victim], self.exp[victim], self.used[victim] = nil, nil, nil
+    end
+  end
+  local function store(self, k, v, ttl)
+    local forcible = false
+    if full(self, k) then
+      evict(self)
+      forcible = true
+    end
+    self.writes = self.writes + 1
+    self.data[k] = v
+    self.exp[k] = (ttl and ttl > 0) and (ngx.time() + ttl) or nil
+    touch(self, k)
+    return true, nil, forcible
+  end
+  function d:get(k)
+    if not live(self, k) then return nil end
+    touch(self, k)
+    return self.data[k]
+  end
+  function d:ttl(k)
+    if not live(self, k) then return nil, "not found" end
+    local e = self.exp[k]
+    return e and (e - ngx.time()) or 0
+  end
+  function d:set(k, v, ttl)
+    if self.nomem then return false, "no memory", false end
+    if v == nil then
+      self:delete(k)
+      return true, nil, false
+    end
+    return store(self, k, v, ttl)
+  end
+  function d:safe_set(k, v, ttl)
+    if self.nomem or full(self, k) then return false, "no memory" end
+    return store(self, k, v, ttl)
+  end
+  -- add finds an existing key like get does: it becomes the most recently used
+  function d:add(k, v, ttl)
+    if live(self, k) then
+      touch(self, k)
+      return false, "exists", false
+    end
+    return self:set(k, v, ttl)
+  end
+  function d:safe_add(k, v, ttl)
+    if live(self, k) then
+      touch(self, k)
+      return false, "exists"
+    end
+    return self:safe_set(k, v, ttl)
+  end
+  function d:incr(k, by, init, init_ttl)
+    if self.nomem then return nil, "no memory", false end
+    if live(self, k) then
+      self.writes = self.writes + 1
+      self.data[k] = self.data[k] + by
+      touch(self, k)
+      return self.data[k], nil, false
+    end
+    if init == nil then return nil, "not found", false end
+    local _, _, forcible = store(self, k, init + by, init_ttl)
+    return init + by, nil, forcible
+  end
+  -- lists (rpush / lpop / llen) and expire
+  function d:rpush(k, v)
+    if self.nomem then return nil, "no memory" end
+    local l = live(self, k) and self.data[k] or nil
+    if l ~= nil and type(l) ~= "table" then return nil, "value not a list" end
+    if not l then
+      if full(self, k) then evict(self) end
+      l = {}
+      self.data[k], self.exp[k] = l, nil
+    end
+    self.writes = self.writes + 1
+    l[#l + 1] = v
+    touch(self, k)
+    return #l
+  end
+  function d:lpop(k)
+    local l = live(self, k) and self.data[k] or nil
+    if type(l) ~= "table" then return nil end
+    self.writes = self.writes + 1
+    return table.remove(l, 1)
+  end
+  function d:llen(k)
+    local l = live(self, k) and self.data[k] or nil
+    return type(l) == "table" and #l or 0
+  end
+  function d:expire(k, ttl)
+    if not live(self, k) then return nil, "not found" end
+    self.exp[k] = (ttl and ttl > 0) and (ngx.time() + ttl) or nil
+    return true
+  end
+  function d:delete(k)
+    self.writes = self.writes + 1
+    self.data[k], self.exp[k], self.used[k] = nil, nil, nil
+  end
+  function d:get_keys(max)
+    local out = {}
+    for k in pairs(self.data) do
+      if live(self, k) then out[#out + 1] = k end
+    end
+    table.sort(out)
+    if max and max > 0 then
+      for i = #out, max + 1, -1 do
+        out[i] = nil
+      end
+    end
+    return out
+  end
+  function d:flush_all()
+    self.data, self.exp, self.used = {}, {}, {}
+  end
+  return d
+end
 
 M.failed = 0
 

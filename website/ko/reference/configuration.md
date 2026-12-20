@@ -41,6 +41,7 @@ services:
 | `CORVUS_ADMIN_TRUSTED_PROXIES` | 관리 콘솔 앞에 둔 리버스 프록시 중 `X-Forwarded-For`와 `X-Forwarded-Proto`를 믿을 주소. 예: `10.0.0.5,172.30.0.0/16`. Corvus 자체 프록시 호스트는 넣지 않아도 됩니다. 다른 사람이 접속해 올 수 없는 주소만 넣으세요 |
 | `CORVUS_ADMIN_ALLOW_ANY=1` | 관리 콘솔 접근 허용 목록 때문에 접속이 막혔을 때 쓰는 복구 스위치 |
 | `CORVUS_RESOLVER` | 전달 대상 호스트 이름을 조회할 DNS 서버. 여러 서버는 공백으로 구분하며, IPv6 주소는 대괄호 없이 써도 됩니다(포트를 붙일 때는 `[2001:db8::1]:53`처럼 대괄호가 필요합니다). 값이 잘못되면 경고 로그를 남기고 기본값을 사용합니다. 기본값: Docker의 DNS, 호스트 네트워크에서는 `/etc/resolv.conf`의 첫 번째 `nameserver`. 시작 시 `gateway network` 로그에 사용 중인 DNS 서버가 표시됩니다. 선택 기능인 [확인된 봇의 역방향 DNS 확인](../security/bots.md#confirm-crawlers-with-reverse-dns)은 첫 번째 서버에 조회하며, 그 값이 IP 주소(포트 지정 가능)여야 합니다 |
+| `CORVUS_SCENARIO_DICT_MB` | [행동 시나리오](../security/behaviour.md#memory) 카운터에 쓰는 메모리(MB, 8–256, 기본값 `16`). 잘못된 값은 로그에 남기고 기본값을 씁니다. 메모리가 가득 차면 탐지를 놓칠 뿐입니다 |
 | `CORVUS_LOOPBACK=container` | 전달 대상 `127.0.0.1`/`localhost`가 Docker 호스트 대신 컨테이너 자신을 가리키게 합니다 |
 | `CORVUS_SUPERVISOR` | `auto`(기본값): Corvus가 컨테이너의 첫 프로세스(PID 1)이면 작은 감독 프로세스가 대신 실행되고 컨트롤 플레인을 자식으로 시작합니다. 컨트롤 플레인이 예기치 않게 멈추면(비정상 종료, 메모리 부족으로 커널이 종료) 게이트웨이는 메모리에 있는 차단 목록, 카운터, 로그인 세션을 그대로 유지한 채 계속 서비스하고, 컨트롤 플레인은 몇 초 안에 다시 시작해 게이트웨이를 이어받습니다. [컨트롤 플레인이 다시 시작되었습니다](troubleshooting.md#control-plane-restarted) 참고 · `on`: Corvus가 PID 1이 아닐 때도(예: `docker run --init`) 사용 · `off`: 감독 프로세스 없이 이전 버전처럼 컨트롤 플레인이 PID 1 |
 | `CORVUS_IPV6` | `auto`(기본값): 시스템에 IPv6가 있으면 IPv6로도 수신 · `off`: IPv4만 · `on`: 항상 IPv6로 수신하고 전달 대상도 IPv6 주소로 조회 |

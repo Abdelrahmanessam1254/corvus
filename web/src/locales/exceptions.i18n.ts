@@ -165,6 +165,9 @@ export const koExceptions = {
   exc_cat_scanner: "스캐너·정찰",
   exc_cat_protocol: "프로토콜 이상",
   exc_cat_other: "기타",
+  excGroup_scenarios: "행동 시나리오 집계",
+  exc_scenario_http_probing: "행동 시나리오: 경로 탐색",
+  exc_scenario_sensitive_files: "행동 시나리오: 민감한 파일 탐색",
 } as const;
 
 export type ExceptionsKey = keyof typeof koExceptions;

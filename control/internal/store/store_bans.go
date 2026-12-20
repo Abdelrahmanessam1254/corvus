@@ -18,15 +18,19 @@ type IPBan struct {
 	CreatedAt time.Time  `json:"created_at"`
 	ExpiresAt *time.Time `json:"expires_at"` // nil = until removed
 	CreatedBy *int64     `json:"created_by,omitempty"`
+	// Scenario is the behaviour scenario that made an automatic ban
+	// ("corvus/http-probing"); nil for every other ban.
+	Scenario *string `json:"scenario,omitempty"`
 }
 
-const banCols = `id, ip, reason, source, offenses, created_at, expires_at, created_by`
+const banCols = `id, ip, reason, source, offenses, created_at, expires_at, created_by, scenario`
 
 func scanBan(row interface{ Scan(...any) error }) (*IPBan, error) {
 	b := &IPBan{}
 	var exp sql.NullTime
 	var by sql.NullInt64
-	if err := row.Scan(&b.ID, &b.IP, &b.Reason, &b.Source, &b.Offenses, &b.CreatedAt, &exp, &by); err != nil {
+	var scn sql.NullString
+	if err := row.Scan(&b.ID, &b.IP, &b.Reason, &b.Source, &b.Offenses, &b.CreatedAt, &exp, &by, &scn); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrNotFound
 		}
@@ -38,6 +42,9 @@ func scanBan(row interface{ Scan(...any) error }) (*IPBan, error) {
 	}
 	if by.Valid {
 		b.CreatedBy = &by.Int64
+	}
+	if scn.Valid {
+		b.Scenario = &scn.String
 	}
 	return b, nil
 }
@@ -79,8 +86,8 @@ func (s *Store) UpsertBan(ctx context.Context, b *IPBan) error {
 		return err
 	}
 	if old == nil {
-		res, err := s.q.ExecContext(ctx, `INSERT INTO ip_bans(ip, reason, source, offenses, created_at, expires_at, created_by) VALUES (?,?,?,?,?,?,?)`,
-			b.IP, b.Reason, b.Source, b.Offenses, t, b.ExpiresAt, b.CreatedBy)
+		res, err := s.q.ExecContext(ctx, `INSERT INTO ip_bans(ip, reason, source, offenses, created_at, expires_at, created_by, scenario) VALUES (?,?,?,?,?,?,?,?)`,
+			b.IP, b.Reason, b.Source, b.Offenses, t, b.ExpiresAt, b.CreatedBy, b.Scenario)
 		if err != nil {
 			return err
 		}
@@ -88,8 +95,8 @@ func (s *Store) UpsertBan(ctx context.Context, b *IPBan) error {
 		b.CreatedAt = t
 		return nil
 	}
-	_, err = s.q.ExecContext(ctx, `UPDATE ip_bans SET reason=?, source=?, offenses=?, created_at=?, expires_at=?, created_by=? WHERE id=?`,
-		b.Reason, b.Source, b.Offenses, t, b.ExpiresAt, b.CreatedBy, old.ID)
+	_, err = s.q.ExecContext(ctx, `UPDATE ip_bans SET reason=?, source=?, offenses=?, created_at=?, expires_at=?, created_by=?, scenario=? WHERE id=?`,
+		b.Reason, b.Source, b.Offenses, t, b.ExpiresAt, b.CreatedBy, b.Scenario, old.ID)
 	b.ID, b.CreatedAt = old.ID, t
 	return err
 }

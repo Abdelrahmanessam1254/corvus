@@ -27,6 +27,7 @@ import (
 	"corvus/control/internal/hints"
 	"corvus/control/internal/history"
 	"corvus/control/internal/live"
+	"corvus/control/internal/scenario"
 	"corvus/control/internal/signin"
 	"corvus/control/internal/store"
 	"corvus/control/internal/traffic"
@@ -66,6 +67,7 @@ type Server struct {
 	Alerts       *alerts.Engine
 	GeoIP        GeoIPService // country database for security rules (nil = unavailable)
 	AutoBan      *autoban.Service
+	Scenarios    *scenario.Poller     // behaviour scenario counters (nil = none)
 	UnderAttack  *underattack.Service // automatic under-attack mode (nil = unavailable)
 	// SigninSessions pushes login page session versions to the gateway (nil = none).
 	SigninSessions *signin.Sessions
@@ -211,6 +213,9 @@ func (s *Server) Handler() http.Handler {
 	op("POST /api/bans/{id}/permanent", s.permanentBan)
 	priv("GET /api/settings/autoban", s.getAutoBan)
 	op("PUT /api/settings/autoban", s.putAutoBan)
+	priv("GET /api/scenarios", s.listScenarios) // behaviour scenarios, scenarios.go
+	op("PUT /api/scenarios/{name}", s.putScenario)
+	op("POST /api/scenarios/{name}/reset", s.resetScenario)
 	priv("GET /api/settings/pages", s.getPages) // custom block / error pages (pages.go)
 	op("PUT /api/settings/pages/{page}", s.putPage)
 	op("POST /api/settings/pages/{page}/reset", s.putPage)

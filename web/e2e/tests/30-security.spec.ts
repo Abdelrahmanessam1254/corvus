@@ -525,6 +525,62 @@ test("bans: settings form and manual ban", async ({ page, a11y }) => {
   await expect(row(page, "198.51.100.23")).toHaveCount(0);
 });
 
+test("behaviour scenarios: simulate first, switch on with confirmation, thresholds, reset", async ({ page, a11y }) => {
+  await gotoPage(page, "/behaviour", "Behaviour");
+  const probing = row(page, "corvus/http-probing");
+  const modes = page.getByRole("radiogroup", { name: "Mode: Path probing" });
+  await expect(modes.getByRole("radio", { name: "Simulate" })).toHaveAttribute("aria-checked", "true");
+  await expect(probing).toContainText("15 distinct paths in 30s");
+  await expect(page.getByText("No gateway counters received yet.", { exact: false })).toBeVisible();
+  await a11y("behaviour");
+  await snap(page, "behaviour");
+
+  // On asks first and shows what the simulation would have banned
+  await modes.getByRole("radio", { name: "On" }).click();
+  await expect(dialog(page)).toContainText("would have banned 0 times");
+  await dialog(page).getByRole("button", { name: "Switch on" }).click();
+  await expectToast(page, /Saved/);
+  await page.reload();
+  await expect(page.getByRole("radiogroup", { name: "Mode: Path probing" }).getByRole("radio", { name: "On" })).toHaveAttribute("aria-checked", "true");
+
+  // samples
+  await probing.getByRole("button", { name: /^Path probing/ }).click();
+  await expect(page.getByText("No samples yet.")).toBeVisible();
+
+  // thresholds: the limits are checked before saving
+  await probing.getByRole("button", { name: /Edit thresholds/ }).click();
+  const d = dialog(page);
+  await d.getByLabel("Threshold (distinct paths)").fill("1");
+  await expect(d.getByText("Enter a whole number from 2 to 500.")).toBeVisible();
+  await expect(d.getByRole("button", { name: "Save", exact: true })).toBeDisabled();
+  await a11y("behaviour-edit");
+  await d.getByLabel("Threshold (distinct paths)").fill("20");
+  await d.getByLabel("First ban (minutes)").fill("60");
+  await d.getByRole("button", { name: "Save", exact: true }).click();
+  await expectToast(page, /Saved/);
+  await expect(probing).toContainText("20 distinct paths in 30s");
+  await expect(probing).toContainText("first ban 1h");
+  await expect(probing).toContainText("changed");
+
+  // reset: simulation and the default numbers again
+  await probing.getByRole("button", { name: /Edit thresholds/ }).click();
+  await dialog(page).getByRole("button", { name: "Reset to defaults" }).click();
+  await expect(dialog(page)).toContainText("simulation, 15 paths");
+  await dialog(page).getByRole("button", { name: "Reset to defaults" }).click();
+  await expectToast(page, /Reset to defaults/);
+  await expect(page.getByRole("radiogroup", { name: "Mode: Path probing" }).getByRole("radio", { name: "Simulate" })).toHaveAttribute("aria-checked", "true");
+  await expect(probing).toContainText("15 distinct paths in 30s");
+
+  const audit = await apiCall(page.request, "GET", "/api/audit");
+  expect(JSON.stringify(audit)).toContain("scenario.reset");
+
+  // "Add exception" from a sample opens the exception editor with the scenario filled in
+  await page.goto("/security-exceptions?skip=scenario:http-probing&ip=203.0.113.7");
+  await expect(dialog(page)).toBeVisible();
+  await expect(dialog(page).getByRole("checkbox", { name: /Behaviour scenario: path probing/ })).toBeChecked();
+  await expect(page).toHaveURL(/\/security-exceptions$/);
+});
+
 test("certificates: upload, ACME wizard steps, DNS credentials", async ({ page, a11y }) => {
   await gotoPage(page, "/certificates", "Certificates");
   // the gateway's own self-signed default certificate serves as a real PEM pair

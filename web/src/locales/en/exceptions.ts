@@ -166,4 +166,7 @@ export const exceptionsStrings: Record<ExceptionsKey, string> = {
   exc_cat_scanner: "Scanners and reconnaissance",
   exc_cat_protocol: "Protocol anomalies",
   exc_cat_other: "Other",
+  excGroup_scenarios: "Behaviour scenario counting",
+  exc_scenario_http_probing: "Behaviour scenario: path probing",
+  exc_scenario_sensitive_files: "Behaviour scenario: sensitive files",
 };

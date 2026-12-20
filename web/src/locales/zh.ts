@@ -26,6 +26,7 @@ import { consoleHostStrings } from "./zh/consolehost";
 import { challengeStrings } from "./zh/challenge";
 import { underAttackStrings } from "./zh/underattack";
 import { botsStrings } from "./zh/bots";
+import { behaviourStrings } from "./zh/behaviour";
 import { exceptionsStrings } from "./zh/exceptions";
 import { signinStrings } from "./zh/signin";
 import { inspectionStrings } from "./zh/inspection";
@@ -259,12 +260,13 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   rule_login_failed: "管理员登录失败", ruled_login_failed: "统计窗口内登录失败次数超过阈值时告警。",
   rule_log_dropped: "访问日志丢失", ruled_log_dropped: "网关无法将访问日志传给 corvus-control 时告警。其中的安全事件不会计入自动封禁和其他告警。",
   rule_stream_bans_snapshot: "流转发未应用 IP 封禁", ruled_stream_bans_snapshot: "当应用 IP 封禁的流转发无法用当前封禁列表拒绝被封禁的客户端时告警(列表文件缺失或损坏,或流转发状态不再更新)。",
+  rule_scenario_pressure: "行为场景漏检", ruled_scenario_pressure: "当行为场景计数器因内存已满被淘汰、超过每分钟上限的命中被丢弃，或网关中的场景出错时发出告警。",
   thrl_error_rate: "5xx 错误率 ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "相对平均值", thrl_rate_limited: "拦截数 ≥", thrl_exploit: "检测数 ≥",
   thrl_waitroom_queue: "排队人数 ≥", thrl_cert_expiry: "剩余天数 ≤", thrl_login_failed: "失败次数 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx 错误率突增 · {s}", alt_latency_p95: "延迟升高 · {s}", alt_traffic_spike: "流量突增", alt_rate_limited: "速率限制激增 · {s}", alt_exploit: "漏洞利用尝试增加 · {s}",
   alt_security_events: "安全事件增加 · {s}", alt_attack_source: "重复攻击来源 IP · {s}", alt_scan_suspect: "疑似扫描器 · {s}", alt_waitroom_queue: "访问排队出现等待 · {s}", alt_redis_down: "缓存数据库连接中断",
-  alt_cert_expiry: "证书即将过期 · {s}", alt_acme_failed: "证书签发/续期失败 · {s}", alt_deploy_failed: "配置部署被拒绝 · 版本 #{s}", alt_login_failed: "管理员登录反复失败", alt_log_dropped: "访问日志丢失", alt_stream_bans_snapshot: "流转发未应用 IP 封禁",
+  alt_cert_expiry: "证书即将过期 · {s}", alt_acme_failed: "证书签发/续期失败 · {s}", alt_deploy_failed: "配置部署被拒绝 · 版本 #{s}", alt_login_failed: "管理员登录反复失败", alt_log_dropped: "访问日志丢失", alt_stream_bans_snapshot: "流转发未应用 IP 封禁", alt_scenario_pressure: "行为场景漏检",
   // users
   navUsers: "用户", usersDesc: "管理可访问控制台的用户及其权限。",
   roleAdmin: "管理员", roleOperator: "运维", roleViewer: "只读",
@@ -358,6 +360,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -386,7 +389,7 @@ export const zhAuditLabels: AuditLabels = {
   area: {
     proxy_host: "代理主机", stream: "流转发", redirection_host: "重定向主机", waitroom: "访问排队", certificate: "证书", dns_credential: "DNS 凭据", deploy: "部署", auth: "认证", setup: "初始设置",
     rate_limit: "速率限制", access_list: "Basic 认证", security_rule: "安全规则", ip_list: "IP 列表", geoip: "国家/地区数据库", settings: "设置", network: "网络", import: "导入", mfa: "MFA", user: "账号", ban: "IP 封禁", autoban: "自动封禁", sso: "SSO", token: "API 令牌", alert_channel: "告警渠道", alert_rules: "告警规则", backup: "备份", managed_rules: "托管规则", page: "页面", retention: "数据保留", unknown_hosts: "未知主机", bots: "已验证机器人",
-    traffic: "流量", under_attack: "受攻击模式", signin_user: "登录用户", signin_group: "登录用户分组", exception: "安全例外",
+    traffic: "流量", under_attack: "受攻击模式", signin_user: "登录用户", signin_group: "登录用户分组", exception: "安全例外", scenario: "行为场景",
   },
   verb: {
     create: "已创建", update: "已更新", delete: "已删除", upload: "已上传", apply: "已应用", rollback: "已回滚", login: "登录", logout: "退出登录",

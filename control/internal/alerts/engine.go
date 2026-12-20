@@ -29,6 +29,13 @@ type Sources struct {
 	UnderAttack func() []underattack.Transition
 	// Signin reports failed sign-ins on login pages per host and two-step events.
 	Signin SigninSource
+	// Scenarios reports what the behaviour scenarios lost (scenario.Poller).
+	Scenarios ScenarioSource
+}
+
+// ScenarioSource is the behaviour scenario counters (scenario.Poller).
+type ScenarioSource interface {
+	Pressure(window time.Duration, now time.Time) (evictions, dropped, errors int64)
 }
 
 // SigninSource is the login page sign-in service (signin.Service).
@@ -341,6 +348,17 @@ func (e *Engine) detect(ctx context.Context, set Settings, tr map[string]string,
 			if n, _ := c.GatewayLogDrops(win(r), now); float64(n) >= r.Threshold {
 				out = append(out, finding{rule: "log_dropped", key: "gateway", title: tr["log_dropped"],
 					text: fmt.Sprintf(tr["log_droppedText"], mins(win(r)), n), fields: [][2]string{{tr["count"], fmt.Sprint(n)}}})
+			}
+		}
+	}
+
+	if sc := e.Src.Scenarios; sc != nil {
+		if r, ok := on("scenario_pressure"); ok && r.Threshold > 0 {
+			ev, dr, er := sc.Pressure(win(r), now)
+			if n := ev + dr + er; float64(n) >= r.Threshold {
+				out = append(out, finding{rule: "scenario_pressure", key: "gateway", title: tr["scenario_pressure"],
+					text:   fmt.Sprintf(tr["scenario_pressureText"], mins(win(r)), ev, dr, er),
+					fields: [][2]string{{tr["count"], fmt.Sprint(n)}}})
 			}
 		}
 	}

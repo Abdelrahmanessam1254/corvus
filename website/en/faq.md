@@ -88,6 +88,13 @@ check. It needs no CAPTCHA provider and no third-party service. Visitors who pas
 and are not asked again for 24 hours by default. See
 [Challenge & under attack](security/challenge.md).
 
+### Why is a client listed as would-ban?
+
+[Behaviour scenarios](security/behaviour.md) start in simulation. A client listed as *would ban*
+went over a scenario's threshold, for example by asking for many missing paths or for `.env` files,
+but was not banned: the scenario only counts and keeps a sample. Check the samples, add an
+exception for legitimate clients, and switch the scenario on when you trust it.
+
 ### Can I block countries?
 
 Yes. Security rules can match the visitor's country (using a downloaded country database) and block,

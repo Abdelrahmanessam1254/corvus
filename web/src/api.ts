@@ -264,6 +264,23 @@ export interface BotsStatus {
   /** The gateway's resolver (CORVUS_RESOLVER); the reverse DNS check needs an IP address. */
   resolver: string; resolver_usable: boolean; error?: string;
 }
+/** Behaviour scenarios (ADR-007): GET /api/scenarios. */
+export type ScenarioMode = "off" | "simulate" | "on";
+export interface ScenarioNumbers { threshold: number; window_s: number; duration_s: number }
+export interface ScenarioSettings extends ScenarioNumbers { id: string; mode: ScenarioMode }
+export interface ScenarioCounts { sim_24h: number; sim_7d: number; on_24h: number; on_7d: number; dropped_24h: number; errors_24h: number }
+export interface ScenarioSample { scenario: string; key: string; host: string; n: number; window_s: number; paths: string[]; t: string; mode: "sim" | "on" }
+export interface Scenario {
+  id: string; key: string; name: string; exception_id: string; match: string; count: string; defaults: ScenarioNumbers;
+  settings: ScenarioSettings; stats: ScenarioCounts; samples: ScenarioSample[];
+}
+export interface ScenarioLimits { threshold: [number, number]; window_s: [number, number]; duration_s: [number, number] }
+export interface ScenariosStatus {
+  scenarios: Scenario[]; autoban_enabled: boolean; limits: ScenarioLimits;
+  evictions: Record<string, number>; errors: Record<string, number>; hits: Record<string, Record<string, number>>;
+  evictions_24h: number; dropped_24h: number; errors_24h: number;
+  last_poll: string | null; poll_error?: string;
+}
 /** GET /api/under-attack */
 export interface UnderAttackStatus {
   host_id: number; host: string; mode: "on" | "auto"; active: boolean; since?: string; until?: string; reason?: string;

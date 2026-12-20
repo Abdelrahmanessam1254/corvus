@@ -39,4 +39,7 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   logSecRule: "Regla de seguridad",
   logBan: "Estado de bloqueo",
   excListUsedN: "{n} excepción(es)",
+  excGroup_scenarios: "Recuento de escenarios de comportamiento",
+  exc_scenario_http_probing: "Escenario de comportamiento: sondeo de rutas",
+  exc_scenario_sensitive_files: "Escenario de comportamiento: archivos sensibles",
 };

@@ -27,6 +27,7 @@ const (
 	KindBody      = "body"      // a body result that may be skipped: body:too_large, body:encoded
 	KindEvasion   = "evasion"   // a body result that is never skipped
 	KindCategory  = "category"  // cat:<category>: every exploit and signature of a category
+	KindScenario  = "scenario"  // scenario:<name>: a behaviour scenario (ADR-007)
 )
 
 // Stage bits (rules.json "exf" of a host): which gateway stages the exceptions of a host
@@ -37,7 +38,7 @@ const (
 	StageChallenge = 4  // challenge rules and the under-attack challenge
 	StageRateLimit = 8  // limit_req / limit_conn
 	StageWaitroom  = 16 // access queue
-	StageAutoban   = 32 // bad-behaviour counting and automatic bans
+	StageAutoban   = 32 // bad-behaviour counting, behaviour scenarios and automatic bans
 )
 
 // Warning classes: an exception that has one must be confirmed when it is saved.
@@ -180,6 +181,20 @@ var features = []Entry{
 	{ID: "autoban", Kind: KindFeature, Skippable: true, Stage: StageAutoban},
 }
 
+// scenarioNames are the built-in behaviour scenarios (ADR-007, corvus/scenario.lua):
+// scenario:<name> leaves the requests an exception matches out of that scenario's
+// count. The gateway gets it at the start of the rewrite phase ($corvus_scnx).
+var scenarioNames = []string{"http-probing", "sensitive-files"}
+
+// ScenarioIDs are the skip ids of the behaviour scenarios (scenario:<name>).
+func ScenarioIDs() []string {
+	out := make([]string, len(scenarioNames))
+	for i, n := range scenarioNames {
+		out[i] = "scenario:" + n
+	}
+	return out
+}
+
 // Vocabulary returns every fixed id (signatures: the built-in ones), in a stable order.
 func Vocabulary() []Entry {
 	out := slices.Clone(features)
@@ -197,6 +212,9 @@ func Vocabulary() []Entry {
 	}
 	for _, c := range Categories {
 		out = append(out, Entry{ID: "cat:" + c, Kind: KindCategory, Category: c, Skippable: true, Stage: StageDetect | StageBody})
+	}
+	for _, id := range ScenarioIDs() {
+		out = append(out, Entry{ID: id, Kind: KindScenario, Skippable: true, Stage: StageAutoban})
 	}
 	return out
 }

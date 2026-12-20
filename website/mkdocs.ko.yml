@@ -33,6 +33,7 @@ nav:
       - IP 목록: security/ip-lists.md
       - 챌린지와 공격 대응 모드: security/challenge.md
       - 확인된 봇: security/bots.md
+      - 행동 시나리오: security/behaviour.md
       - 차단과 Rate Limit: security/bans.md
       - 로그인 페이지: security/login-page.md
   - 접속 대기열: access-queue.md

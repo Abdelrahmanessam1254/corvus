@@ -44,6 +44,9 @@ func parseHitKey(s string) string {
 	return ""
 }
 
+// HitKey is parseHitKey for other packages (the behaviour scenario samples).
+func HitKey(s string) string { return parseHitKey(s) }
+
 // keyNet returns the network a ban key covers.
 func keyNet(key string) *net.IPNet {
 	if _, n, err := net.ParseCIDR(key); err == nil {

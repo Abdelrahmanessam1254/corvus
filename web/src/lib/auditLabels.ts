@@ -5,13 +5,13 @@ export const areaLabels: Partial<Record<Lang, Record<string, string>>> = {
     ban: "IP 차단", autoban: "자동 차단", sso: "SSO",
     proxy_host: "프록시 호스트", redirection_host: "리디렉션 호스트", stream: "스트림", waitroom: "접속 대기열", certificate: "인증서", dns_credential: "DNS 인증 정보", deploy: "배포", auth: "인증", setup: "초기 설정",
     rate_limit: "Rate Limit", access_list: "Basic 인증", security_rule: "보안 규칙", ip_list: "IP 목록", geoip: "국가 DB", settings: "설정", network: "네트워크", import: "가져오기", mfa: "MFA", user: "계정", token: "API 토큰", alert_channel: "알림 채널", alert_rules: "알림 규칙", backup: "백업", managed_rules: "관리형 규칙", page: "페이지", retention: "데이터 보존", unknown_hosts: "알 수 없는 호스트", bots: "검증된 봇",
-    traffic: "트래픽", under_attack: "공격 대응 모드", signin_user: "로그인 사용자", signin_group: "로그인 사용자 그룹", exception: "보안 예외",
+    traffic: "트래픽", under_attack: "공격 대응 모드", signin_user: "로그인 사용자", signin_group: "로그인 사용자 그룹", exception: "보안 예외", scenario: "행동 시나리오",
   },
   en: {
     ban: "IP ban", autoban: "Auto ban", sso: "SSO",
     proxy_host: "Proxy host", redirection_host: "Redirection host", stream: "Stream", waitroom: "Access queue", certificate: "Certificate", dns_credential: "DNS credential", deploy: "Deployment", auth: "Auth", setup: "Setup",
     rate_limit: "Rate limit", access_list: "Basic auth", security_rule: "Security rule", ip_list: "IP list", geoip: "Country DB", settings: "Settings", network: "Network", import: "Import", mfa: "MFA", user: "Account", token: "API token", alert_channel: "Alert channel", alert_rules: "Alert rules", backup: "Backup", managed_rules: "Managed rules", page: "Page", retention: "Data retention", unknown_hosts: "Unknown hosts", bots: "Verified bots",
-    traffic: "Traffic", under_attack: "Under attack mode", signin_user: "Sign-in user", signin_group: "Sign-in group", exception: "Security exception",
+    traffic: "Traffic", under_attack: "Under attack mode", signin_user: "Sign-in user", signin_group: "Sign-in group", exception: "Security exception", scenario: "Behaviour scenario",
   },
 };
 

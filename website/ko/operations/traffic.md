@@ -155,6 +155,10 @@ IP 마스킹**을 켜면 트래픽 관제에서 내보낸 파일의 IP도 가려
 | `corvus_access_queue_active` | `room` | 접속 대기열에서 현재 입장(활성) 중인 방문자 수 |
 | `corvus_certificate_expiry_seconds` | `certificate`, `id` | 인증서 만료 시각(Unix 타임스탬프, 초) |
 | `corvus_access_log_dropped_total` | — | 컨트롤 플레인이 시작된 뒤 게이트웨이가 전달하지 못한 접근 로그 수([설명](#dropped-access-log-records)) |
+| `corvus_scenario_hits_total` | `scenario`, `mode`(`sim`, `on`) | 컨트롤 플레인이 시작된 뒤 [행동 시나리오](../security/behaviour.md) 적중 수: 시뮬레이션의 차단할 뻔함과 차단 |
+| `corvus_scenario_dropped_total` | `scenario` | 분당 상한을 넘어 버린 행동 시나리오 적중 수 |
+| `corvus_scenario_errors_total` | `scenario` | 게이트웨이의 행동 시나리오 오류 수(다음 설정 반영까지 그 워커에서 시나리오가 꺼짐) |
+| `corvus_scenario_dict_evictions_total` | `dict`(`corvus_scn`, `corvus_scn_sim`) | 메모리가 가득 차 밀려난 행동 시나리오 항목 수(탐지를 놓칠 뿐 잘못 차단하지 않음) |
 | `corvus_stream_ban_rejects_total` | `stream`(ID) | 컨트롤 플레인이 시작된 뒤 [스트림](../proxy/streams.md#ip-bans)에서 차단된 주소의 연결(UDP는 데이터그램)을 거부한 수 |
 | `corvus_stream_bans_snapshot_ok` | — | 모든 스트림 워커가 현재 차단 목록을 쓰면(또는 차단을 적용하는 사용 중인 스트림이 없으면) `1`, 목록이 없거나 손상되었거나 오래되었거나 보고되지 않으면 `0` |
 | `corvus_stream_bans_entries` | — | 스트림 차단 목록의 주소 범위 수(인접한 차단은 합쳐짐) |

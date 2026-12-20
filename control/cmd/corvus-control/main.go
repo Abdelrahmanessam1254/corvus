@@ -39,6 +39,7 @@ import (
 	"corvus/control/internal/ipset"
 	"corvus/control/internal/live"
 	"corvus/control/internal/netcfg"
+	"corvus/control/internal/scenario"
 	"corvus/control/internal/signin"
 	"corvus/control/internal/sigs"
 	"corvus/control/internal/store"
@@ -452,6 +453,11 @@ func run() error {
 		// the console over HTTPS verify against exactly that certificate
 		paths.ConsoleCert = paths.DefaultCert + "/fullchain.pem"
 	}
+	// behaviour scenario counters (lua_shared_dict corvus_scn): a wrong size is reported
+	// and the default used, so the gateway still starts
+	if paths.ScenarioDictMB, err = compiler.ScenarioDictSize(os.Getenv("CORVUS_SCENARIO_DICT_MB")); err != nil {
+		slog.Error("behaviour scenario memory", "err", err)
+	}
 	paths.IPv6, paths.ResolverIPv6 = ipv6Settings(env("CORVUS_IPV6", "auto"), ipv6Available)
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
 	hosts := adminHosts(env("CORVUS_ADMIN_HOSTS", ""), slog.Default())
@@ -643,6 +649,10 @@ func run() error {
 	// ban list of TCP/UDP streams as a range file (run/bans/current). That file is written
 	// before the gateway starts: its stream workers map it when they load the configuration.
 	ban := &autoban.Service{Store: st, Traffic: tc}
+	// Behaviour scenarios (ADR-007): their settings ride along with the ban list, their
+	// bans are recorded with the bad-behaviour ones, and their counters are polled.
+	scenarioStats := &scenario.Poller{Store: st}
+	ban.Scenarios = scenario.Hooks{Store: st, Stats: scenarioStats}
 	if withGateway {
 		ban.PushURL = "http://127.0.0.1:9180/bans"
 		ban.HitsURL = "http://127.0.0.1:9180/bad-behaviour"
@@ -756,6 +766,9 @@ func run() error {
 	if withGateway {
 		// access log records the gateway could not deliver (console, /metrics, alert)
 		go tc.PollLogDrops(ctx, "http://127.0.0.1:9180/log-drops", statusKey, traffic.LogDropsPollInterval)
+		// behaviour scenario counters and samples (console, /metrics, alert)
+		scenarioStats.URL, scenarioStats.StatusKey = "http://127.0.0.1:9180/scenarios", statusKey
+		go scenarioStats.Run(ctx, scenario.PollInterval)
 		// connections refused on TCP/UDP streams and the state of their ban list
 		go tc.PollStreamBans(ctx, filepath.Join(dataDir, "run", "stream-bans-status.json"), traffic.StreamBansPollInterval)
 	}
@@ -812,7 +825,7 @@ func run() error {
 	srv := &api.Server{Store: st, Deployer: dep, Paths: paths, Live: lv, Setup: setup,
 		Limiter: auth.NewLimiter(10, 10*time.Minute), UI: webui.Handler(), SecureCookie: tlsOn, Version: version, Updates: updates, Proxies: api.NewConsoleProxies(adminProxies, consoleKey),
 		AcctLimiter: auth.NewLimiter(10, 15*time.Minute),
-		Traffic:     tc, ACME: acmeSvc, NPMImportDir: env("CORVUS_IMPORT_DIR", "/import"), DataKey: dataKey, MFA: auth.NewMFAChallenges(), GeoIP: geo, AutoBan: ban, UnderAttack: ua, SigninSessions: sessions, History: hist, Rules: rulesSvc, Feeds: listFeeds}
+		Traffic:     tc, ACME: acmeSvc, NPMImportDir: env("CORVUS_IMPORT_DIR", "/import"), DataKey: dataKey, MFA: auth.NewMFAChallenges(), GeoIP: geo, AutoBan: ban, Scenarios: scenarioStats, UnderAttack: ua, SigninSessions: sessions, History: hist, Rules: rulesSvc, Feeds: listFeeds}
 	if or != nil {
 		srv.Gateway = or.Status
 		srv.GatewayProblem = or.Problem
@@ -823,6 +836,7 @@ func run() error {
 		RedisUp:     lv.Ping,
 		UnderAttack: ua.Drain,
 		Signin:      signinSvc,
+		Scenarios:   scenarioStats,
 		Rooms: func(ctx context.Context) []live.Stats {
 			rooms, err := st.ListWaitrooms(ctx)
 			if err != nil {

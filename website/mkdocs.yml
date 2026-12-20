@@ -118,6 +118,7 @@ nav:
       - IP lists: security/ip-lists.md
       - Challenge & under attack: security/challenge.md
       - Verified bots: security/bots.md
+      - Behaviour scenarios: security/behaviour.md
       - Bans & rate limits: security/bans.md
       - Login page: security/login-page.md
   - Access queue: access-queue.md

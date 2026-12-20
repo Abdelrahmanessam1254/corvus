@@ -346,6 +346,46 @@ c -o /dev/null -X DELETE $A/api/security-rules/$BBR
 sleep 2
 chk "$(code "$G/bb-after-unban")" 200 "bad-behaviour ban lifted"
 
+echo "[behaviour scenarios]"
+# ADR-007 M1: both scenarios simulate by default. A proxy host in front of the fixtures file
+# server, whose missing files are real upstream 404s; the client address comes from
+# X-Forwarded-For (trusted proxy $MYNET, set above), so each check uses its own client.
+SCH=$(c -X POST $A/api/proxy-hosts -d '{"domains":["scn.corvus.test"],"forward_scheme":"https","forward_host":"fixtures","forward_port":8443,"backend_tls":{"verify":false},"client_ip":"trusted_proxies"}' | js "d.get('id') or d.get('proxy_host',{}).get('id')")
+scn() { curl -s -o /dev/null -w '%{http_code}' -H 'Host: scn.corvus.test' -H "X-Forwarded-For: $1" "$G$2"; }
+scnstat() { c $A/api/scenarios | js "[(s['settings']['mode'], s['stats']['$2'], ' '.join(p for x in s['samples'] if x['key']=='$3' for p in x['paths'])) for s in d['scenarios'] if s['id']=='$1'][0]"; }
+chk "$(c $A/api/scenarios | js "[s['settings']['mode'] for s in d['scenarios']]")" "['simulate', 'simulate']" "both scenarios simulate by default"
+sleep 2
+S1=203.0.113.61; S2=203.0.113.62; S3=203.0.113.63
+codes=$(for p in /.env /.git/config /.aws/credentials; do scn $S1 $p; echo; done | tr '\n' ' ')
+chk "$(scn $S1 /scn-after-sweep)" 404 "simulation: the client still gets the upstream's answer after a sensitive-file sweep ($codes)"
+r=""; for _ in $(seq 1 20); do r=$(scnstat corvus/sensitive-files sim_24h $S1); case "$r" in *"/.env"*"/.git/config"*|*"/.git/config"*"/.env"*) break;; esac; sleep 2; done
+case "$r" in *", 0, "*|"") bad "sensitive-files would-ban not reported (got $r)";; *"/.git/config"*) ok "sensitive-files would-ban counted with the sampled paths ($r)";; *) bad "sensitive-files sample without the paths (got $r)";; esac
+chk "$(c $A/api/bans | js "len([b for b in d if b['ip']=='$S1'])")" 0 "simulation bans nobody"
+# path probing: 15 distinct paths the upstream answered with 404 (static files do not count)
+for i in $(seq 1 5); do scn $S3 /itest-scn/asset-$i.js >/dev/null; done
+for i in $(seq 1 15); do scn $S3 /itest-scn/missing-$i >/dev/null; done
+chk "$(scn $S3 /itest-scn/after)" 404 "simulation: probing client not refused"
+r=""; for _ in $(seq 1 20); do r=$(scnstat corvus/http-probing sim_24h $S3); case "$r" in *"/itest-scn/missing-"*) break;; esac; sleep 2; done
+case "$r" in *"404 /itest-scn/missing-"*) ok "http-probing would-ban sampled ($r)";; *) bad "http-probing would-ban not sampled (got $r)";; esac
+case "$r" in *".js"*) bad "static files sampled ($r)";; *) ok "static 404s are not counted";; esac
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/scenarios/sensitive-files -d '{"threshold":1}')" 422 "threshold below the limit refused"
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/scenarios/nope -d '{"mode":"on"}')" 404 "unknown scenario"
+# on: bans only while automatic bans are on
+chk "$(c -o /dev/null -w '%{http_code}' -X PUT $A/api/settings/autoban -d '{"enabled":true,"threshold":20,"window_s":600,"duration_s":120,"include_scans":false,"scan_threshold":200,"exempt":[]}')" 200 "automatic bans on"
+chk "$(c -X PUT $A/api/scenarios/sensitive-files -d '{"mode":"on"}' | js "d['mode']")" on "sensitive-files switched on"
+sleep 3
+codes=$(for p in /.env /.git/config /.aws/credentials; do scn $S2 $p; echo; done | tr '\n' ' ')
+chk "$(scn $S2 /scn-after-on)" 403 "on: the client is refused on its next request ($codes)"
+chk "$(scn 203.0.113.64 /scn-other)" 404 "on: other clients are not affected"
+r=""; for _ in $(seq 1 20); do r=$(c $A/api/bans | js "[(b['source'], b.get('scenario'), b['reason']) for b in d if b['ip']=='$S2']"); case "$r" in *"corvus/sensitive-files"*) break;; esac; sleep 2; done
+case "$r" in *"'auto', 'corvus/sensitive-files', 'sensitive files: 3 paths"*) ok "scenario ban recorded by corvus-control ($r)";; *) bad "scenario ban not recorded (got $r)";; esac
+chk "$(c $A/api/audit | js "len([a for a in d if a['action']=='scenario.update'])>0")" True "scenario change audited"
+chk "$(c -X POST $A/api/scenarios/sensitive-files/reset | js "d['mode']")" simulate "reset to simulation"
+c -o /dev/null -X PUT $A/api/settings/autoban -d '{"enabled":false,"threshold":20,"window_s":600,"duration_s":900,"include_scans":false,"scan_threshold":200,"exempt":[]}'
+for id in $(c $A/api/bans | js "' '.join(str(b['id']) for b in d if b['ip'] in ('$S1','$S2','$S3'))"); do c -o /dev/null -X DELETE $A/api/bans/$id; done
+c -o /dev/null -X DELETE $A/api/proxy-hosts/$SCH
+chk "$(c $A/api/scenarios | js "(d['last_poll'] is not None, d.get('poll_error', ''))")" "(True, '')" "corvus-control reads the gateway's /scenarios"
+
 echo "[challenge]"
 field() { sed -n "s/.*name=\"$1\" value=\"\([^\"]*\)\".*/\1/p" | head -1; }
 status() { head -1 | cut -d' ' -f2; }

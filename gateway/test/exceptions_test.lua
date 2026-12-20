@@ -258,4 +258,21 @@ eq(exc.flag(v, "w") and not exc.flag(v, "a"), true, "flags read back")
 eq(exc.flag("", "a") or exc.flag(nil, "a") or exc.flag("garbage", "a"), false, "no flags")
 eq(exc._render({ flags = {}, entries = { string.rep("x", 200) } }), ":+1", "a single entry too long")
 
+-- behaviour scenarios (ADR-007): a whole skip or one scenario, never from a skip rule
+local sc = exc.compile_skip({ "scenario:http-probing", "scenario:sensitive-files", "scenario:http-probing" })
+eq(sc.scenario["http-probing"] and sc.scenario["sensitive-files"], true, "scenario:<name> skips that scenario")
+eq(#sc.ids, 3, "scenario ids recorded")
+eq(exc.compile_skip({ "scenario" }).scenario, true, "scenario skips them all")
+eq(exc.compile_skip({ "scenario:http-probing" }, true).scenario, nil, "skip rules: no scenarios")
+local sctx = {}
+eq(exc.scenarios(sctx), nil, "no skips: no scenarios left out")
+exc.merge(sctx, exc.compile_skip({ "challenge" }), "1")
+eq(exc.scenarios(sctx), nil, "other skips: no scenarios left out")
+exc.merge(sctx, exc.compile_skip({ "scenario:sensitive-files" }), "2")
+exc.merge(sctx, exc.compile_skip({ "scenario:http-probing" }), "3")
+eq(exc.scenarios(sctx), ",http-probing,sensitive-files,", "$corvus_scnx: the names, sorted")
+eq(exc.has(sctx, "scenario", "http-probing"), true, "has scenario:<name>")
+exc.merge(sctx, exc.compile_skip({ "scenario" }), "4")
+eq(exc.scenarios(sctx), ",*,", "$corvus_scnx: all")
+
 T.done("exceptions_test")

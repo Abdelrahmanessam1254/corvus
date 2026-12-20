@@ -13,6 +13,7 @@
 --   ratelimit        limit_req / limit_conn of the host and its paths ($corvus_rlx)
 --   waitroom         the access queue (corvus/waitroom.lua)
 --   autoban          bad-behaviour counting here and automatic bans in corvus-control
+--   scenario, scenario:<name>   behaviour scenarios (corvus/scenario.lua; $corvus_scnx)
 -- Never: bans, block rules, the results of a body that could not be inspected
 -- completely (NEVER_SKIP), the per-client budgets, the login page and Basic auth.
 --
@@ -69,7 +70,7 @@ function _M.compile_skip(list, rule)
         ok = false
       elseif WHOLE[kind] and not arg and (not rule or kind == "challenge") then
         out[kind] = true
-      elseif kind == "exploits" or kind == "body" then
+      elseif kind == "exploits" or kind == "body" or (kind == "scenario" and not rule) then
         if not arg then
           out[kind] = true
         elseif out[kind] ~= true then
@@ -97,7 +98,7 @@ function _M.merge(ctx, s, src)
   for k in pairs(WHOLE) do
     if s[k] then cur[k] = true end
   end
-  for _, kind in ipairs({ "exploits", "body" }) do
+  for _, kind in ipairs({ "exploits", "body", "scenario" }) do
     local v = s[kind]
     if v == true then
       cur[kind] = true
@@ -123,6 +124,21 @@ function _M.has(ctx, kind, name)
   local v = s[kind]
   if v == true then return true end
   return v ~= nil and name ~= nil and v[name] == true
+end
+
+-- scenarios: the behaviour scenarios the request's skip set leaves out, as $corvus_scnx
+-- (",<name>,<name>," sorted; ",*," for all of them), or nil for none.
+function _M.scenarios(ctx)
+  local s = ctx.__skip
+  local v = s and s.scenario
+  if not v then return nil end
+  if v == true then return ",*," end
+  local names = {}
+  for k in pairs(v) do
+    names[#names + 1] = k
+  end
+  table.sort(names)
+  return "," .. concat(names, ",") .. ","
 end
 
 local FLAG_ORDER = { "a", "b", "c", "r", "w" }

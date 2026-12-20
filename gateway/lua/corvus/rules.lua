@@ -45,6 +45,7 @@ local ipkey = require("corvus.ipkey")
 local cond = require("corvus.cond")
 local exceptions = require("corvus.exceptions")
 local limiter = require("corvus.limiter")
+local scenario = require("corvus.scenario")
 local ffi = require("ffi")
 local bit = require("bit")
 
@@ -256,6 +257,7 @@ function _M.init(path)
       EXPLOIT_PATTERNS[#EXPLOIT_PATTERNS + 1] = p
     end
   end
+  scenario.patterns(EXPLOIT_PATTERNS)
   GEO = load_geo(cfg.geo)
   goodbot.init(cfg.bots)
   if cfg.body_signatures then body.set_signatures(cfg.body_signatures) end
@@ -719,6 +721,15 @@ function _M.rewrite(host_id)
       end
       if skipped(ctx, "waitroom") then used(ctx, { "waitroom" }, "w") end
       if skipped(ctx, "autoban") then used(ctx, { "autoban" }, "a") end
+      -- behaviour scenarios left out (log phase, corvus/scenario.lua): in a variable,
+      -- which an internal redirect (error_page) keeps and ngx.ctx does not
+      local sx = exceptions.scenarios(ctx)
+      if sx then
+        ngx.var.corvus_scnx = sx
+        for name in string.gmatch(sx, "[^,]+") do
+          used(ctx, name == "*" and { "scenario" } or { "scenario:" .. name, "scenario" })
+        end
+      end
     end
   end
   -- "Under attack" mode, decided first: a client without a pass is marked in the log
@@ -1244,6 +1255,8 @@ function _M.set_bans()
       ctl:incr("cfg_v", 1, 0)
     end
   end
+  -- behaviour scenario settings (corvus/scenario.lua); none from an older corvus-control
+  scenario.store(ctl, cfg.scn)
   if q then
     -- gateway bans corvus-control has processed: drop their pending records (and the
     -- local ban unless corvus-control keeps it: it is in "ips" then)
@@ -1433,55 +1446,10 @@ end
 local BB_V, BB_CFG = nil, nil -- per-worker compiled settings and their version
 local BB_AT = -1 -- when this worker last checked the version (ngx.now())
 
--- Hosts and path prefixes whose responses are not counted (bad_behaviour_exclude), as
--- pushed: "<domain>" or "<domain>/<path prefix>", the domain as the admin wrote it and
--- matched against the request's host ($host), "*.suffix" against its subdomains (see
--- bb_excluded). Compiled to domain (lower case) → true (the whole domain) or a list of
--- prefixes; nil when there are none.
-local function bb_exclude(list)
-  if type(list) ~= "table" then return nil end
-  local ex
-  for _, e in ipairs(list) do
-    if type(e) == "string" and e ~= "" then
-      local h, p = e, nil
-      local i = find(e, "/", 1, true)
-      if i then
-        h, p = sub(e, 1, i - 1), sub(e, i)
-      end
-      h = lower(h)
-      ex = ex or {}
-      if not p or p == "/" then
-        ex[h] = true
-      elseif ex[h] ~= true then
-        local l = ex[h] or {}
-        l[#l + 1] = p
-        ex[h] = l
-      end
-    end
-  end
-  return ex
-end
-
--- bb_excluded: whether the entries of ex (bb_exclude) cover a request for host h (lower
--- case, as $host) and path uri: an entry for h itself or a wildcard "*.suffix" that h is
--- a subdomain of, at any depth (as nginx matches server names). Only the domain the
--- request names counts, never the other domains of the proxy host that served it.
-local function bb_excluded(ex, h, uri)
-  local e = ex[h]
-  local i = 0
-  while true do
-    if e == true then return true end
-    if e then
-      for j = 1, #e do
-        local p = e[j]
-        if sub(uri, 1, #p) == p then return true end
-      end
-    end
-    i = find(h, ".", i + 1, true)
-    if not i then return false end
-    e = ex["*" .. sub(h, i)]
-  end
-end
+-- Hosts and path prefixes whose responses are not counted (bad_behaviour_exclude):
+-- compiled by cond.host_paths, matched by cond.host_path_in against the host the
+-- request names. Behaviour scenarios (corvus/scenario.lua) use the same list.
+local bb_exclude, bb_excluded = cond.host_paths, cond.host_path_in
 
 -- Settings pushed by corvus-control; each worker looks for a new version at most once a
 -- second (a shared-dict read per request is measurable on the hot path).
@@ -1542,6 +1510,9 @@ function _M.log(host_id, room)
     if wr then ngx.var.corvus_wr = wr end
   end
   accesslog.record() -- the host's access log (nginx's own access_log is off there)
+  -- behaviour scenarios (corvus/scenario.lua; never fails the request). Bad behaviour
+  -- below then finds a client a scenario banned already banned: one pending record.
+  scenario.observe(host_id, room)
   local cfg = bb_config()
   if not cfg then return end
   local status = tonumber(ngx.var.status)
@@ -1609,19 +1580,23 @@ end
 -- Status-port handler: pending gateway bans, {"hits": [<record>, ...], "epoch": "<id>"}.
 -- The epoch is created with the shared memory: when it changes, the gateway restarted
 -- with empty stores and corvus-control pushes its full lists again.
+-- epoch: the shared-memory epoch (created with the first read).
+local function epoch_id()
+  local ctl = control_dict()
+  if not ctl then return "" end
+  local epoch = ctl:get("epoch")
+  if not epoch then
+    ctl:add("epoch", string.format("%.3f-%d", ngx.now(), ngx.worker.pid()))
+    epoch = ctl:get("epoch") or ""
+  end
+  return epoch
+end
+
 function _M.bad_behaviour_hits()
   if not _M.status_key_ok() then return end
   local q = ngx.shared.corvus_bb_q
-  local ctl = control_dict()
   local out = {}
-  local epoch = ""
-  if ctl then
-    epoch = ctl:get("epoch")
-    if not epoch then
-      ctl:add("epoch", string.format("%.3f-%d", ngx.now(), ngx.worker.pid()))
-      epoch = ctl:get("epoch") or ""
-    end
-  end
+  local epoch = epoch_id()
   if q then
     for _, k in ipairs(q:get_keys(0)) do
       if sub(k, 1, 2) == "p:" then
@@ -1631,6 +1606,13 @@ function _M.bad_behaviour_hits()
     end
   end
   ngx.say('{"hits":[', table.concat(out, ","), '],"epoch":', cjson.encode(epoch), "}")
+end
+
+-- Status-port handler: behaviour scenario counters and samples (corvus/scenario.lua
+-- report), polled by corvus-control. The epoch is the one of /bad-behaviour.
+function _M.scenarios()
+  if not _M.status_key_ok() then return end
+  scenario.report(epoch_id())
 end
 
 -- Exposed for tests.

@@ -65,6 +65,14 @@ docker compose up -d
 - DNS 인증 정보 입력란은 이제 `[default]` 같은 INI 섹션 줄을 무시하며(전에는 거부), Google Cloud DNS의
   `dns_google_credentials`(JSON 키)는 여러 줄에 걸쳐 써도 됩니다.
 - Route 53과 Google Cloud 클라이언트가 들어가 이미지가 약 11 MB 커집니다(내려받는 크기는 약 3 MB 증가).
+- **행동 시나리오**(보안 → 행동 시나리오)는 없는 경로를 탐색하거나 `.env` 같은 파일을 찾는
+  클라이언트를 셉니다. 업그레이드하면 두 시나리오 모두 **시뮬레이션**으로 시작합니다. 차단할 뻔한
+  클라이언트를 세고 표본을 남기며, 켜기 전까지 아무도 차단하지 않습니다. 자동 차단과 나쁜 행동 설정,
+  기존 차단은 그대로입니다. [행동 시나리오](../security/behaviour.md)를 참고하세요.
+- 게이트웨이 공유 메모리가 18MB 늘어납니다(`corvus_scn` 16MB, `CORVUS_SCENARIO_DICT_MB`로 설정,
+  `corvus_scn_sim` 2MB).
+- 데이터베이스에 IP 차단의 `scenario` 열과 시나리오 일별 합계 테이블이 추가됩니다. 이전 버전으로
+  되돌리면 둘 다 무시됩니다.
 
 ## 1.11.0 참고 사항 { #notes-1-11 }
 

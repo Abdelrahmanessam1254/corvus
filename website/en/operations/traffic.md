@@ -162,6 +162,10 @@ with the *Viewer* role and scrape with `Authorization: Bearer <token>`.
 | `corvus_access_queue_active` | `room` | Visitors currently admitted (active) in the access queue |
 | `corvus_certificate_expiry_seconds` | `certificate`, `id` | Certificate expiry as a Unix timestamp (seconds) |
 | `corvus_access_log_dropped_total` | — | Access log records the gateway could not deliver to the control plane since it started ([details](#dropped-access-log-records)) |
+| `corvus_scenario_hits_total` | `scenario`, `mode` (`sim`, `on`) | [Behaviour scenario](../security/behaviour.md) hits since the control plane started: would-bans in simulation and bans |
+| `corvus_scenario_dropped_total` | `scenario` | Behaviour scenario hits dropped over the per-minute cap |
+| `corvus_scenario_errors_total` | `scenario` | Behaviour scenario errors in the gateway (the scenario is off in that worker until the next settings push) |
+| `corvus_scenario_dict_evictions_total` | `dict` (`corvus_scn`, `corvus_scn_sim`) | Behaviour scenario entries pushed out of full memory (missed detections, never wrong bans) |
 | `corvus_stream_ban_rejects_total` | `stream` (ID) | Connections (UDP: datagrams) refused on [streams](../proxy/streams.md#ip-bans) from banned addresses since the control plane started |
 | `corvus_stream_bans_snapshot_ok` | — | `1` while every stream worker uses the current ban list (or no enabled stream applies the bans), `0` when it is missing, damaged, outdated or not reported |
 | `corvus_stream_bans_entries` | — | Address ranges in the streams' ban list (adjacent bans merged) |

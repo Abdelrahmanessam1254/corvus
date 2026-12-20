@@ -40,6 +40,7 @@ description: "Corvus 보안 예외로 특정 요청에서 지정한 검사만 �
 | | `waitroom` | [접속 대기열](../access-queue.md)(확인 필요) |
 | | `bot` | [가짜 검색 엔진·모니터 처리](bots.md#fake-search-engines-and-monitors). 직접 운영하는 SEO 크롤러가 Googlebot User-Agent를 쓸 때 |
 | | `autoban` | [자동 차단](bans.md), 스캐너 탐지, 보안 알림에 집계하지 않습니다. 다른 검사가 거부하면 요청은 여전히 거부됩니다 |
+| 행동 시나리오 | `scenario:http-probing`, `scenario:sensitive-files` | 그 [행동 시나리오](behaviour.md)가 요청을 세지 않습니다. `autoban`은 모든 시나리오에서 제외합니다 |
 | 공격 패턴 분류 | `exploits:traversal`, `exploits:dotfile`, `exploits:scanner`, `exploits:sqli`, `exploits:xss`, `exploits:lfi`, `exploits:php-cgi`, `exploits:php-code`, `exploits:log4shell` | **알려진 공격 경로 차단**의 한 분류. 나머지 분류는 계속 차단하고, 공격 패턴을 기록만 하는 호스트에서는 계속 기록합니다 |
 | 탐지 분류 | `cat:sqli`, `cat:xss`, `cat:lfi`, `cat:rce`, `cat:deser`, `cat:scanner`, `cat:protocol`, `cat:other` | 그 분류에 속한 공격 패턴과 본문 시그니처 전체 |
 | 본문·헤더 시그니처 | `body:<시그니처>`, 예: `body:php-object` | [본문 검사](../proxy/proxy-hosts.md)의 시그니처 하나. 헤더와 쿠키에도 적용됩니다 |

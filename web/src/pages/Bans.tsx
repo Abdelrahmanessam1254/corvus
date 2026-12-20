@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Ban, Copy, Lock, Plus, Save, ShieldOff } from "lucide-react";
 import { api } from "../api";
@@ -11,13 +12,13 @@ import { SortTh } from "../components/hosts";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
-import { useI18n } from "../i18n";
+import { useI18n, type Key } from "../i18n";
 import { copyText, fmtDateTime, relTime } from "../lib/utils";
 import { isScanExclude, normalizeScanExclude } from "../lib/scanExclude";
 import { toggleSort } from "../lib/sort";
 import { sortBans, type BanSort } from "../lib/banSort";
 
-interface IPBan { id: number; ip: string; reason: string; source: "auto" | "manual"; offenses: number; created_at: string; expires_at: string | null }
+interface IPBan { id: number; ip: string; reason: string; source: "auto" | "manual"; offenses: number; created_at: string; expires_at: string | null; scenario?: string | null }
 interface AutoBan { enabled: boolean; threshold: number; window_s: number; duration_s: number; max_duration_s: number; permanent_after: number; include_scans: boolean; scan_threshold: number; scan_exclude?: string[]; exempt: string[];
   bad_behaviour: boolean; bad_behaviour_codes: number[]; bad_behaviour_threshold: number; bad_behaviour_window_s: number; bad_behaviour_exclude?: string[]; }
 
@@ -79,6 +80,11 @@ export default function Bans() {
   };
 
   const minutes = (sec: number) => Math.round(sec / 60);
+  const scenarioLabel = (id: string) => {
+    const k = `bhName_${id.replace(/^corvus\//, "").replace(/-/g, "_")}` as Key;
+    const s = t(k);
+    return s === k ? id : s;
+  };
 
   return (
     <>
@@ -152,6 +158,7 @@ export default function Bans() {
             <span className="ml-auto text-xs text-fg-subtle num">{t("nItems", { n: filtered.length })}</span>
           </Toolbar>
           <RefreshError res={bans} className="m-3" />
+          {bans.data?.some((b) => b.scenario) && <p className="px-4 pb-2 text-xs text-fg-subtle">{t("bansScenarioNote")} <Link to="/behaviour" className="text-brand hover:underline">{t("navBehaviour")}</Link></p>}
           {perm.error != null && <div className="px-4 pb-3"><ErrorBox error={perm.error} /></div>}
           {bans.loading ? <TableSkeleton cols={6} rows={4} /> : bans.error && !bans.data ? <div className="p-4"><ErrorBox error={bans.error} /></div> : !bans.data?.length ? (
             <EmptyState icon={Ban} title={t("noBans")} description={t("noBansDesc")} />
@@ -172,7 +179,8 @@ export default function Bans() {
                       </button>
                     </Td>
                     <Td className="hidden max-w-[22rem] truncate text-xs text-fg-muted md:table-cell" title={b.reason}>{b.reason}</Td>
-                    <Td><Badge tone={b.source === "auto" ? "warn" : "neutral"}>{b.source === "auto" ? t("banSourceAuto") : t("banSourceManual")}</Badge></Td>
+                    <Td><Badge tone={b.source === "auto" ? "warn" : "neutral"}>{b.source === "auto" ? t("banSourceAuto") : t("banSourceManual")}</Badge>
+                      {b.scenario && <Link to="/behaviour" className="ml-1 inline-block" title={b.scenario}><Badge tone="info">{scenarioLabel(b.scenario)}</Badge></Link>}</Td>
                     <Td className="num hidden sm:table-cell">{b.offenses}</Td>
                     <Td className="hidden text-fg-muted sm:table-cell" title={fmtDateTime(b.created_at, lang)}>{relTime(b.created_at, lang)}</Td>
                     <Td className="text-fg-muted" title={b.expires_at ? fmtDateTime(b.expires_at, lang) : undefined}>{b.expires_at ? fmtDateTime(b.expires_at, lang) : t("banUntilRemoved")}</Td>

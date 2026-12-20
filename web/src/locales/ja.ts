@@ -25,6 +25,7 @@ import { consoleHostStrings } from "./ja/consolehost";
 import { challengeStrings } from "./ja/challenge";
 import { underAttackStrings } from "./ja/underattack";
 import { botsStrings } from "./ja/bots";
+import { behaviourStrings } from "./ja/behaviour";
 import { exceptionsStrings } from "./ja/exceptions";
 import { signinStrings } from "./ja/signin";
 import { inspectionStrings } from "./ja/inspection";
@@ -259,12 +260,13 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   rule_login_failed: "管理者ログインの失敗", ruled_login_failed: "集計期間内のログイン失敗数がしきい値を超えたときに通知します。",
   rule_log_dropped: "アクセスログの欠落", ruled_log_dropped: "ゲートウェイがアクセスログを corvus-control に渡せないときに通知します。その中のセキュリティイベントは自動ブロックや他の通知に集計されません。",
   rule_stream_bans_snapshot: "ストリームの IP ブロック未適用", ruled_stream_bans_snapshot: "IP ブロックを適用するストリームが現在のブロックリストでブロック対象のクライアントを拒否できないときに通知します(リストファイルがない、破損している、またはストリームの状態が更新されない)。",
+  rule_scenario_pressure: "振る舞いシナリオの検知漏れ", ruled_scenario_pressure: "振る舞いシナリオのカウンターがメモリ不足で追い出された、分あたりの上限を超えた検知が破棄された、またはゲートウェイでシナリオのエラーが起きたときに通知します。",
   thrl_error_rate: "5xx 率 ≥", thrl_latency_p95: "p95 ≥", thrl_traffic_spike: "平均比", thrl_rate_limited: "ブロック数 ≥", thrl_exploit: "検知数 ≥",
   thrl_waitroom_queue: "待機人数 ≥", thrl_cert_expiry: "残り日数 ≤", thrl_login_failed: "失敗数 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx エラー率の急増 · {s}", alt_latency_p95: "レイテンシの悪化 · {s}", alt_traffic_spike: "トラフィック急増", alt_rate_limited: "レート制限の急増 · {s}", alt_exploit: "エクスプロイトの試行が増加 · {s}",
   alt_security_events: "セキュリティイベント増加 · {s}", alt_attack_source: "繰り返し攻撃する IP · {s}", alt_scan_suspect: "スキャナーの疑い · {s}", alt_waitroom_queue: "アクセスキューの待機 · {s}", alt_redis_down: "キャッシュDB切断",
-  alt_cert_expiry: "証明書の期限切れ間近 · {s}", alt_acme_failed: "証明書の発行・更新失敗 · {s}", alt_deploy_failed: "設定のデプロイが拒否されました · バージョン #{s}", alt_login_failed: "管理者ログインの失敗が続いています", alt_log_dropped: "アクセスログの欠落", alt_stream_bans_snapshot: "ストリームの IP ブロック未適用",
+  alt_cert_expiry: "証明書の期限切れ間近 · {s}", alt_acme_failed: "証明書の発行・更新失敗 · {s}", alt_deploy_failed: "設定のデプロイが拒否されました · バージョン #{s}", alt_login_failed: "管理者ログインの失敗が続いています", alt_log_dropped: "アクセスログの欠落", alt_stream_bans_snapshot: "ストリームの IP ブロック未適用", alt_scenario_pressure: "振る舞いシナリオの検知漏れ",
   // users
   navUsers: "ユーザー", usersDesc: "コンソールにアクセスできるユーザーとその権限を管理します。",
   roleAdmin: "管理者", roleOperator: "オペレーター", roleViewer: "閲覧者",
@@ -358,6 +360,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   ...challengeStrings,
   ...underAttackStrings,
   ...botsStrings,
+  ...behaviourStrings,
   ...exceptionsStrings,
   ...signinStrings,
   ...inspectionStrings,
@@ -384,7 +387,7 @@ export const jaAuditLabels: AuditLabels = {
   area: {
     proxy_host: "プロキシホスト", stream: "ストリーム", redirection_host: "リダイレクトホスト", waitroom: "アクセスキュー", certificate: "証明書", dns_credential: "DNS 認証情報", deploy: "デプロイ", auth: "認証", setup: "初期設定",
     rate_limit: "レート制限", access_list: "Basic 認証", security_rule: "セキュリティルール", ip_list: "IP リスト", geoip: "国データベース", settings: "設定", network: "ネットワーク", import: "インポート", mfa: "MFA", user: "アカウント", ban: "IP ブロック", autoban: "自動ブロック", sso: "SSO", token: "API トークン", alert_channel: "通知チャネル", alert_rules: "通知ルール", backup: "バックアップ", managed_rules: "マネージドルール", page: "ページ", retention: "データ保持", unknown_hosts: "不明なホスト", bots: "検証済みボット",
-    traffic: "トラフィック", under_attack: "攻撃対応モード", signin_user: "サインインユーザー", signin_group: "サインインユーザーのグループ", exception: "セキュリティ例外",
+    traffic: "トラフィック", under_attack: "攻撃対応モード", signin_user: "サインインユーザー", signin_group: "サインインユーザーのグループ", exception: "セキュリティ例外", scenario: "振る舞いシナリオ",
   },
   verb: {
     create: "作成", update: "更新", delete: "削除", upload: "アップロード", apply: "適用", rollback: "ロールバック", login: "サインイン", logout: "サインアウト",

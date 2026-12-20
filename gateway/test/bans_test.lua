@@ -273,6 +273,11 @@ local function denied(what, header, key)
       rules.set_under_attack()
       return out
     end,
+    scenarios = function()
+      out, ngx.status = nil, 200
+      rules.scenarios()
+      return out
+    end,
   }) do
     eq(call(), "forbidden", what .. ": " .. name)
     eq(ngx.status, 403, what .. ": " .. name .. " status")
@@ -287,5 +292,23 @@ denied("no key in env", "anything", nil)
 ngx.var.http_x_corvus_status_key, STATUS_KEY = "k3y-0123456789abcdef", "k3y-0123456789abcdef"
 eq(push({ ips = {} }), "0", "right key accepted")
 eq(ngx.status, 200, "right key status")
+
+-- behaviour scenario settings ride along with the ban list (corvus/scenario.lua)
+ctl = dict()
+ngx.shared.corvus_ctl = ctl
+eq(ctl:get("scn_v"), nil, "no scenario settings pushed yet")
+push({ ips = {}, scn = { v = 1, s = {} } })
+eq(ctl:get("scn_v") .. ":" .. ctl:get("scn"), "1:{}", "scenario settings stored for the workers")
+push({ ips = {}, scn = { v = 1, s = {} } })
+eq(ctl:get("scn_v"), 1, "unchanged settings: no new version")
+push({ ips = {} })
+eq(ctl:get("scn_v") .. ":" .. ctl:get("scn"), "2:", "a push without them (older corvus-control) switches them off")
+push({ ips = {} })
+eq(ctl:get("scn_v"), 2, "and stays off")
+-- the report (status key checked above) carries the epoch of /bad-behaviour
+ngx.header = {}
+out = nil
+rules.scenarios()
+eq(out, "{}", "scenario report answered")
 
 T.done("bans_test")

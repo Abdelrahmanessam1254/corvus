@@ -67,6 +67,14 @@ Database migrations only go forward: when a new version starts, it applies datab
   refused), and Google Cloud DNS's `dns_google_credentials` (a JSON key) may span several lines.
 - The image is about 11 MB larger (about 3 MB more to download): the Route 53 and Google Cloud
   clients are built in.
+- **Behaviour scenarios** (Security → Behaviour) count clients that probe for missing paths or look
+  for files such as `.env`. Both scenarios start in **simulation** on upgrade: they count and sample
+  would-be bans and ban nobody until you switch one on. Automatic ban and bad-behaviour settings
+  and existing bans are unchanged. See [Behaviour scenarios](../security/behaviour.md).
+- The gateway uses 18 MB more shared memory (`corvus_scn` 16 MB, set with
+  `CORVUS_SCENARIO_DICT_MB`, and `corvus_scn_sim` 2 MB).
+- The database gains a `scenario` column on IP bans and a table of daily scenario totals. An
+  earlier version ignores both after a downgrade.
 
 ## Notes for 1.11.0 { #notes-1-11 }
 

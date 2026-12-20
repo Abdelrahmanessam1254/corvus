@@ -47,7 +47,7 @@ func TestRenderExceptions(t *testing.T) {
 			Match: store.Expression{Groups: [][]store.Condition{conds}}}
 	}
 	all := mk("all", "all", nil, []string{"cat:deser", "challenge"}, true, &future, path)
-	webhook := mk("webhook", "hosts", []int64{hosts[1].ID, hosts[2].ID}, []string{"waitroom", "autoban"}, true, nil,
+	webhook := mk("webhook", "hosts", []int64{hosts[1].ID, hosts[2].ID}, []string{"waitroom", "autoban", "scenario:sensitive-files"}, true, nil,
 		store.Condition{Field: "ip.src", Operator: "in", Value: []string{"192.0.2.0/24", "list:" + strconv.FormatInt(ipl.ID, 10)}})
 	off := mk("off", "all", nil, []string{"ratelimit"}, false, nil, path)
 	expired := mk("expired", "all", nil, []string{"ratelimit"}, true, &past, path)
@@ -77,6 +77,9 @@ func TestRenderExceptions(t *testing.T) {
 	if e1.ID != all.ID || e1.Exp != future.Unix() || !slices.Equal(e1.Skip, []string{"body:java-deser", "body:new-deser", "body:php-object", "challenge"}) ||
 		len(e1.Match) != 1 || e1.Match[0][0].Op != "under" || e1.Match[0][0].Field != "http.path_normalized" {
 		t.Errorf("all hosts: %+v", e1)
+	}
+	if !slices.Contains(e2.Skip, "scenario:sensitive-files") {
+		t.Errorf("webhook: scenario skip not sent to the gateway: %v", e2.Skip)
 	}
 	if e2.ID != webhook.ID || e2.Exp != 0 || e2.Match[0][0].Values[0] != "c0000200/24" || len(e2.Match[0][0].Lists) != 1 {
 		t.Errorf("webhook: %+v", e2)

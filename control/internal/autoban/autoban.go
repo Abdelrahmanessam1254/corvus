@@ -188,6 +188,9 @@ type Service struct {
 	// SnapshotDir (optional) receives the ban list for TCP/UDP streams as a range file
 	// (snapshot.go), written whatever happens to the push.
 	SnapshotDir string
+	// Scenarios (optional) are the behaviour scenarios: their settings ride along with
+	// the ban list, and their gateway hits are recorded like bad-behaviour ones.
+	Scenarios ScenarioHooks
 
 	snapMu    sync.Mutex
 	snap      *snapshot
@@ -379,8 +382,8 @@ func (s *Service) Evaluate(ctx context.Context, now time.Time) []string {
 // banPayload is the body of PUT /bans:
 //
 //	{"ips": {"<ip>": <expires unix or 0>}, "now": <unix>,
-//	 "bb": <bad-behaviour configuration>, "ack": {"<ip>": "<hit id>"},
-//	 "removed": ["<ip>", ...]}
+//	 "bb": <bad-behaviour configuration>, "scn": <behaviour scenarios>,
+//	 "ack": {"<ip>": "<hit id>"}, "removed": ["<ip>", ...]}
 //
 // "ips" is always the full list. With "removed" (the entries of the previous push that
 // are gone) the gateway deletes just those; without it, it sweeps its whole store.
@@ -388,6 +391,7 @@ type banPayload struct {
 	IPs     map[string]int64   `json:"ips"`
 	Now     int64              `json:"now,omitempty"`
 	BB      badBehaviourConfig `json:"bb"`
+	Scn     any                `json:"scn,omitempty"`
 	Ack     map[string]string  `json:"ack"`
 	Removed *[]string          `json:"removed,omitempty"`
 }
@@ -421,7 +425,11 @@ func (s *Service) sync(ctx context.Context, now time.Time, always bool) (bool, e
 	if s.PushURL == "" {
 		return false, nil
 	}
-	p := banPayload{IPs: map[string]int64{}, BB: gatewayConfig(Load(ctx, s.Store))}
+	set := Load(ctx, s.Store)
+	p := banPayload{IPs: map[string]int64{}, BB: gatewayConfig(set)}
+	if s.Scenarios != nil {
+		p.Scn = s.Scenarios.GatewayConfig(ctx, set)
+	}
 	s.tracker.NoteOmitted(now, omitted, MaxBanEntries)
 	for _, b := range list {
 		var exp int64
@@ -564,6 +572,12 @@ func (s *Service) client() *http.Client {
 // banUntil returns when the automatic ban for the given offense ends; nil = permanent.
 // The first ban lasts DurationS and doubles with each repeat offense up to MaxDurationS.
 func banUntil(set Settings, offenses int, now time.Time) *time.Time {
+	return banUntilFrom(set, set.DurationS, offenses, now)
+}
+
+// banUntilFrom is banUntil with a first ban of baseS seconds (a behaviour scenario's own
+// duration); repeat offenses double it up to MaxDurationS, PermanentAfter applies.
+func banUntilFrom(set Settings, baseS, offenses int, now time.Time) *time.Time {
 	if set.PermanentAfter > 0 && offenses >= set.PermanentAfter {
 		return nil
 	}
@@ -571,7 +585,7 @@ func banUntil(set Settings, offenses int, now time.Time) *time.Time {
 	if limit <= 0 || limit > maxDuration {
 		limit = maxDuration
 	}
-	d := time.Duration(set.DurationS) * time.Second
+	d := time.Duration(baseS) * time.Second
 	for i := 1; i < offenses && d < limit; i++ {
 		d *= 2
 	}
