@@ -292,8 +292,17 @@ passes.
 
 ## Things to know { #things-to-know }
 
-- **Change only the primary.** A change made on the standby is overwritten by the next copy.
+- **Change only the primary,** apart from the standby's alert channels after a failover (below).
+  A change made on the standby is overwritten by the next copy.
   Changes made on the primary in the last minutes before it fails are not on the standby.
+- **Turn the standby's alert channels on after a failover.** This is the one change to make on
+  the standby. Its channels are turned off after every copy, so while it serves in place of a
+  failed primary it sends no alerts. To get alerts during that time, turn them on under
+  **Alerts → Channels**. Once the primary is back, turn them off again in the standby's console at
+  its own address (`https://192.168.1.12:9443`): the virtual IP leads to the primary again, and its
+  channels must stay on. A copy is applied only when the primary's data has changed, so until then
+  both machines send alerts. Or run `touch /var/lib/corvus-ha/apply-pending` on the primary: the
+  next run applies the copy again, which turns them off.
 - **Upgrade both.** Use the same image tag on both machines. The database is migrated by
   whichever version opens it, so do not let a newer primary's database reach an older
   standby: stop the timer while you upgrade.
