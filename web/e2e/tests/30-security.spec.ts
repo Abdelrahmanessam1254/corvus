@@ -384,6 +384,38 @@ test("security exceptions: two-step editor, confirmation, list", async ({ page, 
   await expect(row(page, "Search box")).toHaveCount(0);
 });
 
+// The console asks to confirm what it knows of (all hosts); corvus-control then wants one
+// more confirmation (client-controlled): that one is asked too, and both are sent.
+test("security exceptions: a confirmation corvus-control asks for after the console's own", async ({ page }) => {
+  const saves: Record<string, unknown>[] = [];
+  await page.route("**/api/security-exceptions", (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    const b = r.request().postDataJSON() as Record<string, unknown>;
+    saves.push(b);
+    if (saves.length === 1) return r.fulfill({ status: 422, json: { error: "validation", message: "confirm", fields: [{ field: "confirm", code: "confirm_required", message: "client_controlled" }] } });
+    return r.fulfill({ status: 201, json: { id: 99, ...b } });
+  });
+  await gotoPage(page, "/security-exceptions", "Security exceptions");
+  const d = await openDialog(page, "Add exception");
+  await d.getByRole("textbox", { name: "Name", exact: true }).fill("Chained confirmations");
+  await d.getByRole("radio", { name: "Every host" }).click();
+  await d.getByRole("textbox", { name: "Path", exact: true }).fill("/chain");
+  await d.getByRole("checkbox", { name: /SQL injection\s*exploits:sqli/ }).check();
+  await d.getByRole("textbox", { name: "Reason", exact: true }).fill("chained confirmations");
+  await d.getByRole("button", { name: "Save & deploy" }).click();
+  const first = dialog(page);
+  await expect(first.getByText("All hosts")).toBeVisible();
+  await expect(first.getByText("Client-controlled")).toHaveCount(0);
+  await first.getByRole("button", { name: "Confirm and save" }).click();
+  const second = dialog(page);
+  await expect(second.getByText("Client-controlled")).toBeVisible();
+  await second.getByRole("button", { name: "Confirm and save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(saves).toHaveLength(2);
+  expect(saves[0]).toMatchObject({ confirm: ["all_hosts"] });
+  expect(saves[1]).toMatchObject({ confirm: ["all_hosts", "client_controlled"], name: "Chained confirmations" });
+});
+
 test("managed rules and country database cards", async ({ page }) => {
   await gotoPage(page, "/security-rules");
   const url = page.getByRole("textbox", { name: "Update URL" });

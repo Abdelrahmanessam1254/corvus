@@ -490,6 +490,52 @@ test("traffic monitor: Create exception… asks for the confirmation corvus-cont
   expect(saves[1]).toMatchObject({ confirm: ["all_hosts"], reason: "search form sends SQL-like words" });
 });
 
+// After the console's own confirmation (body inspection off) corvus-control wants one more
+// (all hosts): the second confirmation is asked, not dropped, and both are sent.
+test("traffic monitor: Create exception… asks again when corvus-control wants more after the console's confirmation", async ({ page }) => {
+  await withTraffic(page);
+  const rid = "6".repeat(32);
+  const line = { ...refused, path: "/upload/big", why: "body:too_large", exploit: undefined, rid };
+  await page.route("**/api/traffic/logs*", (r) => r.fulfill({ json: { items: [line] } }));
+  const sg = { ...suggestion, detection: "body:too_large", category: undefined, pattern: undefined, path: "/upload/big", method: "POST", name: "POST /upload/big: body:too_large", ref: rid };
+  await page.route("**/api/security-exceptions/suggest", (r) => r.fulfill({ json: { suggestion: sg, source: "recent", input: {}, item: line } }));
+  await page.route("**/api/security-exceptions/preview", (r) => r.fulfill({ json: preview(false) }));
+  const saves: Record<string, unknown>[] = [];
+  await page.route("**/api/security-exceptions", (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    const b = r.request().postDataJSON() as Record<string, unknown>;
+    saves.push(b);
+    if (!(b.confirm as string[]).includes("all_hosts")) return r.fulfill({ status: 422, json: { error: "validation", message: "confirm", fields: [{ field: "confirm", code: "confirm_required", message: "all_hosts" }] } });
+    return r.fulfill({ status: 201, json: { id: 12, ...b } });
+  });
+  await gotoPage(page, "/traffic?tab=logs");
+  await page.getByRole("main").getByRole("row").nth(1).getByRole("button", { name: /Details/ }).click();
+  await page.getByRole("region", { name: "Decision" }).getByRole("button", { name: "Create exception…" }).click();
+  const dlg = page.getByRole("dialog").first();
+  await expect(dlg).toContainText("Checks it would have skipped");
+  await dlg.getByLabel(/Reason/).fill("large uploads on purpose");
+  await dlg.getByRole("button", { name: "Save & deploy" }).click();
+  const first = dialog(page);
+  await expect(first).toContainText("Body off");
+  await first.getByRole("button", { name: "Confirm and save" }).click();
+  const second = dialog(page);
+  await expect(second).toContainText("All hosts");
+  // cancelling the second one keeps the sheet open with nothing saved; saving again asks again
+  await second.getByRole("button", { name: "Cancel" }).click();
+  await expect(dlg).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  expect(saves).toHaveLength(1);
+  await dlg.getByRole("button", { name: "Save & deploy" }).click();
+  await dialog(page).getByRole("button", { name: "Confirm and save" }).click();
+  await expect(dialog(page)).toContainText("All hosts");
+  await dialog(page).getByRole("button", { name: "Confirm and save" }).click();
+  await expect(dlg).toBeHidden();
+  expect(saves).toHaveLength(3);
+  expect(saves[0]).toMatchObject({ confirm: ["body_off"] });
+  expect(saves[1]).toMatchObject({ confirm: ["body_off"] });
+  expect(saves[2]).toMatchObject({ confirm: ["body_off", "all_hosts"], reason: "large uploads on purpose" });
+});
+
 // Widen the suggestion (pattern, whole category, this address) and continue in the full
 // editor, which runs the impact preview on demand.
 test("traffic monitor: a widened suggestion continues in the exception editor", async ({ page }) => {
