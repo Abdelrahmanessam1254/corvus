@@ -226,7 +226,7 @@ export const ko = {
   npmDb: "NPM 데이터베이스", npmDbSqlite: "SQLite (기본)", npmDbMysql: "MySQL / MariaDB", npmDbHost: "호스트", npmDbHostHint: "Corvus가 NPM 데이터베이스에 접속할 수 있어야 합니다. 예: Corvus를 NPM의 Docker 네트워크에 연결하고 서비스 이름(db)을 입력하세요.", npmDbPort: "포트", npmDbName: "데이터베이스", npmDbUser: "사용자", npmDbPassword: "비밀번호", npmDbPasswordHint: "이번 가져오기에만 사용되며 저장되지 않습니다. 인증서 파일은 마운트한 NPM 볼륨에서 읽습니다.",
   npmPath: "NPM 데이터 경로", npmPathHint: "컨테이너에 읽기 전용으로 마운트한 NPM /data 경로입니다.", preview: "미리보기",
   importEmptyTitle: "가져올 경로를 입력하세요", importEmptyDesc: "미리보기에서 충돌 여부를 확인한 뒤 원하는 항목만 선택해 가져올 수 있습니다.", importNothing: "가져올 항목이 없습니다.",
-  conflict: "충돌", importable: "가져올 수 있음", warningsN: "경고 {n}건", importSelected: "{n}개 항목 선택됨", importNow: "선택 항목 가져오기",
+  conflict: "충돌", importable: "가져올 수 있음", warningOne: "경고 1건", warningsN: "경고 {n}건", importSelected: "{n}개 항목 선택됨", importNow: "선택 항목 가져오기",
   importDone: "가져오기 완료", importDoneDesc: "가져온 항목은 즉시 게이트웨이에 배포되었습니다.", skippedN: "건너뜀 {n}건",
   // account
   accountDesc: "비밀번호와 2단계 인증으로 관리자 계정을 보호합니다.", role: "권한", lastLogin: "마지막 로그인",

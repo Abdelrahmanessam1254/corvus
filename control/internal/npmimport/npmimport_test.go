@@ -403,3 +403,44 @@ func TestDroppedAdvancedWarning(t *testing.T) {
 		}
 	}
 }
+
+// The preview's Forward display must show the host after the path is stripped,
+// not the raw NPM value (#1038).
+func TestForwardDisplayUsesCleanedHost(t *testing.T) {
+	root := t.TempDir()
+	data := filepath.Join(root, "data")
+	os.MkdirAll(data, 0o755)
+	db, err := sql.Open("sqlite", filepath.Join(data, "database.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(npmSchema); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO proxy_host (id, domain_names, forward_scheme, forward_host, forward_port, ssl_forced, block_exploits, allow_websocket_upgrade, http2_support, enabled, advanced_config, locations)
+		VALUES (99, '["path.example.com"]', 'http', 'backend/v1/', 8080, 1, 1, 1, 1, 1, '', '[]')`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+
+	snap, err := Read(context.Background(), Source{DataDir: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h Host
+	found := false
+	for _, x := range snap.ProxyHosts {
+		if x.NPMID == 99 {
+			h, found = x, true
+		}
+	}
+	if !found {
+		t.Fatalf("host 99 not found among %d hosts", len(snap.ProxyHosts))
+	}
+	if h.ForwardHost != "backend" || h.Forward != "http://backend:8080" {
+		t.Fatalf("display should use cleaned host: host=%q forward=%q", h.ForwardHost, h.Forward)
+	}
+	if len(h.Warnings) != 1 || !strings.Contains(h.Warnings[0], "forward host contains a path") {
+		t.Fatalf("missing path warning: %v", h.Warnings)
+	}
+}

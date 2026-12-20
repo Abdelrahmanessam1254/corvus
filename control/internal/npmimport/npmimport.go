@@ -499,7 +499,6 @@ func Read(ctx context.Context, src Source) (*Snapshot, error) {
 		_ = json.Unmarshal([]byte(domains), &h.Domains)
 		npmLocations(&h, locations)
 		h.SSLForced, h.BlockExploits, h.Websocket, h.HTTP2, h.Enabled = ssl == 1, blk == 1, ws == 1, h2 == 1, en == 1
-		h.Forward = fmt.Sprintf("%s://%s:%d", h.ForwardScheme, h.ForwardHost, h.ForwardPort)
 		if strings.TrimSpace(h.AdvancedConfig) != "" && npmRefs.MatchString(h.AdvancedConfig) {
 			defaultTimeoutS := 60 // nginx's default; WebSocket hosts get an hour in Corvus
 			if h.Websocket {
@@ -513,6 +512,7 @@ func Read(ctx context.Context, src Source) (*Snapshot, error) {
 			h.Warnings = append(h.Warnings, "forward host contains a path; only the host part is imported")
 			h.ForwardHost = strings.SplitN(h.ForwardHost, "/", 2)[0]
 		}
+		h.Forward = fmt.Sprintf("%s://%s:%d", h.ForwardScheme, h.ForwardHost, h.ForwardPort)
 		snap.ProxyHosts = append(snap.ProxyHosts, h)
 	}
 	rows.Close()

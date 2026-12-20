@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, deployedVersion, isMissing, type NpmPreview } from "../api";
 import { ErrorBox, PageHeader, useSubmit, withVersion } from "../components/common";
 import { ErrorHint, hintOf } from "../components/ErrorHint";
+import { Tip, tipTrigger } from "../components/ui/overlay";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, EmptyState } from "../components/ui/display";
 import { Field, Input, Segmented, fieldErr } from "../components/ui/form";
@@ -29,6 +30,19 @@ function Section({ icon, title, count, selected, onAll, children }: { icon: type
         actions={count > 0 ? <><Button size="sm" variant="ghost" onClick={() => onAll(true)}>{t("selectAll")}</Button><Button size="sm" variant="ghost" onClick={() => onAll(false)}>{t("selectNone")}</Button></> : undefined} />
       {count === 0 ? <p className="px-4 pb-4 text-sm text-fg-subtle">{t("importNothing")}</p> : children}
     </Card>
+  );
+}
+
+function RowWarnings({ warnings }: { warnings?: string[] }) {
+  const { t } = useI18n();
+  if (!warnings?.length) return null;
+  const label = warnings.length === 1 ? t("warningOne") : t("warningsN", { n: warnings.length });
+  return (
+    <Tip label={<ul className="list-disc space-y-0.5 pl-4">{warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>}>
+      <span tabIndex={0} aria-label={`${label}: ${warnings.join(", ")}`} className={tipTrigger}>
+        <Badge tone="warn" icon={AlertTriangle}>{label}</Badge>
+      </span>
+    </Tip>
   );
 }
 
@@ -147,7 +161,7 @@ function ImportNpmInner() {
                     <Td><Check label={h.domains.join(", ")} checked={sel.h.has(h.npm_id)} onChange={(v) => toggle("h", h.npm_id, v)} /></Td>
                     <Td><div className="font-medium">{h.domains[0]}</div>{h.domains.length > 1 && <div className="text-xs text-fg-subtle">{h.domains.slice(1).join(", ")}</div>}</Td>
                     <Td className="hidden font-mono text-xs text-fg-muted md:table-cell"><span className="inline-flex items-center gap-1.5"><ArrowRight className="h-3 w-3" />{h.forward ?? "–"}</span></Td>
-                    <Td>{h.conflict ? <Badge tone="warn" icon={AlertTriangle}>{typeof h.conflict === "string" ? h.conflict : t("conflict")}</Badge> : <Badge tone="ok" dot>{t("importable")}</Badge>}</Td>
+                    <Td>{h.conflict ? <Badge tone="warn" icon={AlertTriangle}>{typeof h.conflict === "string" ? h.conflict : t("conflict")}</Badge> : <Badge tone="ok" dot>{t("importable")}</Badge>} <RowWarnings warnings={h.warnings} /></Td>
                   </Tr>
                 ))}
               </tbody>
@@ -163,7 +177,7 @@ function ImportNpmInner() {
                     <Td><Check label={h.domains.join(", ")} checked={sel.r.has(h.npm_id)} onChange={(v) => toggle("r", h.npm_id, v)} /></Td>
                     <Td><div className="font-medium">{h.domains[0]}</div>{h.domains.length > 1 && <div className="text-xs text-fg-subtle">{h.domains.slice(1).join(", ")}</div>}</Td>
                     <Td className="hidden font-mono text-xs text-fg-muted md:table-cell"><span className="inline-flex items-center gap-1.5"><ArrowRight className="h-3 w-3" />{h.forward ?? "–"}</span></Td>
-                    <Td>{h.conflict ? <Badge tone="warn" icon={AlertTriangle}>{typeof h.conflict === "string" ? h.conflict : t("conflict")}</Badge> : <Badge tone="ok" dot>{t("importable")}</Badge>}</Td>
+                    <Td>{h.conflict ? <Badge tone="warn" icon={AlertTriangle}>{typeof h.conflict === "string" ? h.conflict : t("conflict")}</Badge> : <Badge tone="ok" dot>{t("importable")}</Badge>} <RowWarnings warnings={h.warnings} /></Td>
                   </Tr>
                 ))}
               </tbody>
@@ -179,7 +193,7 @@ function ImportNpmInner() {
                     <Td><Check label={String(h.incoming_port)} checked={sel.s.has(h.npm_id)} onChange={(v) => toggle("s", h.npm_id, v)} /></Td>
                     <Td><span className="font-mono font-medium">{h.incoming_port}</span><span className="ml-2 text-xs text-fg-subtle">{[h.tcp_forwarding && "TCP", h.udp_forwarding && "UDP"].filter(Boolean).join(" + ")}</span></Td>
                     <Td className="hidden font-mono text-xs text-fg-muted md:table-cell"><span className="inline-flex items-center gap-1.5"><ArrowRight className="h-3 w-3" />{h.forward_host}:{h.forward_port}</span></Td>
-                    <Td>{h.conflict ? <Badge tone="warn" icon={AlertTriangle}>{typeof h.conflict === "string" ? h.conflict : t("conflict")}</Badge> : <Badge tone="ok" dot>{t("importable")}</Badge>}</Td>
+                    <Td>{h.conflict ? <Badge tone="warn" icon={AlertTriangle}>{typeof h.conflict === "string" ? h.conflict : t("conflict")}</Badge> : <Badge tone="ok" dot>{t("importable")}</Badge>} <RowWarnings warnings={h.warnings} /></Td>
                   </Tr>
                 ))}
               </tbody>
@@ -191,7 +205,7 @@ function ImportNpmInner() {
               <tbody>
                 {pv.certificates.map((c) => (
                   <Tr key={c.npm_id}><Td className="w-10"><Check label={c.name ?? String(c.npm_id)} checked={sel.c.has(c.npm_id)} onChange={(v) => toggle("c", c.npm_id, v)} /></Td>
-                    <Td><span className="font-medium">{c.name ?? c.nice_name ?? `#${c.npm_id}`}</span>{c.domains?.length ? <span className="ml-2 font-mono text-xs text-fg-subtle">{c.domains.join(", ")}</span> : null}</Td></Tr>
+                    <Td><span className="font-medium">{c.name ?? c.nice_name ?? `#${c.npm_id}`}</span>{c.domains?.length ? <span className="ml-2 font-mono text-xs text-fg-subtle">{c.domains.join(", ")}</span> : null} <RowWarnings warnings={c.warnings} /></Td></Tr>
                 ))}
               </tbody>
             </Table>

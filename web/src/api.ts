@@ -471,10 +471,10 @@ export type EventKind = "rate_limited" | "blocked_exploit" | "server_error" | "w
 export interface TrafficEvent { ts: number | string; kind: EventKind; host: string; path: string; ip: string; count: number }
 
 export interface NpmPreview {
-  proxy_hosts: { npm_id: number; domains: string[]; forward?: string; conflict?: string | boolean }[];
-  redirection_hosts?: { npm_id: number; domains: string[]; forward?: string; conflict?: string | boolean }[];
-  streams?: { npm_id: number; incoming_port: number; forward_host: string; forward_port: number; tcp_forwarding: boolean; udp_forwarding: boolean; conflict?: string | boolean }[];
-  certificates: { npm_id: number; name?: string; nice_name?: string; domains?: string[] }[];
+  proxy_hosts: { npm_id: number; domains: string[]; forward?: string; conflict?: string | boolean; warnings?: string[] }[];
+  redirection_hosts?: { npm_id: number; domains: string[]; forward?: string; conflict?: string | boolean; warnings?: string[] }[];
+  streams?: { npm_id: number; incoming_port: number; forward_host: string; forward_port: number; tcp_forwarding: boolean; udp_forwarding: boolean; conflict?: string | boolean; warnings?: string[] }[];
+  certificates: { npm_id: number; name?: string; nice_name?: string; domains?: string[]; warnings?: string[] }[];
   access_lists: { npm_id: number; name?: string }[];
   unknown_hosts?: { mode: "not_found" | "close" | "redirect"; redirect_url: string };
   warnings: string[];
