@@ -131,8 +131,9 @@ a redirect loop behind Cloudflare, see
 
 ### Does Corvus support wildcard certificates?
 
-Yes, with a DNS challenge. Saved DNS credentials are supported for Cloudflare, deSEC, DigitalOcean, DuckDNS,
-Gandi, GoDaddy, Hetzner, Namecheap and TransIP. You can also upload your own certificates. See
+Yes, with a DNS challenge. Saved DNS credentials are supported for Amazon Route 53, Cloudflare, deSEC,
+DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9 and other
+servers with TSIG dynamic updates) and TransIP. You can also upload your own certificates. See
 [Certificates](proxy/certificates.md).
 
 ### I forgot the admin password. How do I get back in?

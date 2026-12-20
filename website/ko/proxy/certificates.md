@@ -29,18 +29,21 @@ Let's Encrypt가 80 포트로 도메인을 확인합니다. 도메인의 DNS가 
 Corvus가 DNS 업체에 TXT 레코드를 만듭니다. **와일드카드 인증서**(`*.example.com`)나 인터넷에서
 접속할 수 없는 서버에 사용하세요.
 
-인증 정보 입력란은 `key = value` 형식을 받으며(`#` 또는 `;`로 시작하는 줄은 무시), certbot 및 Nginx Proxy Manager와 같은 키 이름을 사용하므로 NPM에서 복사한 값을 그대로 쓸 수 있습니다. 저장하기 전에 템플릿의 예시 값은 반드시 실제 값으로 바꾸세요(`replace the example value of … with your … credentials`). 인증 정보는 암호화해 저장하며 다시 보여 주지 않습니다.
+인증 정보 입력란은 `key = value` 형식을 받으며(`#` 또는 `;`로 시작하는 줄과 `[default]` 같은 섹션 줄은 무시), certbot 및 Nginx Proxy Manager와 같은 키 이름을 사용하므로 NPM에서 복사한 값을 그대로 쓸 수 있습니다. 저장하기 전에 템플릿의 예시 값은 반드시 실제 값으로 바꾸세요(`replace the example value of … with your … credentials`). 인증 정보는 암호화해 저장하며 다시 보여 주지 않습니다.
 
 | 업체 | 키 | 참고 |
 |---|---|---|
+| **Amazon Route 53** | `aws_access_key_id` + `aws_secret_access_key`. 선택: `aws_region`, `aws_hosted_zone_id`, `aws_role_arn`, `aws_external_id` | 아래 [Amazon Route 53](#amazon-route-53) 참고 |
 | **Cloudflare** | `dns_cloudflare_api_token`, 또는 `dns_cloudflare_email` + `dns_cloudflare_api_key` (Global API Key) | 토큰에 해당 영역의 **Zone → DNS → Edit** 및 **Zone → Read** 권한 필요 |
 | **deSEC** | `dns_desec_token` | desec.io의 Token management에서 만든 토큰. NPM의 `dns_desec_endpoint` 줄은 그대로 둬도 됨 |
 | **DigitalOcean** | `dns_digitalocean_token` | 읽기/쓰기 토큰 |
 | **DuckDNS** | `dns_duckdns_token` | |
 | **Gandi** | `dns_gandi_token` (개인 액세스 토큰), 또는 구형 `dns_gandi_api_key` | PAT에 *Domain · Manage technical configurations* 권한 필요 |
 | **GoDaddy** | `dns_godaddy_key` + `dns_godaddy_secret` | OTE(테스트) 키가 아닌 운영 키 |
+| **Google Cloud DNS** | `dns_google_credentials`(서비스 계정 키 JSON 또는 그 파일). 선택: `dns_google_project` | 아래 [Google Cloud DNS](#google-cloud-dns) 참고 |
 | **Hetzner** | `dns_hetzner_cloud_token` (Hetzner Cloud, 읽기/쓰기), 또는 구형 DNS Console `dns_hetzner_api_token` | |
 | **Namecheap** | `dns_namecheap_username` + `dns_namecheap_api_key` | 서버의 공인 IP를 Namecheap 화이트리스트에 등록해야 함 |
+| **RFC2136** (BIND9, Knot, PowerDNS 등) | `dns_rfc2136_server` + `dns_rfc2136_name` + `dns_rfc2136_secret`. 선택: `dns_rfc2136_port`(53), `dns_rfc2136_algorithm`(HMAC-SHA512), `dns_rfc2136_zone` | 아래 [RFC2136 (BIND9)](#rfc2136-bind9) 참고 |
 | **TransIP** | `dns_transip_username`(계정 이름) + `dns_transip_key`(API 개인 키), 또는 `dns_transip_key_file` | 아래 [TransIP](#transip) 참고 |
 
 레코드를 만든 뒤 Corvus는 도메인의 권한 네임서버가 그 레코드를 돌려줄 때까지 기다렸다가 Let's Encrypt에
@@ -71,6 +74,157 @@ MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...
 이름인 `dns_transip_key_file`에는 파일 경로를 적으며, 같은 방식으로 읽으므로 이것도 `/run/secrets`
 안을 가리켜야 합니다. Nginx Proxy Manager에서 가져온 TransIP 인증서는 보통 NPM 컨테이너 안의 파일을
 가리키므로 자동 갱신 없이 가져오고, 가져오기 결과에 경고로 표시됩니다.
+
+#### Amazon Route 53 { #amazon-route-53 }
+
+Corvus용 IAM 사용자를 만들어 액세스 키를 발급하고, DNS-01에 필요한 권한만 주세요.
+`Z0123456789ABCDEFGHIJ`는 호스팅 영역 ID로 바꾸세요(여러 영역을 나열해도 됩니다).
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["route53:ListHostedZones", "route53:ListHostedZonesByName"],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "route53:GetChange",
+      "Resource": "arn:aws:route53:::change/*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["route53:ChangeResourceRecordSets", "route53:ListResourceRecordSets"],
+      "Resource": "arn:aws:route53:::hostedzone/Z0123456789ABCDEFGHIJ",
+      "Condition": {
+        "ForAllValues:StringEquals": { "route53:ChangeResourceRecordSetsRecordTypes": ["TXT"] }
+      }
+    }
+  ]
+}
+```
+
+`Condition`은 선택 사항이며, 키가 TXT 레코드 말고는 바꾸지 못하게 합니다. 그다음 키를 입력하세요
+(`[default]`로 시작하는 Nginx Proxy Manager의 Route 53 인증 정보도 그대로 쓸 수 있습니다).
+
+```ini
+aws_access_key_id = AKIA...
+aws_secret_access_key = ...
+```
+
+선택 항목:
+
+- `aws_hosted_zone_id = Z0123456789ABCDEFGHIJ`: 영역 조회를 건너뜁니다(같은 도메인이 공개 영역과
+  비공개 영역에 모두 있을 때 유용).
+- `aws_role_arn = arn:aws:iam::123456789012:role/corvus-dns`: 인증서를 주문할 때 이 키로 해당 역할을
+  맡습니다(assume role). 예를 들어 영역을 가진 다른 계정의 역할을 쓸 수 있습니다. 역할의 신뢰 정책이
+  키의 사용자에게 `sts:AssumeRole`을 허용해야 하며, 역할에는 위 정책을 붙이세요. 신뢰 정책이 외부 ID를
+  요구하면 `aws_external_id = ...`를 추가하세요.
+- `aws_region`: Route 53은 글로벌 서비스라 기본값 `us-east-1`로 어디서나 동작합니다. 별도 파티션만
+  예외로, AWS 중국은 `cn-north-1` 또는 `cn-northwest-1`, GovCloud는 `us-gov-west-1`을 쓰세요(역할
+  ARN도 `arn:aws-cn:` 또는 `arn:aws-us-gov:`).
+
+장기 키(`AKIA…`)만 받습니다. 임시 키(`ASIA…`)는 만료되기 때문입니다. Corvus는 항상 입력한 키를 쓰며,
+호스트의 인스턴스 역할이나 `AWS_*` 환경 변수로 대신하지 않습니다. 비밀 키는 파일에서 읽을 수도
+있습니다(`aws_secret_access_key = file:/run/secrets/aws_secret`, [파일에서 비밀 값 읽기](#secrets-from-a-file) 참고).
+
+#### Google Cloud DNS { #google-cloud-dns }
+
+Google Cloud 콘솔에서 DNS 영역이 있는 프로젝트에 Corvus용 서비스 계정을 만드세요
+(**IAM 및 관리자 → 서비스 계정 → 서비스 계정 만들기**). 그리고 다음 권한을 가진 커스텀 역할을
+만들어(**IAM 및 관리자 → 역할 → 역할 만들기**) 부여하세요.
+
+- `dns.managedZones.list`
+- `dns.resourceRecordSets.list`, `dns.resourceRecordSets.create`, `dns.resourceRecordSets.update`,
+  `dns.resourceRecordSets.delete`
+- `dns.changes.create`, `dns.changes.get`
+
+미리 정의된 **DNS 관리자** 역할(`roles/dns.admin`)도 동작하지만 훨씬 많은 권한을 줍니다. 그다음
+서비스 계정의 **키 → 키 추가 → 새 키 만들기 → JSON**으로 키 파일을 받아, 그 내용을 인증 정보 입력란에
+그대로 붙여 넣거나(Nginx Proxy Manager가 저장하는 방식) `dns_google_credentials =` 뒤에 붙여 넣으세요.
+
+```ini
+dns_google_credentials = {
+  "type": "service_account",
+  "project_id": "my-project",
+  "private_key": "-----BEGIN PRIVATE KEY-----\n...",
+  "client_email": "corvus-dns@my-project.iam.gserviceaccount.com",
+  ...
+}
+```
+
+Corvus는 저장할 때 키를 확인하고 키의 `project_id`를 씁니다. `token_uri`가 Google의 주소
+(`https://oauth2.googleapis.com/token`)가 아닌 키는 거부합니다(Google이 발급한 키는 항상 이 주소입니다). 서비스 계정이 관리할 수 있는 다른
+프로젝트에 영역이 있다면 `dns_google_project = other-project`를 추가하세요. 키를 데이터베이스에
+두지 않으려면 Docker secret으로 마운트하고 그 경로를 입력하세요(certbot Google 플러그인도 여기에
+경로를 받습니다).
+
+```yaml
+services:
+  corvus:
+    secrets:
+      - gcp-dns.json
+secrets:
+  gcp-dns.json:
+    file: ./secrets/gcp-dns.json   # 컨테이너 사용자(PUID)가 읽을 수 있어야 함
+```
+
+```ini
+dns_google_credentials = /run/secrets/gcp-dns.json
+```
+
+#### RFC2136 (BIND9) { #rfc2136-bind9 }
+
+RFC2136은 직접 운영하는 DNS 서버(BIND9, Knot, PowerDNS 등)의 영역을 TSIG 키로 서명한 동적
+업데이트로 바꿉니다. BIND9 서버에서 키를 만들고, 그 키가 챌린지 레코드만 바꿀 수 있게 허용하세요.
+
+```sh
+tsig-keygen -a hmac-sha256 acme-key > /etc/bind/acme-key.conf
+```
+
+```text
+include "/etc/bind/acme-key.conf";
+
+zone "example.com" {
+    type primary;
+    file "/var/lib/bind/example.com.db";
+    update-policy {
+        grant acme-key. name _acme-challenge.example.com. TXT;
+    };
+};
+```
+
+이 규칙으로 `example.com`과 와일드카드 `*.example.com`을 모두 받을 수 있습니다(둘 다
+`_acme-challenge.example.com` 레코드를 씁니다). `www.example.com`이나 `*.dev.example.com`처럼 더 아래
+이름은 그 `_acme-challenge` 이름을 추가하거나, `grant acme-key. zonesub TXT;`로 영역 전체의 TXT
+레코드를 바꿀 수 있게 하세요. 그다음 서버와 키(`acme-key.conf`의 `secret`)를 입력하세요.
+
+```ini
+dns_rfc2136_server = 192.0.2.1
+dns_rfc2136_port = 53
+dns_rfc2136_name = acme-key.
+dns_rfc2136_secret = 0FzXtq...base64...=
+dns_rfc2136_algorithm = HMAC-SHA256
+```
+
+certbot과 같은 키 이름이므로 Nginx Proxy Manager의 RFC2136 인증 정보를 그대로 쓸 수 있습니다.
+`dns_rfc2136_server`는 IP 주소나 호스트 이름이며(`ns1.example.com:5353`처럼 포트를 함께 적어도
+됩니다), 알고리즘은 HMAC-SHA1, -SHA224, -SHA256, -SHA384, -SHA512 중 하나입니다(기본값은 certbot과
+같은 HMAC-SHA512). HMAC-MD5 키는 받지 않으니 `tsig-keygen -a hmac-sha256`으로 새 키를 만드세요.
+비밀 값은 파일에서 읽을 수도 있습니다(`dns_rfc2136_secret = file:/run/secrets/tsig`).
+
+Corvus는 corvus-control 컨테이너에서 TCP 53 포트(또는 지정한 포트)로 업데이트를 보냅니다. 따라서
+서버가 컨테이너에서 접속 가능해야 하고, 컨테이너 주소에서 오는 업데이트를 받아야 합니다
+(`allow-update`/`update-policy`와 방화벽 확인). 사설 네트워크 주소는 쓸 수 있지만, 알림 웹훅이나
+SSO와 마찬가지로 루프백(`127.0.0.1`, `::1`), 링크 로컬(클라우드 메타데이터 주소 `169.254.169.254`
+포함), 미지정 주소와 멀티캐스트 주소는 거부합니다. 호스트 이름이 그런 주소로 풀릴 때도 마찬가지입니다.
+
+Corvus는 공개 DNS에 SOA 레코드를 물어 영역을 찾습니다. 서버가 숨겨진 주 서버(영역의 NS 레코드에 없는
+서버)이거나 영역이 인터넷에서 보이지 않으면 `dns_rfc2136_zone = example.com.`을 추가하세요. Let's
+Encrypt는 여전히 영역의 공개 네임서버에서 레코드를 확인하므로, 변경 사항이 10분 대기 시간 안에 (영역
+전송으로) 그 서버들에 전달되어야 합니다.
 
 #### 저장된 DNS 인증 정보 { #saved-dns-credentials }
 

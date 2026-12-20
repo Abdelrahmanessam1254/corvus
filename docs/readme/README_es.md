@@ -72,7 +72,7 @@ OpenResty, plano de control en Go, consola en React) que puede **importar una co
 - Backends HTTPS: se verifica el certificado del backend (activado por defecto en los hosts nuevos), con un nombre de certificado opcional y su propia CA de confianza
 - Ubicaciones personalizadas: rutas (p. ej. `/api`) hacia su propio upstream, con las protecciones del host
 - Hosts de redirección: envíe dominios a otro dominio (301/302/303/307/308, conservando opcionalmente la ruta), con el mismo TLS y la misma protección
-- Certificados gratuitos de Let's Encrypt (HTTP-01 o DNS-01 mediante Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, TransIP, con credenciales del proveedor guardadas y reutilizables) con renovación automática, o suba los suyos (y reemplácelos en su sitio al renovarlos)
+- Certificados gratuitos de Let's Encrypt (HTTP-01 o DNS-01 mediante Amazon Route 53, Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136 (BIND9), TransIP, con credenciales del proveedor guardadas y reutilizables) con renovación automática, o suba los suyos (y reemplácelos en su sitio al renovarlos)
 - Streams: reenvíe puertos TCP/UDP (bases de datos, SSH, MQTT, servidores de juegos) a otro host, con terminación TLS y PROXY protocol (entrante y saliente) opcionales para TCP
 - Los nombres de host desconocidos reciben, a su elección, una página 404, el cierre de la conexión o una redirección
 - IP real del cliente detrás de Cloudflare, de proxies de confianza o mediante PROXY protocol (FRP, HAProxy, balanceadores de carga); protección opcional con contraseña por host

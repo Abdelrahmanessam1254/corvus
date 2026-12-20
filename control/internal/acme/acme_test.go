@@ -44,6 +44,9 @@ func TestProviders(t *testing.T) {
 		"namecheap":    "dns_namecheap_username = u\ndns_namecheap_api_key = k",
 		"desec":        "dns_desec_token = t\ndns_desec_endpoint = https://desec.io/api/v1/", // NPM's certbot-dns-desec keys
 		"transip":      "dns_transip_username = acct\ndns_transip_key = " + testKeyPEM(t, false),
+		"google":       testGoogleKey(t, "my-dns-project"), // NPM keeps the key JSON alone
+		"rfc2136":      "dns_rfc2136_server = 192.0.2.1\ndns_rfc2136_name = acme-key.\ndns_rfc2136_secret = " + testTSIG,
+		"route53":      "[default]\naws_access_key_id = " + testAWSKeyID + "\naws_secret_access_key = " + testAWSSecret,
 	}
 	for _, p := range Providers {
 		if _, err := ParseCredentials(p.ID, p.Template); err == nil {
@@ -77,7 +80,7 @@ func TestProviders(t *testing.T) {
 	if _, err := dnsProvider("cloudflare", Credentials{APIToken: "t"}, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dnsProvider("route53", Credentials{}, ""); err == nil {
+	if _, err := dnsProvider("azure", Credentials{}, ""); err == nil {
 		t.Fatal("unknown provider accepted")
 	}
 }

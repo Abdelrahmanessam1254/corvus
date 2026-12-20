@@ -3,7 +3,7 @@ import type { DnsCredential } from "../api";
 import type { DnsProvider } from "../hooks/useDnsProviders";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
-import { autoCredName } from "../lib/dnsCreds";
+import { autoCredName, credRows } from "../lib/dnsCreds";
 import { IdField, Input, Select, Textarea } from "./ui/form";
 
 /** A DNS-01 credential choice: a saved credential, or new credentials (saved with the certificate). */
@@ -37,7 +37,7 @@ export function DnsCredentialInputs({ providers, provider, creds, onChange, erro
         )}
       </IdField>
       <IdField label={t("dnsCredentials")} required hint={t("dnsCredentialsHint")} error={error}>
-        {(id) => <Textarea id={id} rows={4} spellCheck={false} autoComplete="off" className="font-mono text-xs leading-5" invalid={!!error}
+        {(id) => <Textarea id={id} rows={credRows(creds)} spellCheck={false} autoComplete="off" className="font-mono text-xs leading-5" invalid={!!error}
           value={creds} onChange={(e) => onChange({ provider, creds: e.target.value })} />}
       </IdField>
     </>

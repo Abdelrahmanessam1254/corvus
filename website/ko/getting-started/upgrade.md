@@ -54,6 +54,18 @@ docker compose up -d
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
 - **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
 
+## 1.11.0 이후 버전 참고 사항 { #notes-after-1-11 }
+
+- **새 DNS-01 업체**: [Amazon Route 53](../proxy/certificates.md#amazon-route-53),
+  [Google Cloud DNS](../proxy/certificates.md#google-cloud-dns),
+  [RFC2136(BIND9 등 TSIG를 쓰는 서버)](../proxy/certificates.md#rfc2136-bind9). 다른 업체의 저장된 DNS
+  인증 정보와 인증서는 바뀌지 않습니다. 예전에 이 업체들을 쓰는 Nginx Proxy Manager 인증서를 가져와
+  자동 갱신 없이 들어온 인증서는 그대로입니다. Corvus가 갱신하게 하려면 그 도메인으로 DNS-01 인증서를
+  새로 요청하세요.
+- DNS 인증 정보 입력란은 이제 `[default]` 같은 INI 섹션 줄을 무시하며(전에는 거부), Google Cloud DNS의
+  `dns_google_credentials`(JSON 키)는 여러 줄에 걸쳐 써도 됩니다.
+- Route 53과 Google Cloud 클라이언트가 들어가 이미지가 약 11 MB 커집니다(내려받는 크기는 약 3 MB 증가).
+
 ## 1.11.0 참고 사항 { #notes-1-11 }
 
 - **보안 예외**: *보안* 아래에 새 화면이 생겼습니다. 예외를 추가하기 전에는 아무것도 바뀌지 않습니다.

@@ -174,7 +174,7 @@ sign-in), `mfa_enabled` and `disabled`.
 | POST | `/api/certificates/acme` | operator | Order a Let's Encrypt certificate (HTTP-01 or DNS-01) |
 | POST | `/api/certificates/{id}/renew` | operator | Renew now |
 | DELETE | `/api/certificates/{id}` | operator | Delete |
-| GET | `/api/acme/dns-providers` | viewer | Supported DNS-01 providers |
+| GET | `/api/acme/dns-providers` | viewer | Supported DNS-01 providers: `id`, `name`, `credentials_template`. IDs: `cloudflare`, `desec`, `digitalocean`, `duckdns`, `gandi`, `godaddy`, `google`, `hetzner`, `namecheap`, `rfc2136`, `route53`, `transip` (see [DNS credential keys](#dns-credential-keys)) |
 | GET | `/api/dns-credentials` | viewer | Saved DNS-01 credentials: `id`, `name`, `provider`, `used_by` (certificates), timestamps; the secret is never returned |
 | POST | `/api/dns-credentials` | operator | Save one: `provider`, `credentials` (certbot ini text), optional `name` (default: provider name, "Cloudflare 2", …) |
 | PUT | `/api/dns-credentials/{id}` | operator | Rename (`name`) and/or replace the secret (`credentials`, optional `provider`); certificates use a new secret from their next renewal |
@@ -440,6 +440,19 @@ countries and rate limits do not apply to them.
 For DNS-01, `dns_credential_id` picks a saved DNS credential instead; new `dns_credentials` are saved
 as a DNS credential (named `dns_credential_name`, or automatically) and the certificate references it.
 The same fields work for `POST /api/certificates/acme`.
+
+<a id="dns-credential-keys"></a>**DNS credential keys**: `dns_credentials` as a string, and the `credentials` of
+`/api/dns-credentials`, are certbot-style `key = value` lines (as in Nginx Proxy Manager); lines starting with
+`#` or `;` and section lines such as `[default]` are ignored, and any value can be a file reference
+`file:/run/secrets/name`. Keys per provider (optional ones in brackets):
+
+- `route53`: `aws_access_key_id`, `aws_secret_access_key` [`aws_region` (default `us-east-1`), `aws_hosted_zone_id`, `aws_role_arn`, `aws_external_id` (only with `aws_role_arn`)]. Only long-term `AKIA…` keys are accepted.
+- `google`: `dns_google_credentials` (the service account key JSON, which may span several lines, or a path in `/run/secrets` to it; the key JSON may also be given without `dns_google_credentials =`; a `token_uri` other than `https://oauth2.googleapis.com/token` is refused) [`dns_google_project` (default: the key's `project_id`)].
+- `rfc2136`: `dns_rfc2136_server` (IP or host name, optionally `:port`; loopback, link-local, unspecified and multicast addresses are refused), `dns_rfc2136_name` (TSIG key name), `dns_rfc2136_secret` (base64) [`dns_rfc2136_port` (53), `dns_rfc2136_algorithm` (`HMAC-SHA1`…`HMAC-SHA512`, default `HMAC-SHA512`; HMAC-MD5 is refused), `dns_rfc2136_zone` (skips the SOA lookup)].
+- The others as in [Certificates](../website/en/proxy/certificates.md#dns-01).
+
+Values are checked when they are saved (formats, the service account key, the TSIG secret); a `422` on
+`credentials` names the key that is wrong but never quotes the value. Unknown keys are dropped.
 
 **Certificate fields**: `POST /api/certificates` takes `certificate` and `private_key` (PEM text) and an optional `name`; when `name` is empty the first domain of the certificate is used. Success returns `201` with the certificate object, `kind` `custom` and `status` `valid`. Problems with the key (an empty key box or one without a usable private key, a certificate pasted in the key box, a key protected by a passphrase, a key that cannot be read, a key that does not belong to the first certificate, or a key larger than 64 KB) return `422` with field `private_key` and code `invalid`; problems with the certificate (no certificate, a certificate that cannot be read or has expired, a certificate larger than 256 KB, or a chain whose server certificate is not first) return `422` with field `certificate` and code `invalid`. The message says what to change. `PUT /api/certificates/{id}` takes the same body and reports the same errors; an empty `name` keeps the stored name. It returns `200` with `{ "certificate", "version" }`, where `certificate` is the updated object and `version` is the configuration version the redeploy created (an entry of `GET /api/deployments`). An ACME certificate returns `422` with field `certificate` and code `not_custom`; an unknown id returns `404` `not_found`. `DELETE /api/certificates/{id}` returns `200` with `{ "status": "ok" }`; while a proxy host, redirection host or stream still uses the certificate it returns `409` with error `conflict` and a message such as "certificate is used by 2 proxy host(s)" (or "redirection host(s)" / "stream(s)"). The certificate object, as listed by `GET /api/certificates` and returned above, has `id`, `name`, `kind` (`custom` or `acme`), `domains`, `not_after`, `created_at`, `status` (`valid`, `pending` or `error`), `last_error` and `auto_renew`, plus `challenge`, `dns_credential_id` and `last_error_hint` when they are set.
 

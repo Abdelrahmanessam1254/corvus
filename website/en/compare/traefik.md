@@ -40,7 +40,7 @@ opposite approach: you add hosts in a console, and the security layer is built i
 |---|---|---|
 | Configuration | Docker labels, Kubernetes, files | Web console, HTTP API |
 | Dashboard | Read-only view of routes | Full management |
-| Let's Encrypt, DNS challenge | ✅ many providers | ✅ 7 providers |
+| Let's Encrypt, DNS challenge | ✅ many providers | ✅ 12 providers |
 | Rate limits, IP allow lists | ✅ middlewares | ✅ |
 | WAF | Traefik Hub (paid) or plugins | ✅ built in |
 | Automatic bans, country rules, bot challenge | Plugins | ✅ built in |

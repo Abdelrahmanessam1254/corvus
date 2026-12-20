@@ -15,7 +15,7 @@ Corvus는 [Nginx Proxy Manager](https://nginxproxymanager.com/)(NPM)의 간단�
 |---|---|---|
 | 프록시 호스트, 사용자 지정 위치, 리디렉션, TCP/UDP 스트림 | ✅ | ✅ |
 | Let's Encrypt 자동 갱신 | ✅ | ✅ |
-| 와일드카드 인증서 (DNS 인증) | ✅ 다양한 DNS 업체 | ✅ 9개 업체(Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Hetzner, Namecheap, TransIP). 토큰을 [저장해 여러 인증서에서 공유](../proxy/certificates.md) |
+| 와일드카드 인증서 (DNS 인증) | ✅ 다양한 DNS 업체 | ✅ 12개 업체(Amazon Route 53, Cloudflare, deSEC, DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136(BIND9), TransIP). 토큰을 [저장해 여러 인증서에서 공유](../proxy/certificates.md) |
 | 비밀번호 보호(Basic auth)와 IP 접근 제한 | ✅ Access List | ✅ 비밀번호 보호와 [보안 규칙](../security/rules.md) |
 | 호스트 앞의 로그인 페이지(PIN 또는 사용자, 2단계 인증) | ❌ | ✅ [로그인 페이지](../security/login-page.md) |
 | 호스트별 nginx 설정 직접 추가 | ✅ | ✅ |

@@ -39,7 +39,7 @@ mentions:
 |---|---|---|
 | 설정 방식 | Caddyfile / JSON / admin API | 웹 콘솔 / HTTP API |
 | 자동 HTTPS | ✅ (Let's Encrypt, ZeroSSL, 로컬 CA) | ✅ (Let's Encrypt) |
-| DNS 인증 | DNS 업체별 모듈 | 7개 업체 내장 |
+| DNS 인증 | DNS 업체별 모듈 | 12개 업체 내장 |
 | HTTP/3 | ✅ | ❌ |
 | 정적 파일 서버, FastCGI | ✅ | ❌ ([정적 페이지](../proxy/proxy-hosts.md#serve-a-page-instead-of-a-backend)만) |
 | WAF, 차단, Rate Limit | 서드파티 모듈 | ✅ 내장 |

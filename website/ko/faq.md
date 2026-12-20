@@ -130,8 +130,9 @@ Cloudflare 뒤에서 리디렉션 루프가 발생하면
 
 ### Corvus는 와일드카드 인증서를 지원하나요?
 
-네, DNS 인증으로 지원합니다. 저장해 두고 쓰는 DNS 인증 정보는 Cloudflare, deSEC, DigitalOcean, DuckDNS,
-Gandi, GoDaddy, Hetzner, Namecheap, TransIP를 지원합니다. 직접 가진 인증서를 올릴 수도 있습니다.
+네, DNS 인증으로 지원합니다. 저장해 두고 쓰는 DNS 인증 정보는 Amazon Route 53, Cloudflare, deSEC,
+DigitalOcean, DuckDNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Namecheap, RFC2136(BIND9 등 TSIG 동적
+업데이트를 받는 서버), TransIP를 지원합니다. 직접 가진 인증서를 올릴 수도 있습니다.
 [인증서](proxy/certificates.md)를 참고하세요.
 
 ### 관리자 비밀번호를 잊어버렸습니다. 어떻게 다시 로그인하나요?

@@ -39,7 +39,7 @@ mentions:
 |---|---|---|
 | 설정 방식 | Docker 라벨, Kubernetes, 파일 | 웹 콘솔, HTTP API |
 | 대시보드 | 경로를 읽기 전용으로 표시 | 모든 관리 가능 |
-| Let's Encrypt, DNS 인증 | ✅ 다양한 업체 | ✅ 7개 업체 |
+| Let's Encrypt, DNS 인증 | ✅ 다양한 업체 | ✅ 12개 업체 |
 | Rate Limit, IP 허용 목록 | ✅ 미들웨어 | ✅ |
 | WAF | Traefik Hub(유료) 또는 플러그인 | ✅ 내장 |
 | 자동 차단, 국가 규칙, 봇 챌린지 | 플러그인 | ✅ 내장 |

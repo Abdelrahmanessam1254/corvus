@@ -10,3 +10,8 @@ export function autoCredName(list: DnsCredential[], providers: DnsProvider[], pr
   for (let i = 2; used.has(name); i++) name = `${base} ${i}`;
   return name;
 }
+
+/** Rows of the credentials textarea: a pasted key JSON (Google Cloud) or a PEM key spans many lines. */
+export function credRows(creds: string): number {
+  return Math.min(14, Math.max(4, creds.split("\n").length));
+}

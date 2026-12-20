@@ -405,7 +405,7 @@ func TestCovIssueDNS01WithoutCredentials(t *testing.T) {
 	// an unknown provider fails before any DNS change
 	raw, _ := json.Marshal(Credentials{APIToken: "x"})
 	sealed, _ := seal.Seal(s.Key, string(raw))
-	id = newACMECert(t, s, "pending", time.Time{}, store.ACMEInfo{Email: "ops@example.com", Challenge: "dns-01", DNSProvider: "route53", Credentials: sealed}, "*.example.com")
+	id = newACMECert(t, s, "pending", time.Time{}, store.ACMEInfo{Email: "ops@example.com", Challenge: "dns-01", DNSProvider: "azure", Credentials: sealed}, "*.example.com")
 	if err := s.issue(ctx, id); err == nil || !strings.Contains(err.Error(), "not supported") {
 		t.Fatalf("unknown provider = %v", err)
 	}

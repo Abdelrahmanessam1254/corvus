@@ -811,6 +811,21 @@ chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/certificates/acme -d '{"d
 echo "[host with new certificate request (NPM-style)]"
 TPL=$(c $A/api/acme/dns-providers | js "d[0]['credentials_template']")
 case "$TPL" in *dns_cloudflare_api_token=*) ok "Cloudflare credentials template served";; *) bad "template: $TPL";; esac
+chk "$(c $A/api/acme/dns-providers | js "[p['id'] for p in d if p['id'] in ('google','rfc2136','route53')]")" "['google', 'rfc2136', 'route53']" "Google Cloud DNS, RFC2136 and Route 53 offered"
+TSIG=c2VjcmV0LXRzaWcta2V5LXZhbHVlLTEyMzQ1Ng==
+dnscred() { $PY -c "import json,sys; print(json.dumps({'provider':sys.argv[1],'credentials':sys.argv[2],'name':sys.argv[3]}))" "$@"; }
+R=$(c -X POST $A/api/dns-credentials -d "$(dnscred rfc2136 "dns_rfc2136_server = 192.0.2.1
+dns_rfc2136_name = acme-key.
+dns_rfc2136_secret = $TSIG
+dns_rfc2136_algorithm = HMAC-MD5" "itest md5")")
+chk "$(echo "$R" | js "[f['field'] for f in d.get('fields',[])]")" "['credentials']" "RFC2136 HMAC-MD5 key refused"
+case "$R" in *"$TSIG"*) bad "RFC2136 error quotes the secret";; *) ok "RFC2136 error does not quote the secret";; esac
+R=$(c -X POST $A/api/dns-credentials -d "$(dnscred rfc2136 "dns_rfc2136_server = 192.0.2.1
+dns_rfc2136_name = acme-key.
+dns_rfc2136_secret = $TSIG" "itest rfc2136")")
+RID=$(echo "$R" | js "d.get('id', 0)")
+chk "$(echo "$R" | js "(d.get('provider'), 'secret' in d)")" "('rfc2136', False)" "RFC2136 credential saved, secret not returned"
+chk "$(c -o /dev/null -w '%{http_code}' -X DELETE $A/api/dns-credentials/$RID)" 200 "unused RFC2136 credential deleted"
 body() { $PY -c "import json,sys; print(json.dumps({'domains':[sys.argv[1]],'forward_host':'demo','forward_port':80,'ssl_forced':True,'certificate_request':json.loads(sys.argv[2])}))" "$1" "$2"; }
 R=$(c -X POST $A/api/proxy-hosts -d "$(body dns1.corvus.test "{\"email\":\"ops@corvus.test\",\"dns_challenge\":true,\"dns_provider\":\"cloudflare\",\"dns_credentials\":$($PY -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$TPL")}")")
 chk "$(echo "$R" | js "[f['field'] for f in d.get('fields',[])]")" "['certificate_request.dns_credentials']" "unchanged template token rejected"

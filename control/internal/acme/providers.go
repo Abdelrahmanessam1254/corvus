@@ -26,11 +26,11 @@ import (
 // shown in the UI. Credentials use certbot's ini keys, so values copied from
 // Nginx Proxy Manager work unchanged (NPM uses the same provider ids).
 //
-// Only lego providers that need no extra Go modules are included; providers
-// with large SDKs (Route 53, Azure, Google Cloud) or extra modules (IONOS) are
-// intentionally left out. deSEC and TransIP are the exceptions: their clients
-// (github.com/nrdcg/desec, github.com/transip/gotransip) are small and pure Go with no
-// further dependencies (#864, #901).
+// Most providers are lego's. RFC2136 (BIND9 and other servers with TSIG dynamic
+// updates) is Corvus's own small client on github.com/miekg/dns (rfc2136.go): lego's
+// brings a Kerberos stack and MPL-2.0 modules. Amazon Route 53 and Google Cloud DNS use
+// lego's providers and their vendor SDKs (all Apache-2.0, MIT or BSD); each adds about
+// 5-6 MB to corvus-control. Azure and IONOS are still left out.
 type Provider struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
@@ -38,6 +38,17 @@ type Provider struct {
 
 	// oneOf lists alternative required key sets; any complete set is accepted.
 	oneOf [][]string
+	// optional are keys that are kept when present but never required.
+	optional []string
+	// pathKeys are keys whose plain absolute path is taken as a file reference
+	// (certbot plugins take a file path there, see secretfile).
+	pathKeys []string
+	// check validates the parsed values at save time, with file references read.
+	// Its errors name the key but never quote a value.
+	check func(v map[string]string) error
+	// jsonKey takes a text that is a JSON object alone (after comments at most) as
+	// this key's value: NPM keeps a Google service account key so.
+	jsonKey string
 	// keyFiles are keys holding a private key that lego reads from a file (see keyfile.go);
 	// build gets them as a file path.
 	keyFiles []string
@@ -122,6 +133,7 @@ var Providers = []Provider{
 			atLeast(&cfg.PropagationTimeout)
 			return godaddy.NewDNSProviderConfig(cfg)
 		}},
+	googleEntry,
 	{ID: "hetzner", Name: "Hetzner",
 		Template: tmpl("# Hetzner Cloud API token (read & write)", "dns_hetzner_cloud_token=TOKEN", "# or a legacy DNS Console token: dns_hetzner_api_token="),
 		oneOf:    [][]string{{"dns_hetzner_cloud_token"}, {"dns_hetzner_api_token"}},
@@ -144,6 +156,8 @@ var Providers = []Provider{
 			atLeast(&cfg.PropagationTimeout)
 			return namecheap.NewDNSProviderConfig(cfg)
 		}},
+	rfc2136Entry,
+	route53Entry,
 	{ID: "transip", Name: "TransIP",
 		Template: "# TransIP account name and API private key (control panel · Account · API)\n" +
 			"# or the key from a file: dns_transip_key=file:/run/secrets/transip.key\n" +
@@ -177,24 +191,128 @@ func ProviderByID(id string) (*Provider, bool) {
 // ("file:/run/secrets/name", see secretfile): the reference is kept and the file is
 // read each time a certificate is issued, here only checked. A PEM private key may
 // span several lines, starting after the = or on the next line: the value runs on
-// to its END line.
+// to its END line. The value of a provider's jsonKey starting with { runs on until its
+// braces balance, and the key may be left out before it. INI section lines
+// ("[default]", as in an AWS credentials file) are skipped.
 func ParseCredentials(provider, text string) (Credentials, error) {
 	p, ok := ProviderByID(provider)
 	if !ok {
 		return Credentials{}, errors.New("unsupported DNS provider")
 	}
+	if p.jsonKey != "" {
+		text = bareJSON(text, p.jsonKey)
+	}
+	kv, err := parseINI(text, p.jsonKey)
+	if err != nil {
+		return Credentials{}, err
+	}
+	values := map[string]string{}
+	keys := slices.Concat(slices.Concat(p.oneOf...), p.optional)
+	for _, k := range keys {
+		v := kv[k]
+		if v == PlaceholderToken || v == PlaceholderKey || strings.Contains(v, PlaceholderToken) {
+			return Credentials{}, fmt.Errorf("replace the example value of %s with your %s credentials", k, p.Name)
+		}
+		if v != "" && slices.Contains(p.pathKeys, k) && strings.HasPrefix(v, "/") {
+			v = secretfile.Prefix + v
+		}
+		if v != "" && slices.Contains(p.keyFiles, k) {
+			pk, err := parseKey(k, v)
+			if err != nil {
+				return Credentials{}, fmt.Errorf("%s: %w", k, err)
+			}
+			v = pk
+		}
+		if err := secretfile.Check(v); err != nil {
+			return Credentials{}, fmt.Errorf("%s: %w", k, err)
+		}
+		if v != "" {
+			values[k] = v
+		}
+	}
+	for _, set := range p.oneOf {
+		complete := true
+		for _, k := range set {
+			complete = complete && values[k] != ""
+		}
+		if !complete {
+			continue
+		}
+		if p.check != nil {
+			r, err := Credentials{Values: values}.resolved(p.keyFiles)
+			if err != nil {
+				return Credentials{}, err
+			}
+			if err := p.check(r.Values); err != nil {
+				return Credentials{}, err
+			}
+		}
+		c := Credentials{Values: values}
+		if provider == "cloudflare" { // stored in the original fields for older versions
+			c = Credentials{APIToken: values["dns_cloudflare_api_token"], Email: values["dns_cloudflare_email"], APIKey: values["dns_cloudflare_api_key"]}
+		}
+		return c, nil
+	}
+	alts := make([]string, len(p.oneOf))
+	for i, set := range p.oneOf {
+		alts[i] = strings.Join(set, " + ")
+	}
+	return Credentials{}, fmt.Errorf("%s needs %s", p.Name, strings.Join(alts, " or "))
+}
+
+// bareJSON turns a JSON object given without its key into the value of key, and
+// returns any other text unchanged. Comments, sections and one-line "k = v" settings may
+// come before it, and "key =" alone on the line before it.
+func bareJSON(text, key string) string {
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		line = strings.TrimSpace(line)
+		switch {
+		case line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") ||
+			strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]"):
+		case strings.HasPrefix(line, "{"):
+			return strings.Join(lines[:i], "\n") + "\n" + key + "=" + strings.Join(lines[i:], "\n")
+		default:
+			k, v, ok := strings.Cut(line, "=")
+			if !ok {
+				return text
+			}
+			if strings.TrimSpace(k) == key {
+				if strings.TrimSpace(v) != "" {
+					return text
+				}
+				lines[i] = "" // the JSON is on the next lines
+			}
+		}
+	}
+	return text
+}
+
+// parseINI reads "key = value" lines (see ParseCredentials) into a map. Only jsonKey's
+// value may be JSON spanning several lines; any other value ends at its line.
+func parseINI(text, jsonKey string) (map[string]string, error) {
 	kv := map[string]string{}
 	lines := strings.Split(text, "\n")
 	for i := 0; i < len(lines); i++ {
 		line := strings.TrimSpace(lines[i])
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") ||
+			strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
 			continue
 		}
 		k, v, ok := strings.Cut(line, "=")
 		if !ok {
-			return Credentials{}, errors.New("each line must be key = value")
+			return nil, errors.New("each line must be key = value")
 		}
-		v = strings.Trim(strings.TrimSpace(v), `"'`)
+		v = strings.TrimSpace(v)
+		if jsonKey != "" && strings.TrimSpace(k) == jsonKey && strings.HasPrefix(v, "{") { // JSON: kept as it is, quotes included
+			for depth := jsonDepth(v); depth > 0 && i+1 < len(lines); depth = jsonDepth(v) {
+				i++
+				v += "\n" + strings.TrimRight(lines[i], "\r")
+			}
+			kv[strings.TrimSpace(k)] = strings.TrimSpace(v)
+			continue
+		}
+		v = strings.Trim(v, `"'`)
 		if v == "" { // the PEM key may start on the next line
 			for j := i + 1; j < len(lines); j++ {
 				next := strings.Trim(strings.TrimSpace(lines[j]), `"'`)
@@ -215,45 +333,29 @@ func ParseCredentials(provider, text string) (Credentials, error) {
 		}
 		kv[strings.TrimSpace(k)] = v
 	}
-	values := map[string]string{}
-	for _, set := range p.oneOf {
-		for _, k := range set {
-			if kv[k] == PlaceholderToken || kv[k] == PlaceholderKey {
-				return Credentials{}, fmt.Errorf("replace the example value of %s with your %s credentials", k, p.Name)
-			}
-			if kv[k] != "" && slices.Contains(p.keyFiles, k) {
-				v, err := parseKey(k, kv[k])
-				if err != nil {
-					return Credentials{}, fmt.Errorf("%s: %w", k, err)
-				}
-				kv[k] = v
-			}
-			if err := secretfile.Check(kv[k]); err != nil {
-				return Credentials{}, fmt.Errorf("%s: %w", k, err)
-			}
-			if kv[k] != "" {
-				values[k] = kv[k]
-			}
+	return kv, nil
+}
+
+// jsonDepth returns how many braces are still open in the start of a JSON object;
+// braces inside strings are not counted.
+func jsonDepth(s string) int {
+	depth, inString, escaped := 0, false, false
+	for _, r := range s {
+		switch {
+		case escaped:
+			escaped = false
+		case inString && r == '\\':
+			escaped = true
+		case r == '"':
+			inString = !inString
+		case inString:
+		case r == '{':
+			depth++
+		case r == '}':
+			depth--
 		}
 	}
-	for _, set := range p.oneOf {
-		complete := true
-		for _, k := range set {
-			complete = complete && values[k] != ""
-		}
-		if complete {
-			c := Credentials{Values: values}
-			if provider == "cloudflare" { // stored in the original fields for older versions
-				c = Credentials{APIToken: values["dns_cloudflare_api_token"], Email: values["dns_cloudflare_email"], APIKey: values["dns_cloudflare_api_key"]}
-			}
-			return c, nil
-		}
-	}
-	alts := make([]string, len(p.oneOf))
-	for i, set := range p.oneOf {
-		alts[i] = strings.Join(set, " + ")
-	}
-	return Credentials{}, fmt.Errorf("%s needs %s", p.Name, strings.Join(alts, " or "))
+	return depth
 }
 
 // values returns the credentials as certbot keys (Cloudflare's are stored in named fields).

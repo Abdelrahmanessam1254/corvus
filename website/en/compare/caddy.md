@@ -39,7 +39,7 @@ security layer built in.
 |---|---|---|
 | Configuration | Caddyfile / JSON / admin API | Web console / HTTP API |
 | Automatic HTTPS | ✅ (Let's Encrypt, ZeroSSL, local CA) | ✅ (Let's Encrypt) |
-| DNS challenge | Module per DNS provider | 7 providers built in |
+| DNS challenge | Module per DNS provider | 12 providers built in |
 | HTTP/3 | ✅ | ❌ |
 | Static file server, FastCGI | ✅ | ❌ (only [static pages](../proxy/proxy-hosts.md#serve-a-page-instead-of-a-backend)) |
 | WAF, bans, rate limits | Third-party modules | ✅ built in |
