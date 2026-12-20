@@ -205,7 +205,7 @@ jobs:
         run: |
           v=$(docker run --rm --entrypoint openresty corvus/gateway:ci -V 2>&1)
           for m in http_v3_module ngx_brotli zstd-nginx-module; do
-            echo "$v" | grep -q -- "$m" || { echo "missing: $m"; exit 1; }
+            grep -q -- "$m" <<<"$v" || { echo "missing: $m"; exit 1; }
           done
       - name: Pre-flight checks of ci-itest.sh (regression test)
         run: bash deploy/dev/ci-itest-test.sh

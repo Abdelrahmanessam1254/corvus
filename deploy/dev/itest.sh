@@ -1443,7 +1443,7 @@ chk "$(encp nested-gz.corvus.test /quiet)" "" "nested location with gzip off in 
 chk "$(encp nested-gz.corvus.test /other)" gzip "nested gzip off: the rest of that host gets gzip, no Brotli or Zstandard"
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$NGH
 chk "$(curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' "$G/small" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')" "" "response under 1 KB not compressed"
-curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$G/cz" | tr -d '\r' | grep -qi '^vary: accept-encoding' && ok "Brotli response has Vary: Accept-Encoding" || bad "no Vary: Accept-Encoding on a Brotli response"
+grep -qi '^vary: accept-encoding' <<<"$(curl -s -o /dev/null -D - -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$G/cz" | tr -d '\r')" && ok "Brotli response has Vary: Accept-Encoding" || bad "no Vary: Accept-Encoding on a Brotli response"
 curl -s -o "$T/cz.br" -H 'Host: compress.corvus.test' -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$G/cz"
 curl -s -o "$T/cz.zst" -H 'Host: compress.corvus.test' -H 'Accept-Encoding: zstd' -H "X-Pad: $PAD" "$G/cz"
 [ "$(wc -c < "$T/cz.br")" -lt 1000 ] && [ "$(wc -c < "$T/cz.zst")" -lt 1000 ] && ok "compressed bodies are smaller ($(wc -c < "$T/cz.br") B br, $(wc -c < "$T/cz.zst") B zstd)" || bad "compressed bodies are not smaller"

@@ -83,7 +83,7 @@ H3_BASE=debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a
 CORVUS_H3_IMAGE=corvus-itest-h3curl:local
 printf 'FROM %s\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null && rm -rf /var/lib/apt/lists/*\n' "$H3_BASE" \
   | docker build -q -t "$CORVUS_H3_IMAGE" - >/dev/null || die "HTTP/3 client image"
-docker run --rm "$CORVUS_H3_IMAGE" curl -V | grep -q 'HTTP3' || die "the HTTP/3 client's curl has no HTTP3 feature"
+grep -q 'HTTP3' <<<"$(docker run --rm "$CORVUS_H3_IMAGE" curl -V)" || die "the HTTP/3 client's curl has no HTTP3 feature"
 export CORVUS_H3_IMAGE
 
 # large IP list feed checks: served by the fixtures service, memory read with docker stats
