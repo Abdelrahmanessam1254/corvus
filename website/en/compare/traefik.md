@@ -49,3 +49,6 @@ opposite approach: you add hosts in a console, and the security layer is built i
 
 They can also work together: Traefik for discovery inside a cluster, with Corvus in front as the
 protected entry point. [All comparisons](index.md)
+
+The [benchmark](../reference/performance.md) measures both on the same machine with the same
+method; see that page for the method and the results.

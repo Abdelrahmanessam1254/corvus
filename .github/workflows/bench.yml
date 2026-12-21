@@ -1,6 +1,8 @@
-# Benchmark: throughput and latency of an nginx baseline and Corvus with increasing feature
-# sets, on one runner (see deploy/bench/bench.sh and docs/benchmark.md). Manual only; nothing
-# is published.
+# Benchmark: throughput and latency of an nginx baseline, Corvus with increasing feature sets,
+# Nginx Proxy Manager and Traefik, on one runner (see deploy/bench/bench.sh and
+# docs/benchmark.md). Manual only; nothing is published: the job summary and the bench-results
+# artifact contain the full table and the Markdown source of the short table for the README
+# and the website (docs-table.md).
 name: bench
 on:
   workflow_dispatch:
@@ -14,13 +16,16 @@ on:
       ref:
         description: Branch, tag or commit to benchmark (default the workflow's ref)
         default: ""
+      scenarios:
+        description: Scenarios to run, separated by spaces or commas (default all, see docs/benchmark.md)
+        default: ""
 permissions:
   contents: read
 
 jobs:
   bench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,6 +63,7 @@ jobs:
           DURATION: ${{ inputs.duration || '20s' }}
           CONNECTIONS: ${{ inputs.connections || '64' }}
           OUT_DIR: bench-out
+          SCENARIOS: ${{ inputs.scenarios }}
         run: |
           echo "Corvus ${{ steps.ver.outputs.version }} (commit $(git rev-parse HEAD))"
           deploy/bench/bench.sh
