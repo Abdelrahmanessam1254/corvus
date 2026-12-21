@@ -1579,8 +1579,41 @@ chk "$R" "303 200" "HTTP/3: signed in with the PIN, then the backend answers"
 chk "$(h3put ',"http3":true,"login":{"enabled":false}')" 200 "HTTP/3 host back to plain settings"
 sleep 2
 chk "$(h3 -o /dev/null -D - -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$H3U/cz" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')" br "HTTP/3: Brotli"
+# HTTP/3 over IPv6: a client on the gateway's IPv6 network (CORVUS_H3_NET6, set by
+# ci-itest.sh when Docker could create one) sends a request to the gateway container's
+# IPv6 address, UDP 443. Skipped where there is no such network.
+H6=""
+if [ -n "${CORVUS_H3_NET6:-}" ] && [ -n "${CORVUS_CONTAINER:-}" ]; then
+  H6=$(docker inspect -f "{{with index .NetworkSettings.Networks \"$CORVUS_H3_NET6\"}}{{.GlobalIPv6Address}}{{end}}" "$CORVUS_CONTAINER" 2>/dev/null)
+fi
+if [ -z "$H6" ]; then
+  echo "  SKIP  HTTP/3 over IPv6: the gateway has no IPv6 network (ci-itest.sh adds one where the Docker daemon can create an IPv6 network)"
+else
+  chk "$(docker exec "$CORVUS_CONTAINER" sh -c 'cat /data/nginx/current/nginx.conf /data/nginx/current/hosts/*.conf | grep -c "listen \[::\]:443 quic reuseport"')" 1 "IPv6 network: the gateway has a quic listen on [::]"
+  chk "$(docker run --rm --network "$CORVUS_H3_NET6" "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:443:[$H6]" -o /dev/null -w '%{http_code} %{http_version} %{remote_ip}' "https://h3.corvus.test/itest-h3-ipv6")" "200 3 $H6" "HTTP/3 request over IPv6 answered over HTTP/3"
+  sleep 3
+  IP6=$(c "$A/api/traffic/logs?q=/itest-h3-ipv6&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
+  case "$IP6" in *:*) ok "HTTP/3 over IPv6: request logged with the client's IPv6 address ($IP6)" ;; *) bad "HTTP/3 over IPv6: request not logged with an IPv6 client address (got '$IP6')" ;; esac
+  # The next configuration change replaces the workers that served the IPv6 client. A worker
+  # of the old configuration that stayed (its QUIC connection not closed) would read the
+  # same UDP socket as the new ones and could leave new requests unanswered, so this is
+  # checked: the request right after the reload is answered, over IPv4 as before.
+  chk "$(h3put ',"http3":true,"block_exploits":false')" 200 "configuration change after the IPv6 request"
+  chk "$(h3code "$H3U/itest-h3-after-ipv6")" 200 "HTTP/3 over IPv4 answered right after the reload that follows the IPv6 request"
+fi
 chk "$(h3put ',"http3":false')" 200 "HTTP/3 off again"
 sleep 2
+# Workers of the configuration that still had HTTP/3 keep their UDP socket until they have
+# exited; they are waited for, so that no answer means HTTP/3 is off and not a request
+# that reached a worker on its way out.
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  OLDW=1
+  for _ in $(seq 1 30); do
+    OLDW=$(docker top "$CORVUS_CONTAINER" 2>/dev/null | grep -c 'worker process is shutting down')
+    [ "$OLDW" = 0 ] && break; sleep 1
+  done
+  chk "$OLDW" 0 "HTTP/3 off: no worker of the previous configuration left after 30 s"
+fi
 chk "$(h3code "$H3U/")" 000 "HTTP/3 off: no QUIC answer any more"
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
   chk "$(docker exec "$CORVUS_CONTAINER" grep -c quic /data/nginx/current/nginx.conf)" 0 "no host with HTTP/3: the QUIC listener is gone"

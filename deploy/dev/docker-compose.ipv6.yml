@@ -1,0 +1,15 @@
+# Added to docker-compose.yml by ci-itest.sh when the Docker daemon can create an IPv6
+# network: the gateway joins a second network that has an IPv6 subnet (chosen by Docker),
+# so it has an IPv6 address that itest.sh can send an HTTP/3 request to from a client on that
+# network. (The gateway listens on [::] with or without this file wherever the container has
+# IPv6 at all, which with current Docker includes the loopback address: CORVUS_IPV6 is "auto".) The network is internal: no ports are published over
+# it, so requests to the published ports arrive over IPv4 as without this file, and the
+# other checks see the same client address.
+services:
+  corvus:
+    networks: [default, ipv6]
+
+networks:
+  ipv6:
+    enable_ipv6: true
+    internal: true

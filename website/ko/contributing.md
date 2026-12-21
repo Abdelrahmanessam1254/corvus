@@ -117,6 +117,9 @@ deploy/dev/upgrade-test.sh ghcr.io/corvus-gateway/gateway:latest corvus/gateway:
 이메일과 비밀번호로 콘솔에 로그인할 수 있고,
 `CORVUS_HOST=localhost CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh`로
 검사를 다시 실행하고, `docker compose -p itestci down -v`로 스택을 중지할 수 있습니다.
+Docker 데몬이 IPv6 네트워크를 만들 수 있는 환경(IPv6가 있는 호스트의 Docker 27 이상)에서는
+게이트웨이가 IPv6 네트워크에도 연결되고 HTTP/3 검사를 IPv6로 한 번 더 실행합니다. 그렇지 않은
+환경이거나 `CORVUS_ITEST_IPV6=off`를 주면 해당 검사는 건너뛰고 건너뛰었다고 표시합니다.
 `upgrade-test.sh`는 같은 데이터 볼륨에서 최신 릴리스로부터 업그레이드해 봅니다. Docker(compose
 v2), curl, python3, openssl이 필요합니다.
 

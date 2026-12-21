@@ -8,6 +8,10 @@
 --   - networks written in the rule (Lua tables per prefix length, as before range files)
 -- and reports the Lua heap that 1 million networks cost in the table representation, and
 -- the cost of a stream ban list swap (corvus/stream.lua) at 250,000 IPv4 and IPv6 bans.
+--
+-- With "stream" in place of [ranges], only the ban check of one stream connection is
+-- measured (0, 1,000 and 250,000 bans; see stream_bench below):
+--     -c '/usr/local/openresty/luajit/bin/luajit gateway/test/iplist_bench.lua stream'
 package.path = "gateway/lua/?.lua;gateway/test/?.lua;" .. package.path
 local ffi = require("ffi")
 local T = require("stub")
@@ -67,7 +71,7 @@ math.randomseed(7)
 local function make(n, path)
   local a = ffi.new("uint32_t[?]", n * 2)
   local x = 16777216
-  local step = math.floor(4000000000 / n)
+  local step = math.floor(4000000000 / math.max(n, 1)) -- n may be 0 (an empty list)
   for i = 0, n - 1 do
     x = x + 1 + math.random(0, step - 2)
     a[i * 2], a[i * 2 + 1] = x, x
@@ -86,6 +90,104 @@ end
 
 local function bin4(v)
   return string.char(math.floor(v / 16777216) % 256, math.floor(v / 65536) % 256, math.floor(v / 256) % 256, v % 256)
+end
+
+-- Stream ban check per connection (corvus/stream.lua check(), #1033). nginx enters Lua
+-- from C once per connection (preread_by_lua), and check() calls the lookup through
+-- pcall, so the lookup is never part of a compiled loop of its caller as in the loops
+-- of the default run: LuaJIT compiles the search loop of iplist.has, but not the return
+-- from it through the pcall frame ("NYI: return to lower frame"), and the rest of the
+-- check runs in the interpreter. Three ways to call the same lookup:
+--   check from C     one entry from C per call: the handler is the chunk of
+--                    preread_by_lua_block, called through an FFI callback by a loop that
+--                    is not compiled. Reported after subtracting the same entry with a
+--                    handler that only reads the address: what is left is the check.
+--   check in a loop  stream.check (pcall) in a compiled Lua loop
+--   tight loop       iplist.has in a compiled Lua loop (the best case)
+-- "check from C" is measured first for every list size, in a VM where nothing else has
+-- called the lookup: the loops would leave compiled traces behind that it then uses.
+-- Addresses are random (connections that are let through, the usual case).
+-- This counts instructions in a warm cache. In a gateway the check runs once between
+-- the kernel's work for two connections: measured in place (nginx stream server, one
+-- client address) the same check takes several times as long.
+local function stream_bench()
+  local stream = require("corvus.stream")
+  ngx.ERROR = -1
+  ngx.exit = function() end
+  ngx.shared = { corvus_stream = { incr = function() end } }
+  ngx.var = {}
+  local handler = assert(loadstring('require("corvus.stream").check(1)'))
+  local idle = assert(loadstring("return ngx.var.binary_remote_addr"))
+  local cb_check = ffi.cast("void (*)(void)", handler)
+  local cb_idle = ffi.cast("void (*)(void)", idle)
+  -- calls cb once per address; not compiled (a compiled FFI call cannot call back into Lua)
+  local function from_c(cb, list)
+    local var = ngx.var
+    local t = os.clock()
+    for i = 1, #list do
+      var.binary_remote_addr = list[i]
+      cb()
+    end
+    return (os.clock() - t) / #list * 1e9
+  end
+  jit.off(from_c)
+  -- one loop per callee: a loop shared by both would be compiled for the first one
+  local function check_loop(list)
+    local var, check = ngx.var, stream.check
+    local t = os.clock()
+    for i = 1, #list do
+      var.binary_remote_addr = list[i]
+      check(1)
+    end
+    return (os.clock() - t) / #list * 1e9
+  end
+  local function has_loop(list, l)
+    local var, has = ngx.var, iplist.has
+    local t = os.clock()
+    for i = 1, #list do
+      var.binary_remote_addr = list[i]
+      has(l, list[i])
+    end
+    return (os.clock() - t) / #list * 1e9
+  end
+  local function best(f, ...)
+    local b = math.huge
+    for _ = 1, 5 do
+      b = math.min(b, f(...))
+    end
+    return b
+  end
+  local conns = {}
+  for i = 1, 1000000 do
+    conns[i] = bin4(math.random(16777216, 4294967295))
+  end
+  local sizes, lists, entered, base = { 0, 1000, 250000 }, {}, {}, {}
+  for i, n in ipairs(sizes) do
+    local path = make(n, os.tmpname())
+    lists[i] = assert(iplist.open(path, nil))
+    os.remove(path) -- the mapping stays valid
+    stream._state().list = lists[i]
+    base[i] = best(from_c, cb_idle, conns)
+    entered[i] = best(from_c, cb_check, conns) - base[i]
+  end
+  print("stream ban check, ns per connection (best of 5 runs of 1,000,000 connections):")
+  print(
+    string.format("  %8s %14s %17s %12s   %s", "bans", "check from C", "check in a loop", "tight loop", "(entry from C alone)")
+  )
+  for i, n in ipairs(sizes) do
+    stream._state().list = lists[i]
+    local looped = best(check_loop, conns)
+    local tight = best(has_loop, conns, lists[i])
+    print(string.format("  %8d %14.1f %17.1f %12.1f   (%.1f)", n, entered[i], looped, tight, base[i]))
+  end
+  stream._state().list = nil
+  cb_check:free()
+  cb_idle:free()
+end
+if arg[1] == "stream" then
+  stream_bench()
+  T.done("iplist_bench stream")
+  os.exit(0)
 end
 
 -- lookup addresses: half listed, half random

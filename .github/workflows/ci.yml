@@ -113,8 +113,13 @@ jobs:
         with: { persist-credentials: false }
       - name: LuaJIT syntax check (gateway modules)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq luajit luarocks
+          # only the Ubuntu sources are refreshed: an outage of another preconfigured source
+          # (packages.microsoft.com answered 403 once) must not fail this job
+          sh .github/scripts/apt-install.sh luajit luarocks
           sudo luarocks install luacov 0.16.0
+          for t in luajit luarocks luacov; do
+            command -v "$t" >/dev/null || { echo "::error::$t is not installed"; exit 1; }
+          done
           for f in gateway/lua/corvus/*.lua gateway/redis/*.lua gateway/test/*.lua; do luajit -bl "$f" > /dev/null || exit 1; done
       - name: luacheck (coding standard, lint, .luacheckrc)
         run: |
@@ -170,6 +175,8 @@ jobs:
         run: sh .github/scripts/check-install-files.sh
       - name: Install-file check script (regression test)
         run: sh .github/scripts/check-install-files-test.sh
+      - name: Package install script (regression test, offline)
+        run: sh .github/scripts/apt-install-test.sh
       - name: DCO check script (regression test)
         run: sh .github/scripts/dco-check-test.sh
       - name: Upstream version check script (regression test, offline)

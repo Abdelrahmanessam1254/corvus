@@ -117,6 +117,9 @@ The admin credentials of a kept stack are saved in `deploy/dev/itest-admin.txt` 
 sign in to the console with the email and password in that file, re-run the checks with
 `CORVUS_HOST=localhost CORVUS_ADMIN_FILE=deploy/dev/itest-admin.txt deploy/dev/itest.sh`, and
 stop the stack with `docker compose -p itestci down -v`.
+Where the Docker daemon can create an IPv6 network (Docker 27 or later on a host with IPv6), the
+gateway also joins one and the HTTP/3 check is repeated over IPv6; elsewhere, or with
+`CORVUS_ITEST_IPV6=off`, that check is skipped and reported as such.
 `upgrade-test.sh` upgrades from the latest release on the same data volume. It needs Docker
 (compose v2), curl, python3 and openssl.
 

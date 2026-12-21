@@ -8,13 +8,17 @@
 # (default itestci); KEEP_STACK=1 leaves it running afterwards and keeps the
 # throwaway admin credentials in deploy/dev/itest-admin.txt (mode 600), so the
 # kept console can still be signed in to. Exit status is itest.sh's.
+# The gateway also joins an IPv6 network when the Docker daemon can create one
+# (docker-compose.ipv6.yml), for the HTTP/3 over IPv6 check; where it cannot, or with
+# CORVUS_ITEST_IPV6=off, the stack is IPv4 only and itest.sh skips that check.
 set -uo pipefail
 cd "$(dirname "$0")" || exit 1
 export CORVUS_IMAGE=${CORVUS_IMAGE:-corvus/gateway:dev}
 P=${COMPOSE_PROJECT:-itestci}
 export CORVUS_HOST=${CORVUS_HOST:-localhost}
 A=https://$CORVUS_HOST:9443
-dc() { docker compose -p "$P" "$@"; }
+DCF=(-f docker-compose.yml)   # docker-compose.ipv6.yml is added below when IPv6 works
+dc() { docker compose -p "$P" "${DCF[@]}" "$@"; }
 logs() {
   local id; id=$(dc ps -q corvus)
   [ -n "$id" ] || return 0   # no container: nothing to show
@@ -55,6 +59,27 @@ docker image inspect "$CORVUS_IMAGE" >/dev/null 2>&1 || {
 # Created after the checks, so no early exit above leaves a temp directory behind.
 T=$(mktemp -d)
 trap finish EXIT
+
+# An IPv6 network for the gateway, if this daemon can create one: a network created with
+# --ipv6 and no subnet needs Docker 27 or an IPv6 address pool in the daemon's settings,
+# and a kernel with IPv6. The probe network is removed again; one left by a run that was
+# stopped in between is removed first, so its name cannot fail the probe.
+CORVUS_H3_NET6=""
+if [ "${CORVUS_ITEST_IPV6:-auto}" = off ]; then
+  echo "ci-itest: no IPv6 network for the gateway (CORVUS_ITEST_IPV6=off)"
+else
+  docker network rm "$P-ipv6-probe" >/dev/null 2>&1
+  if probe_err=$(docker network create --ipv6 --internal "$P-ipv6-probe" 2>&1 >/dev/null); then
+    docker network rm "$P-ipv6-probe" >/dev/null 2>&1
+    DCF+=(-f docker-compose.ipv6.yml)
+    CORVUS_H3_NET6=${P}_ipv6
+    echo "ci-itest: the gateway is also on an IPv6 network (${P}_ipv6)"
+  else
+    echo "ci-itest: this Docker daemon cannot create an IPv6 network: the stack is IPv4 only"
+    echo "  docker network create --ipv6 answered: ${probe_err:-(nothing)}"
+  fi
+fi
+export CORVUS_H3_NET6
 
 [ -s pebble-ca.pem ] && [ -s import/npm/data/database.sqlite ] && [ -s fixtures/www/blocklist-in.txt ] && grep -q 'location /probe' fixtures/nginx.conf || sh setup-fixtures.sh || die "fixtures"
 dc down -v --remove-orphans >/dev/null 2>&1
