@@ -97,6 +97,17 @@ curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Conten
 `{"field":"confirm","code":"confirm_required","message":"<클래스>"}`가 담긴 `422`가 돌아옵니다.
 `"confirm"`에 넣어 다시 보내세요. 필드와 ID는 전체 참고 문서(`docs/API.md`)에 있습니다.
 
+1.12.0 이후 버전에서는 응답의 예외마다 `hits_24h`(현재 시간과 그 앞의 23시간 동안 그 예외를 사용한 요청 수),
+`last_hit_at`, `stale`(켜져 있고, 만들어지고 마지막으로 수정된 지 30일이 넘었고, 30일 동안 사용되지
+않음. 알림일 뿐이며 아무것도 꺼지지 않습니다)이 함께 들어 있습니다. 기록 데이터베이스를 쓸 수 없어
+일치를 세지 않으면 `hits_24h`는 `0`이 아니라 `null`입니다.
+`GET /api/security-exceptions/{id}/hits`(viewer)는 예외 하나의 시간별 일치 수를 돌려줍니다:
+`{"counted","since","step":3600,"hits_24h","hits_7d","last_hit_at","stale","stale_after_days":30,
+"hours":[{"t":<유닉스 초, 그 시간의 시작>,"n":<요청 수>}, …]}`. 168시간이 오래된 순서로 들어 있고 마지막이
+현재 시간입니다. `since`는 한 시간 넘게 끊기지 않고 일치를 집계해 온 시작 시각입니다(`stale`에는 이 기간이 30일 필요합니다).
+시간별 횟수는 통계와 같은 기간 동안, 모든 예외를 합쳐 최대 1,000,000시간까지 보관합니다. `"counted": false`이면 숫자는 `null`,
+`hours`는 빈 배열입니다. [예외가 얼마나 쓰이는지](../security/exceptions.md#matches)를 참고하세요.
+
 `POST /api/security-exceptions/suggest`(operator)는 `{"rid":"<참조 ID>","t":<유닉스 초>}`를 받아
 `{"item","source","suggestion","input"}`로 답합니다. `input`은 그 거부된 요청에 맞춘 가장 좁은 예외(그
 호스트, 정확히 같은 경로와 메서드, 결정한 검사 하나, 90일 뒤 검토, `origin` `{"kind":"suggest","ref":…}`)로,

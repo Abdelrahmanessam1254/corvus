@@ -1319,6 +1319,14 @@ chk "$(code "$G/itest-search?q=%3Cscript%3Ealert(1)")" 403 "another category on 
 chk "$(code "$G/itest-search%2f..%2fadmin?q=union%20select%201")" 403 "path hiding separators: exception not applied"
 sleep 2
 chk "$(c "$A/api/traffic/logs?limit=50&q=/itest-search" | js "[l.get('exc') for l in d['items'] if l['status']==200][:1]")" "[':$EX1>exploits:sqli']" "request log names the exception used"
+# hits (ADR-010 M2): counted from that log field; a request the exception changed nothing for is not a hit
+chk "$(c $A/api/security-exceptions | js "[x['hits_24h'] for x in d if x['id']==$EX1]")" "[1]" "exception hits: the request it let through is counted, the refused ones are not"
+code "$G/itest-search?q=union%20select%202" >/dev/null
+code "$G/itest-search?q=union%20select%203" >/dev/null
+code "$G/itest-search?q=hello" >/dev/null
+sleep 2
+chk "$(c $A/api/security-exceptions | js "[(x['hits_24h'], x['last_hit_at'] is not None, x['stale']) for x in d if x['id']==$EX1]")" "[(3, True, False)]" "exception hits: hits_24h rises with matching requests only"
+chk "$(c $A/api/security-exceptions/$EX1/hits | js "(d['counted'], d['hits_24h'], d['hits_7d'], len(d['hours']), sum(h['n'] for h in d['hours'][-2:]), d['since'] is not None)")" "(True, 3, 3, 168, 3, True)" "exception hits: hourly series of the last 7 days"
 # reference on the block page finds the logged request
 RID=$(curl -s "$G/itest-other?q=union%20select%202" | sed -n 's/.*Request ID<\/dt><dd>\([0-9a-f]\{32\}\)<.*/\1/p')
 sleep 2
@@ -1380,6 +1388,7 @@ sleep 2
 chk "$(c "$A/api/traffic/logs?limit=20&q=/e" | js "[ (l['status'], (l.get('exc') or '').split(':')[0]) for l in d['items'] if l['host']=='excerr.corvus.test'][:1]")" "[(502, 'a')]" "exceptions field kept across the error page"
 c -o /dev/null -X DELETE $A/api/proxy-hosts/$EH2
 for id in $EX1 $EX2 $EX3 $EX4 $EX5 $EX6; do c -o /dev/null -X DELETE $A/api/security-exceptions/$id; done
+chk "$(c -o /dev/null -w '%{http_code}' $A/api/security-exceptions/$EX1/hits)" 404 "exception hits: gone with the deleted exception"
 
 echo "[explain, suggest, preview]"
 # a refused request → its reference → the deciding check → a suggested exception → its

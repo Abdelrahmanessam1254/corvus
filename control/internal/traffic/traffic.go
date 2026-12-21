@@ -366,6 +366,9 @@ type Collector struct {
 	evSeq    int64
 	ruleSeq  int64
 
+	excStats map[int64]*excStat // security exception hits (exchits.go)
+	excSeq   int64
+
 	// Sink, when set, receives every record (called under the collector lock: it must
 	// not block). notable = blocked, a security/queue event, or a 4xx/5xx response.
 	Sink func(r *Record, notable bool)
@@ -608,6 +611,9 @@ func (c *Collector) Add(r *Record) {
 	}
 	if r.BD != "" {
 		c.addBody(r)
+	}
+	if r.EXC != "" {
+		c.addExc(r)
 	}
 	c.global.add(ts, r, blocked)
 	hs := c.hosts[r.H]

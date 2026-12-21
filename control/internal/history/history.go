@@ -3,7 +3,8 @@
 //
 // Layout (under <data>/history):
 //
-//	traffic.db                    SQLite: 5-minute stats per host, security events, rule/body events
+//	traffic.db                    SQLite: 5-minute stats per host, security events, rule/body events,
+//	                              security exception hits per hour (exchits.go)
 //	logs/access-YYYY-MM-DD.jsonl  request log of the current day (UTC)
 //	logs/access-YYYY-MM-DD.jsonl.gz  earlier days, compressed
 //
@@ -82,6 +83,9 @@ type Service struct {
 	Dir       string
 	Store     *store.Store
 	Collector *traffic.Collector
+	// ConfigRestored is set when this start applied a backup: the security exceptions
+	// are then not the ones whose hits were counted here (exchits.go).
+	ConfigRestored bool
 
 	db      *sql.DB
 	lines   chan []byte
@@ -94,6 +98,10 @@ type Service struct {
 	coarseAt int64 // last persisted bucket start
 	evSeq    int64
 	ruleSeq  int64
+	excSeq   int64 // exception hits stored up to this collector sequence number
+	excBeat  int64 // Unix time of the stored heartbeat of exception counting (exchits.go)
+
+	excSince atomic.Int64 // Unix time exception hits are counted from (exchits.go)
 }
 
 // Usage summarises storage for the UI.
@@ -143,6 +151,16 @@ func (s *Service) Open(ctx context.Context) error {
 			db.Close()
 			return err
 		}
+	}
+	for _, q := range exceptionSchema {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			db.Close()
+			return err
+		}
+	}
+	if err := s.initExceptionHits(ctx, db, time.Now()); err != nil {
+		db.Close()
+		return err
 	}
 	s.db = db
 	s.lines = make(chan []byte, 20000)
@@ -200,7 +218,8 @@ func (s *Service) Restore(ctx context.Context, now time.Time) {
 		}
 	}
 	s.mu.Unlock()
-	slog.Info("traffic history restored", "buckets", len(rows), "events", len(evs), "rule_events", len(rules))
+	excHours := s.restoreExceptionHits(ctx, now)
+	slog.Info("traffic history restored", "buckets", len(rows), "events", len(evs), "rule_events", len(rules), "exception_hours", excHours)
 	s.loadSnapshot(now)
 }
 
@@ -347,10 +366,17 @@ func (s *Service) flush(ctx context.Context, now time.Time) {
 			return
 		}
 	}
+	excDone, err := s.flushExceptionHits(ctx, tx, now)
+	if err != nil {
+		tx.Rollback()
+		slog.Warn("history flush exception hits", "err", err)
+		return
+	}
 	if err := tx.Commit(); err != nil {
 		slog.Warn("history commit", "err", err)
 		return
 	}
+	excDone()
 	for _, r := range rows {
 		if r.Start > s.coarseAt {
 			s.coarseAt = r.Start
@@ -749,6 +775,7 @@ func (s *Service) cleanup(ctx context.Context, now time.Time) {
 	// hard caps so a flood cannot grow the database without bound
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM events WHERE id <= (SELECT id FROM events ORDER BY id DESC LIMIT 1 OFFSET 1000000)`)
 	_, _ = s.db.ExecContext(ctx, `DELETE FROM rule_events WHERE id <= (SELECT id FROM rule_events ORDER BY id DESC LIMIT 1 OFFSET 1000000)`)
+	s.cleanupExceptionHits(ctx, statsCut)
 	_, _ = s.db.ExecContext(ctx, `PRAGMA incremental_vacuum`)
 	_, _ = s.db.ExecContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`)
 	s.mu.Unlock()

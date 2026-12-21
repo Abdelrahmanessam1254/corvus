@@ -493,6 +493,7 @@ directory returns `409` (`invalid_version_dir`).
 | GET / POST | `/api/security-exceptions` | viewer / operator | List / create security exceptions (below) |
 | GET / PUT / DELETE | `/api/security-exceptions/{id}` | viewer / operator | One exception / replace / delete |
 | PATCH | `/api/security-exceptions/{id}` | operator | Turn on or off: `{"enabled": bool, "confirm": [...]}` |
+| GET | `/api/security-exceptions/{id}/hits` | viewer | Requests that used the exception, per hour for the last 7 days (below) |
 | POST | `/api/security-exceptions/suggest` | operator | Suggest an exception for a refused request: `{"rid", "t"}` (below) |
 | POST | `/api/security-exceptions/preview` | operator | Impact preview of an exception body over the stored request log (below) |
 | GET | `/api/managed-rules` | viewer | Active managed rule bundle |
@@ -759,6 +760,33 @@ it applies nowhere). `POST` returns `201` `{ "exception", "version" }`, `PUT` an
 same, `DELETE` `{ "version" }`. More than 500 exceptions, or more than 100 that apply to one proxy
 host, return `409 conflict`. Every change is deployed and audited as `exception.create`, `.update`,
 `.enable`, `.disable` or `.delete` with the exception before and after, the reason and the origin.
+
+**Exception hits** (after 1.12.0): responses also carry `hits_24h` (requests that used the exception
+in the current hour and the 23 before it), `last_hit_at` (RFC 3339 or `null`) and `stale`. A request counts for an
+exception when one of its skips was the reason a check was left out (the numeric sources of the
+`exc` field of the request log), once per exception. `stale` is `true` for an enabled exception
+that is neither expired nor orphaned, was created and last changed more than 30 days ago and was
+not used for 30 days, on an installation that has counted hits for at least 30 days; it is
+informational, corvus-control never disables or deletes an exception because of it. `hits_24h` is
+`null` (and `stale` `false`) when hits are not counted because the history database is not
+available. `GET /api/security-exceptions/{id}/hits` returns
+
+```json
+{ "counted": true, "since": "2027-01-10T08:00:00Z", "step": 3600, "hits_24h": 42, "hits_7d": 310,
+  "last_hit_at": "2027-02-01T10:21:07Z", "stale": false, "stale_after_days": 30,
+  "hours": [ { "t": 1801382400, "n": 0 }, … ] }
+```
+
+`hours` has 168 entries, oldest first, `t` the start of the hour (Unix seconds); the last entry is
+the current, unfinished hour. `since` is the time since which hits have been counted without an
+interruption: it moves to now when counting stopped for more than an hour (corvus-control down or
+running without the history database) and when a backup was restored, so `stale` cannot be `true`
+for 30 days after that. With
+`"counted": false`, `since`, `hits_24h`, `hits_7d` and `last_hit_at` are `null` and `hours` is
+empty. Hourly counts are kept as long as the statistics (`stats_days` of `/api/retention`) and for
+at most 1,000,000 rows over all exceptions (the oldest hours go first), the time of the last hit
+until the exception is deleted; `DELETE` removes both. The counters are not part of a backup; after
+a restore, counters whose exception is gone or is another one (same id, other `uid`) are removed.
 
 **Suggest** (`POST /api/security-exceptions/suggest`, 1.12.0, operator): `{"rid": "<32 hex digits>",
 "t": <unix seconds of the request, optional>}`. Looks up the request as the reference lookup does

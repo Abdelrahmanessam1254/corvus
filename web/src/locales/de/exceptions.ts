@@ -50,4 +50,12 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   pvRun: "Auswirkung prüfen",
   pvAttack: "Das sieht nach Angriffsverkehr aus",
   evShowRequests: "Anfragen anzeigen",
+  excHits: "Treffer (24 h)",
+  excHitsOff: "Anfrageverlauf ist aus",
+  excStale: "Keine aktuellen Treffer",
+  excLastHitLabel: "Zuletzt getroffen",
+  excHitsTitle: "Treffer",
+  excHits24h: "Letzte 24 Stunden",
+  excHits7d: "Letzte 7 Tage",
+  excNeverHit: "Nie getroffen",
 };

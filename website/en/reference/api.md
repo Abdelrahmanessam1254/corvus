@@ -98,6 +98,19 @@ Without a needed confirmation the answer is `422` with `{"field":"confirm","code
 "message":"<class>"}` for each class (`all_hosts`, `capacity_hole`, `client_controlled`, `body_off`);
 send them again in `"confirm"`. Fields and ids are listed in the full reference (`docs/API.md`).
 
+After 1.12.0, every exception in the answers also carries `hits_24h` (requests that used it in the
+current hour and the 23 before it), `last_hit_at` and `stale` (enabled, created and last changed more than 30 days ago,
+not used for 30 days; informational, nothing is turned off). `hits_24h` is `null`, not `0`, when
+matches are not counted because the history database is not available.
+`GET /api/security-exceptions/{id}/hits` (viewer) returns the matches of one exception per hour:
+`{"counted","since","step":3600,"hits_24h","hits_7d","last_hit_at","stale","stale_after_days":30,
+"hours":[{"t":<unix seconds, start of the hour>,"n":<requests>}, …]}`, 168 hours, oldest first, the
+last one being the current hour. `since` is the time since which matches have been counted without
+an interruption of more than an hour (`stale` needs 30 days of it). Hourly counts are kept as long
+as the statistics, at most 1,000,000 hours over all exceptions. With
+`"counted": false` the numbers are `null` and `hours` is empty. See
+[How often an exception is used](../security/exceptions.md#matches).
+
 `POST /api/security-exceptions/suggest` (operator) takes `{"rid":"<reference>","t":<unix seconds>}`
 and answers `{"item","source","suggestion","input"}`: `input` is the narrowest exception for that
 refused request (its host, exact path and method, the one detection, review in 90 days,

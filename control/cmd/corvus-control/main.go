@@ -436,19 +436,19 @@ func writeFileAtomic(path string, data []byte, mode os.FileMode) error {
 // it. An interrupted restore that could not be rolled back is the exception: the data
 // directory may lack the database or the data key, and starting would create an empty
 // database and a new key, so startup stops with the error.
-func applyStagedRestore(dataDir string, now time.Time) error {
+func applyStagedRestore(dataDir string, now time.Time) (restored bool, err error) {
 	rb, err := backup.ApplyPending(dataDir, slog.Default(), now)
 	var ie *backup.InterruptedRestoreError
 	switch {
 	case errors.As(err, &ie):
-		return fmt.Errorf("refusing to start: %w; restore-journal.json in the restore-backup-* directory "+
+		return false, fmt.Errorf("refusing to start: %w; restore-journal.json in the restore-backup-* directory "+
 			"lists the moves to undo by hand (or restore the data directory from a copy), then start again", err)
 	case err != nil:
 		slog.Error("staged restore was not applied", "err", err)
 	case rb != "":
 		slog.Warn("configuration restored from backup; the replaced files are kept for a manual rollback", "dir", rb)
 	}
-	return nil
+	return rb != "", nil
 }
 
 func adminCertPaths(cert, key, defaultDir string, tlsOn bool) (string, string, error) {
@@ -497,7 +497,8 @@ func run() error {
 		return err
 	}
 	validate.SetDataDir(dataDir)
-	if err := applyStagedRestore(dataDir, time.Now()); err != nil {
+	configRestored, err := applyStagedRestore(dataDir, time.Now())
+	if err != nil {
 		return err
 	}
 	// The image runs as the unprivileged "corvus" user (H9); nginx master and workers
@@ -649,7 +650,7 @@ func run() error {
 	// per day (compressed) with retention by age and total size. Restored before the
 	// gateway starts, so live events come after the restored ones.
 	stopHistory := func() {}
-	hist := &history.Service{Dir: filepath.Join(dataDir, "history"), Store: st, Collector: tc}
+	hist := &history.Service{Dir: filepath.Join(dataDir, "history"), Store: st, Collector: tc, ConfigRestored: configRestored}
 	if err := hist.Open(ctx); err != nil {
 		slog.Warn("traffic history disabled", "err", err)
 		hist = nil

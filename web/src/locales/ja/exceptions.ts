@@ -50,4 +50,12 @@ export const exceptionsStrings: Partial<Record<ExceptionsKey, string>> = {
   pvRun: "影響をプレビュー",
   pvAttack: "攻撃トラフィックのようです",
   evShowRequests: "リクエストを表示",
+  excHits: "一致 (24時間)",
+  excHitsOff: "リクエスト履歴はオフです",
+  excStale: "最近の一致なし",
+  excLastHitLabel: "最後の一致",
+  excHitsTitle: "一致",
+  excHits24h: "過去24時間",
+  excHits7d: "過去7日間",
+  excNeverHit: "一致なし",
 };

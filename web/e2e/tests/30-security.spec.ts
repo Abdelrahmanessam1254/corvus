@@ -305,12 +305,18 @@ test("security exceptions: two-step editor, confirmation, list", async ({ page, 
   await c.getByRole("button", { name: "Confirm and save" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(row(page, "Search box")).toContainText("when path is under /search");
+  // hits are counted from the start: none yet
+  await expect(row(page, "Search box")).toContainText("Never matched");
   await a11y("exceptions-list");
 
   // edit: the form comes back as saved
   await rowAction(page, "Search box", "Edit");
   d = dialog(page);
   await expect(d.getByRole("textbox", { name: "Path", exact: true })).toHaveValue("/search");
+  const matches = d.getByRole("region", { name: "Matches" });
+  await expect(matches).toContainText("Last 24 hours");
+  await expect(matches).toContainText("Never matched");
+  await expect(matches).toContainText("Counted since");
   await d.getByRole("radio", { name: "Selected hosts" }).click();
   await d.getByRole("checkbox", { name: /Access queue/ }).uncheck();
   await d.getByRole("button", { name: "Save & deploy" }).click();
@@ -414,6 +420,95 @@ test("security exceptions: a confirmation corvus-control asks for after the cons
   expect(saves).toHaveLength(2);
   expect(saves[0]).toMatchObject({ confirm: ["all_hosts"] });
   expect(saves[1]).toMatchObject({ confirm: ["all_hosts", "client_controlled"], name: "Chained confirmations" });
+});
+
+// Hits of the exceptions: the count and the last match in the list, the "No recent
+// matches" badge, the hours in the editor, and what is shown when hits are not counted.
+test("security exceptions: matches in the list and the editor, stale badge, history off", async ({ page, a11y }) => {
+  const now = Date.now();
+  const iso = (agoMs: number) => new Date(now - agoMs).toISOString();
+  const day = 86400e3;
+  const exc = (id: number, name: string, extra: Record<string, unknown>) => ({
+    id, uid: `exc_${id}`, name, reason: "mocked", enabled: true, scope: "all", host_ids: [],
+    match: { groups: [[{ field: "http.path_normalized", operator: "under", value: [`/m${id}`] }]] }, skips: ["exploits:sqli"],
+    review_at: null, expires_at: null, origin: { kind: "manual" }, created_by: 1, updated_by: 1, created_at: iso(90 * day), updated_at: iso(90 * day),
+    warnings: ["all_hosts"], expired: false, orphaned: false, stale: false, ...extra,
+  });
+  const list = [
+    exc(1, "Busy exception", { hits_24h: 12345, last_hit_at: iso(120e3) }),
+    exc(2, "Unused exception", { hits_24h: 0, last_hit_at: null, stale: true }),
+    exc(3, "Uncounted exception", { hits_24h: null, last_hit_at: null }),
+  ];
+  const end = Math.floor(now / 3600e3) * 3600;
+  const hours = Array.from({ length: 168 }, (_, i) => ({ t: end - (167 - i) * 3600, n: i % 24 === 9 ? 40 + i : i % 5 }));
+  const hits: Record<string, unknown> = {
+    1: { counted: true, since: iso(60 * day), step: 3600, hits_24h: 12345, hits_7d: 54321, last_hit_at: iso(120e3), stale: false, stale_after_days: 30, hours },
+    2: { counted: true, since: iso(60 * day), step: 3600, hits_24h: 0, hits_7d: 0, last_hit_at: null, stale: true, stale_after_days: 30, hours: hours.map((h) => ({ ...h, n: 0 })) },
+    3: { counted: false, since: null, step: 3600, hits_24h: null, hits_7d: null, last_hit_at: null, stale: false, stale_after_days: 30, hours: [] },
+  };
+  let failHits = false;
+  await page.route("**/api/security-exceptions", (r) => (r.request().method() === "GET" ? r.fulfill({ json: list }) : r.fallback()));
+  await page.route(/\/api\/security-exceptions\/(\d+)\/hits$/, (r) => {
+    if (failHits) return r.fulfill({ status: 500, json: { error: "internal", message: "history database is locked" } });
+    const id = /\/(\d+)\/hits$/.exec(r.request().url())![1];
+    return r.fulfill({ json: hits[id] });
+  });
+  await gotoPage(page, "/security-exceptions", "Security exceptions");
+  await expect(page.getByRole("columnheader", { name: "Matches (24h)" })).toBeVisible();
+  const busy = row(page, "Busy exception");
+  await expect(busy).toContainText("12.3K");
+  await expect(busy).toContainText(/Last matched 2 minutes ago/);
+  await expect(busy.getByText("No recent matches")).toHaveCount(0);
+  const unused = row(page, "Unused exception");
+  await expect(unused).toContainText("Never matched");
+  await expect(unused.getByText("No recent matches")).toBeVisible();
+  // the badge explains itself, and says that nothing is switched off
+  await unused.getByText("No recent matches").hover();
+  await expect(page.getByRole("tooltip")).toContainText("No request has used this exception for 30 days");
+  await expect(page.getByRole("tooltip")).toContainText("Corvus does not turn it off");
+  await page.keyboard.press("Escape");
+  // still enabled: a stale exception is only marked
+  await expect(unused.getByRole("switch")).toBeChecked();
+  const off = row(page, "Uncounted exception");
+  await expect(off).toContainText("Request history is off");
+  await expect(off).not.toContainText("Never matched");
+  await a11y("exceptions-hits");
+
+  await rowAction(page, "Busy exception", "Edit");
+  let m = dialog(page).getByRole("region", { name: "Matches" });
+  await expect(m).toContainText("12,345");
+  await expect(m).toContainText("54,321");
+  await expect(m).toContainText("2 minutes ago");
+  await expect(m.getByRole("img", { name: /Matches per hour over the last 7 days: 54,321/ })).toBeVisible();
+  await expect(m).not.toContainText("Counted since");
+  await snap(page, "exception-hits");
+  await a11y("exception-hits-dialog", { themes: ["light"] });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await rowAction(page, "Unused exception", "Edit");
+  m = dialog(page).getByRole("region", { name: "Matches" });
+  await expect(m).toContainText("Never matched");
+  await expect(m).toContainText("No recent matches");
+  await expect(m.getByRole("img")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await rowAction(page, "Uncounted exception", "Edit");
+  m = dialog(page).getByRole("region", { name: "Matches" });
+  await expect(m).toContainText("Request history is off");
+  await expect(m).toContainText("traffic history disabled");
+  await expect(m).not.toContainText("Last 24 hours");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // the hits cannot be read: the editor still opens, with the error in place of the numbers
+  failHits = true;
+  await rowAction(page, "Busy exception", "Edit");
+  m = dialog(page).getByRole("region", { name: "Matches" });
+  await expect(m).toContainText("history database is locked");
+  await expect(dialog(page).getByRole("textbox", { name: "Path", exact: true })).toHaveValue("/m1");
+  await page.keyboard.press("Escape");
 });
 
 test("managed rules and country database cards", async ({ page }) => {

@@ -116,3 +116,36 @@ describe("request log fields", () => {
     assert.deepEqual(excParts("X:1>y"), { flags: "", entries: [], more: 0 });
   });
 });
+
+describe("exception hits", async () => {
+  const { hitState, hitSeries, countedSinceRecently } = await import("../src/lib/exceptions.ts");
+  it("tells not counted from never used from used", () => {
+    assert.equal(hitState({ hits_24h: null, last_hit_at: null }), "off");
+    assert.equal(hitState({}), "off"); // an older corvus-control: no field, no misleading zero
+    assert.equal(hitState({ hits_24h: 0, last_hit_at: null }), "none");
+    assert.equal(hitState({ hits_24h: 0, last_hit_at: "2026-12-01T00:00:00Z" }), "hits");
+    assert.equal(hitState({ hits_24h: 3, last_hit_at: "2026-12-21T00:00:00Z" }), "hits");
+  });
+  it("orders the hours of the chart and drops what is not a number", () => {
+    assert.deepEqual(hitSeries(null), []);
+    assert.deepEqual(hitSeries({ hours: [] }), []);
+    assert.deepEqual(hitSeries({ hours: [{ t: 7200, n: 2 }, { t: 0, n: 5 }, { t: 3600, n: -1 }, { t: 10800, n: "x" }, null] }), [5, 0, 2]);
+  });
+  it("says when counting began inside the charted span", () => {
+    const now = Date.parse("2026-12-21T12:00:00Z");
+    const hours = Array.from({ length: 168 }, (_, i) => ({ t: i * 3600, n: 0 }));
+    assert.equal(countedSinceRecently({ since: "2026-12-20T00:00:00Z", hours, step: 3600 }, now), true);
+    assert.equal(countedSinceRecently({ since: "2026-12-01T00:00:00Z", hours, step: 3600 }, now), false);
+    assert.equal(countedSinceRecently({ since: null, hours, step: 3600 }, now), false);
+    assert.equal(countedSinceRecently({ since: "not a date", hours, step: 3600 }, now), false);
+    assert.equal(countedSinceRecently(null, now), false);
+    // no hours and no step: an hour is assumed
+    assert.equal(countedSinceRecently({ since: "2026-12-21T11:30:00Z", hours: [], step: 0 }, now), true);
+  });
+  it("has the main labels in every language", async () => {
+    for (const l of ["de", "es", "fr", "ja", "nl", "ru", "zh"]) {
+      const { exceptionsStrings } = await import(`../src/locales/${l}/exceptions.ts`);
+      for (const k of ["excHits", "excHitsOff", "excStale", "excLastHitLabel"]) assert.ok(exceptionsStrings[k], `${l}: ${k}`);
+    }
+  });
+});

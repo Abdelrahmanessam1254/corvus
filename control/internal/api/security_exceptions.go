@@ -42,6 +42,13 @@ type exceptionView struct {
 	Expired  bool              `json:"expired"`
 	// A "hosts" exception whose hosts were all deleted: it applies nowhere.
 	Orphaned bool `json:"orphaned"`
+	// Requests that used the exception in the last 24 hours and the time of the last
+	// one (security_exceptions_hits.go). Hits24h is null when hits are not counted
+	// (the history database is not available).
+	Hits24h   *int64     `json:"hits_24h"`
+	LastHitAt *time.Time `json:"last_hit_at"`
+	// Enabled, unchanged and unused for 30 days. Informational: nothing is switched off.
+	Stale bool `json:"stale"`
 }
 
 // exceptionSentence is the one-line summary the console shows ("On 2 hosts, for
@@ -188,9 +195,12 @@ func (s *Server) listSecurityExceptions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	now := time.Now()
+	hits := s.exceptionHits(now)
 	out := make([]exceptionView, 0, len(list))
 	for _, e := range list {
-		out = append(out, viewException(e, now))
+		v := viewException(e, now)
+		hits.fill(&v, now)
+		out = append(out, v)
 	}
 	writeJSON(w, 200, out)
 }
@@ -205,7 +215,7 @@ func (s *Server) getSecurityException(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	writeJSON(w, 200, viewException(*e, time.Now()))
+	writeJSON(w, 200, s.exceptionView(*e))
 }
 
 func (s *Server) createSecurityException(w http.ResponseWriter, r *http.Request) {
@@ -225,7 +235,7 @@ func (s *Server) createSecurityException(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.auditException(r, "create", nil, e)
-	writeJSON(w, 201, map[string]any{"exception": viewException(*e, time.Now()), "version": v})
+	writeJSON(w, 201, map[string]any{"exception": s.exceptionView(*e), "version": v})
 }
 
 func (s *Server) updateSecurityException(w http.ResponseWriter, r *http.Request) {
@@ -255,7 +265,7 @@ func (s *Server) updateSecurityException(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	s.auditException(r, "update", before, e)
-	writeJSON(w, 200, map[string]any{"exception": viewException(*e, time.Now()), "version": v})
+	writeJSON(w, 200, map[string]any{"exception": s.exceptionView(*e), "version": v})
 }
 
 // patchSecurityException switches an exception on or off ({"enabled": bool}; turning one
@@ -305,7 +315,7 @@ func (s *Server) patchSecurityException(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.auditException(r, onOff(on), before, e)
-	writeJSON(w, 200, map[string]any{"exception": viewException(*e, time.Now()), "version": v})
+	writeJSON(w, 200, map[string]any{"exception": s.exceptionView(*e), "version": v})
 }
 
 func (s *Server) deleteSecurityException(w http.ResponseWriter, r *http.Request) {
@@ -325,6 +335,7 @@ func (s *Server) deleteSecurityException(w http.ResponseWriter, r *http.Request)
 		fail(w, err)
 		return
 	}
+	s.forgetExceptionHits(id)
 	s.auditException(r, "delete", before, nil)
 	writeJSON(w, 200, map[string]any{"version": v})
 }

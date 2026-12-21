@@ -55,6 +55,23 @@ Database migrations only go forward: when a new version starts, it applies datab
 - **PostgreSQL (`CORVUS_DB_URL`):** The backup archive does not include an external PostgreSQL database, so restore the `pg_dump` taken before the upgrade as well.
 - **What changes:** Settings changed after the upgrade are lost because the backup is from before it, and items excluded from backups (such as traffic history, request logs, and IP list entries fetched from a URL — see [Backup & restore](../operations/backup.md)) start empty again.
 
+## Notes for versions after 1.12.0 { #notes-after-1-12 }
+
+- **Security exceptions show how often they are used.** The exceptions list has a new column,
+  *Matches (24h)*, with the time of the last match, and the editor shows the last 7 days
+  ([How often an exception is used](../security/exceptions.md#matches)). Counting starts with this
+  version: every exception starts at zero, and requests from before the upgrade are not counted.
+  Nothing changes in how requests are handled, and the access log format is the same.
+- An enabled exception that no request has used for 30 days gets the badge *No recent matches*.
+  It is a hint only: Corvus does not turn off or delete exceptions. The badge cannot appear before
+  matches have been counted for 30 days without an interruption of more than an hour.
+- The counts are stored in the history database (`data/history/traffic.db`) for as long as the
+  statistics are kept. An exception holds at most one small row per used hour: 20 exceptions that
+  are used every hour take about 0.4 MB with the default 30 days. The table is limited to
+  1,000,000 rows (about 30 MB); beyond that the oldest hours are removed first.
+- API: exceptions carry `hits_24h`, `last_hit_at` and `stale`, and there is a new viewer endpoint
+  `GET /api/security-exceptions/{id}/hits` ([API](../reference/api.md#security-exceptions)).
+
 ## Notes for 1.12.0 { #notes-1-12 }
 
 - **New DNS-01 providers**: [Amazon Route 53](../proxy/certificates.md#amazon-route-53),

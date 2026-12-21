@@ -252,6 +252,26 @@ func (s *Store) SetSecurityExceptionEnabled(ctx context.Context, id int64, enabl
 	return nil
 }
 
+// SecurityExceptionUIDs returns the uid of every exception by id. The id is reused when
+// the database is replaced (a restored backup); the uid is not.
+func (s *Store) SecurityExceptionUIDs(ctx context.Context) (map[int64]string, error) {
+	rows, err := s.q.QueryContext(ctx, `SELECT id, uid FROM security_exceptions`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[int64]string{}
+	for rows.Next() {
+		var id int64
+		var uid string
+		if err := rows.Scan(&id, &uid); err != nil {
+			return nil, err
+		}
+		out[id] = uid
+	}
+	return out, rows.Err()
+}
+
 // DeleteSecurityException removes an exception (its host links go with it).
 func (s *Store) DeleteSecurityException(ctx context.Context, id int64) error {
 	res, err := s.q.ExecContext(ctx, `DELETE FROM security_exceptions WHERE id = ?`, id)

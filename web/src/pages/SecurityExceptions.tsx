@@ -15,9 +15,10 @@ import { useI18n, type Key, type TFn } from "../i18n";
 import { METHODS, listName } from "../lib/rules";
 import {
   EXC_LIMITS, SKIP_GROUPS, blankWhere, confirmRequired, detection, fromLocalInput, groupFromWhere, isEvasion, toLocalInput,
-  warningsOf, whereErrors, whereFromGroup, type SecurityException, type WarnClass, type WhereForm,
+  hitState, warningsOf, whereErrors, whereFromGroup, type SecurityException, type WarnClass, type WhereForm,
 } from "../lib/exceptions";
-import { cn, fmtDateTime, relTime } from "../lib/utils";
+import { cn, fmtCompact, fmtDateTime, relTime } from "../lib/utils";
+import { ExceptionHits } from "../components/ExceptionHits";
 import { ConfirmWarnings } from "../components/ExceptionConfirm";
 import { exceptionPrefill } from "../lib/scenarios";
 import { ImpactPreview, idLabel } from "../components/ExceptionSuggest";
@@ -165,17 +166,18 @@ function ExceptionList({ list, lists, hosts, onEdit }: {
         <span className="ml-auto text-xs text-fg-subtle num">{t("nOfMax", { n: all.length, max: EXC_LIMITS.total })}</span>
       </Toolbar>
       <RefreshError res={list} className="m-3" />
-      {list.loading ? <TableSkeleton cols={5} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !all.length ? (
+      {list.loading ? <TableSkeleton cols={6} /> : list.error && !list.data ? <div className="p-4"><ErrorBox error={list.error} /></div> : !all.length ? (
         <EmptyState icon={ShieldOff} title={t("excNone")} description={t("excNoneDesc")} />
       ) : !shown.length ? <EmptyState icon={ShieldOff} title={t("noResults")} description={t("noResultsDesc")} /> : (
         <Table>
           <THead><tr>
-            <Th>{t("name")}</Th><Th className="hidden lg:table-cell">{t("excWhere")}</Th><Th className="hidden md:table-cell">{t("excBadges")}</Th>
+            <Th>{t("name")}</Th><Th className="hidden lg:table-cell">{t("excWhere")}</Th><Th className="hidden md:table-cell">{t("excBadges")}</Th><Th className="hidden md:table-cell">{t("excHits")}</Th>
             <Th className="hidden sm:table-cell">{t("excExpires")}</Th><Th>{t("status")}</Th><Th className="w-12"><span className="sr-only">{t("actions")}</span></Th>
           </tr></THead>
           <tbody>
             {shown.map((e) => {
               const review = e.review_at && new Date(e.review_at).getTime() <= Date.now();
+              const hits = hitState(e);
               return (
                 <Tr key={e.id} className={cn(!e.enabled && "text-fg-muted")}>
                   <Td className="max-w-[28rem]">
@@ -196,7 +198,16 @@ function ExceptionList({ list, lists, hosts, onEdit }: {
                       {e.expired && <Badge tone="neutral">{t("excExpired")}</Badge>}
                       {e.orphaned && <Badge tone="danger">{t("excNoHosts")}</Badge>}
                       {review && <Badge tone="info">{t("excReviewDue")}</Badge>}
+                      {e.stale && <Tip label={t("excStaleDesc", { n: 30 })}><span tabIndex={0} className="inline-flex"><Badge tone="neutral">{t("excStale")}</Badge></span></Tip>}
                     </div>
+                  </Td>
+                  <Td className="hidden whitespace-nowrap md:table-cell">
+                    {hits === "off" ? <Tip label={t("excHitsOffDesc")}><span tabIndex={0} className="text-xs text-fg-subtle">{t("excHitsOff")}</span></Tip> : (<>
+                      <div className="num text-sm">{fmtCompact(e.hits_24h ?? 0)}</div>
+                      <div className="text-2xs text-fg-subtle" title={e.last_hit_at ? fmtDateTime(e.last_hit_at, lang) : undefined}>
+                        {hits === "hits" && e.last_hit_at ? t("excLastHit", { when: relTime(e.last_hit_at, lang) }) : t("excNeverHit")}
+                      </div>
+                    </>)}
                   </Td>
                   <Td className="hidden whitespace-nowrap text-xs sm:table-cell">
                     {e.expires_at ? <span title={fmtDateTime(e.expires_at, lang)}>{relTime(e.expires_at, lang)}</span> : <span className="text-fg-subtle">–</span>}
@@ -309,6 +320,8 @@ function ExceptionSheet({ editing, setEditing, lists, hosts, onSaved }: {
         {ro && <div className="px-6 pt-5"><Callout tone="neutral" icon={Eye}>{t("readOnlyNotice")}</Callout></div>}
         {error != null && !asked.length && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}
         {editing.tried && Object.keys(errs).length > 0 && <div className="px-6 pt-5"><Callout tone="danger" icon={AlertTriangle} title={t("validationFailed")}>{t("fixHighlighted")}</Callout></div>}
+
+        {editing.id != null && <ExceptionHits id={editing.id} />}
 
         <FormSection title={t("excStepWhere")} description={t("excStepWhereDesc")}>
           <IdField label={t("name")} required error={shownErrs.name ?? serverErr("name")}>

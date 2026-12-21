@@ -53,6 +53,36 @@ export interface SecurityException {
   match: { groups: RuleCondition[][] }; skips: string[]; review_at: string | null; expires_at: string | null;
   origin: { kind: string } | null; created_by: number | null; updated_by: number | null; created_at: string; updated_at: string;
   sentence?: { key: string; args: Record<string, unknown> }; warnings: WarnClass[]; expired: boolean; orphaned: boolean;
+  /** Requests that used the exception in the last 24 hours; null: hits are not counted (no history database). */
+  hits_24h?: number | null; last_hit_at?: string | null;
+  /** Enabled, unchanged and unused for 30 days (corvus-control decides). */
+  stale?: boolean;
+}
+
+/** GET /api/security-exceptions/{id}/hits: the hits per hour of the last 7 days, oldest first. */
+export interface ExceptionHits {
+  counted: boolean; since: string | null; step: number; hits_24h: number | null; hits_7d: number | null;
+  last_hit_at: string | null; stale: boolean; stale_after_days: number; hours: { t: number; n: number }[];
+}
+
+/** What the list shows for an exception's hits: "off" (not counted), "none" (counted, never used) or "hits". */
+export function hitState(e: Pick<SecurityException, "hits_24h" | "last_hit_at">): "off" | "none" | "hits" {
+  if (e.hits_24h == null) return "off";
+  return e.hits_24h > 0 || e.last_hit_at ? "hits" : "none";
+}
+
+/** The values of the hits chart: one per hour, in order, without hours that are missing or not numbers. */
+export function hitSeries(h: Pick<ExceptionHits, "hours"> | null | undefined): number[] {
+  return (h?.hours ?? []).filter((p) => p && Number.isFinite(p.n) && Number.isFinite(p.t)).sort((a, b) => a.t - b.t).map((p) => Math.max(0, p.n));
+}
+
+/** Whether counting began inside the charted span (the last 7 days): the chart then starts later than its left edge. */
+export function countedSinceRecently(h: Pick<ExceptionHits, "since" | "hours" | "step"> | null | undefined, nowMs: number): boolean {
+  if (!h?.since) return false;
+  const since = Date.parse(h.since);
+  if (!Number.isFinite(since)) return false;
+  const span = Math.max(h.hours.length, 1) * (h.step || 3600) * 1000;
+  return since > nowMs - span;
 }
 
 /** Warning classes of an exception (validate.ExceptionWarnings). */

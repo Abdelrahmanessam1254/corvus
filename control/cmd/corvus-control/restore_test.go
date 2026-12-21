@@ -24,13 +24,13 @@ func writeFile(t *testing.T, p, data string) {
 // is rejected does not (the previous state is used).
 func TestApplyStagedRestore(t *testing.T) {
 	d := t.TempDir()
-	if err := applyStagedRestore(d, time.Now()); err != nil {
+	if _, err := applyStagedRestore(d, time.Now()); err != nil {
 		t.Fatalf("nothing staged: %v", err)
 	}
 
 	// rejected staged restore (no manifest is not even a restore; a bad manifest is)
 	writeFile(t, filepath.Join(d, backup.PendingDir, backup.ManifestName), "not json")
-	if err := applyStagedRestore(d, time.Now()); err != nil {
+	if _, err := applyStagedRestore(d, time.Now()); err != nil {
 		t.Fatalf("rejected restore must not stop startup: %v", err)
 	}
 
@@ -39,7 +39,7 @@ func TestApplyStagedRestore(t *testing.T) {
 		`{"moves":[{"from":"corvus.db","to":"restore-backup-20261104-120000/corvus.db"}],"complete":false}`)
 	writeFile(t, filepath.Join(rb, "corvus.db"), "OLD")
 	writeFile(t, filepath.Join(d, "corvus.db"), "NEW")
-	err := applyStagedRestore(d, time.Now())
+	_, err := applyStagedRestore(d, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "refusing to start") {
 		t.Fatalf("unrecoverable interrupted restore: %v", err)
 	}
