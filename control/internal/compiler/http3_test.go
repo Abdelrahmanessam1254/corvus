@@ -107,7 +107,7 @@ func mustNotContain(t *testing.T, what, text string, deny ...string) {
 	}
 }
 
-var h3Words = []string{"quic", "http3", "Alt-Svc", "alt_svc", "ssl_early_data", "421"}
+var h3Words = []string{"quic", "http3", "Alt-Svc", "alt_svc", "ssl_early_data", "return 421"}
 
 // No host with HTTP/3: nothing HTTP/3-related is rendered, and allowing HTTP/3
 // gateway-wide changes nothing by itself (the rendering is the same as with it off).

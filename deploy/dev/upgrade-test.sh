@@ -177,7 +177,10 @@ chk "$(c "$A/api/traffic/logs?limit=200" | js "sorted({l.get('bot','') for l in 
 # from their other fields, suggested and previewed all the same
 chk "$(c "$A/api/traffic/logs?q=/.env&limit=50" | js "any((l.get('why') or '').startswith('exploits:') for l in d['items'] if l['status']==403)")" True "new records carry the deciding check"
 if [ -n "$OLDRID" ]; then
-  chk "$(c "$A/api/traffic/logs/ref/$OLDRID?t=$(date +%s)" | js "(d['item']['path'], d['item']['status'], d['item'].get('why'))")" "('/upgrade-sg/7/find', 403, None)" "old record found by its reference, without a deciding check"
+  # an old image from 1.12.0 on already writes the deciding check itself
+  OLDWHY=None
+  [ "$(printf '%s\n' "${OLDV%%-*}" 1.12.0 | sort -V | head -1)" = 1.12.0 ] && OLDWHY="'exploits:sqli'"
+  chk "$(c "$A/api/traffic/logs/ref/$OLDRID?t=$(date +%s)" | js "(d['item']['path'], d['item']['status'], d['item'].get('why'))")" "('/upgrade-sg/7/find', 403, $OLDWHY)" "old record found by its reference (deciding check: $OLDWHY)"
   SG=$(c -X POST "$A/api/security-exceptions/suggest" -d "{\"rid\":\"$OLDRID\",\"t\":$(date +%s)}")
   chk "$(echo "$SG" | js "(d['suggestion']['detection'], d['input']['host_ids'])")" "('exploits:sqli', [$HID])" "suggestion from an old record (from its other fields)"
   chk "$(c -X POST "$A/api/security-exceptions/preview" -d "$(echo "$SG" | js "__import__('json').dumps(d['input'])")" | js "(d['preview']['scanned'] > 0, d['preview']['skipped'] >= 1)")" "(True, True)" "impact preview reads the old image's records"
