@@ -49,6 +49,7 @@ nav:
       - Corvus 뒤의 n8n: guides/n8n.md
       - Corvus 뒤의 Forgejo · Gitea: guides/forgejo.md
       - Corvus 뒤의 Uptime Kuma: guides/uptime-kuma.md
+      - Corvus 뒤의 Grafana: guides/grafana.md
       - Cloudflare Tunnel 뒤의 Corvus: guides/cloudflare-tunnel.md
       - keepalived로 대기 Corvus 두기: guides/standby-pair.md
   - 비교:

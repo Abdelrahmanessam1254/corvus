@@ -43,7 +43,7 @@ A PIN set before Corvus required 6 characters keeps working. The form marks it w
 because it may be as short as 4 characters; set a new, longer one when you can. A shared PIN is
 the weakest choice for a site on the internet: prefer a long password or sign-in users.
 
-## Set up sign-in users
+## Set up sign-in users { #set-up-sign-in-users }
 
 Sign-in users are separate from the console's [users](../operations/users.md): they can open the
 sites you allow, nothing else, and they can't sign in to the console. Operators and administrators
