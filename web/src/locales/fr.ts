@@ -89,6 +89,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "Aucune file d'accès", noRoomsDesc: "Créez une file d'accès pour afficher son état en direct ici.",
   systemHealth: "État du système", controlPlane: "Serveur de contrôle",
   redisDown: "La base de cache est injoignable. Les files d'accès appliquent leur propre politique de défaillance (fail-open / fail-closed).",
+  redisNoScripts: "Scripts indisponibles", redisScriptingDown: "La base de cache répond mais ne peut pas exécuter le script de la file d'accès (Lua) : les files d'accès ne mettent personne en attente. Les files fail-open laissent entrer tous les visiteurs, les files fail-closed refusent tout le monde. Avec la base de cache intégrée, mettez Corvus à jour ; avec une base externe, activez les scripts Lua sur ce serveur.",
   logDropsNote: "{n} entrées du journal d'accès n'ont pas pu être transmises à corvus-control au cours de la dernière heure. Leurs événements de sécurité (attaques détectées, échecs de connexion) n'ont pas été comptés pour les bannissements automatiques et les alertes.",
   cacheDb: "Base de cache",
   recentActivity: "Activité récente", noActivity: "Aucune activité pour le moment", expiringCerts: "Certificats arrivant à expiration", noExpiring: "Aucun certificat n'expire prochainement",
@@ -254,6 +255,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   rule_security_events: "Hausse des événements de sécurité", ruled_security_events: "Alerte lorsque les détections des règles de sécurité et de l'inspection du corps par hôte (y compris en journalisation seule) dépassent le seuil.", rule_attack_source: "Source d'attaques répétées", ruled_attack_source: "Alerte lorsqu’une même IP déclenche des détections à répétition, avec l’IP et les types de détection.", rule_scan_suspect: "Scanner suspecté", ruled_scan_suspect: "Alerte lorsqu’une IP reçoit de nombreuses réponses 4xx en peu de temps (balayage de chemins).",
   rule_waitroom_queue: "Attente dans la file d'accès", ruled_waitroom_queue: "Alerte lorsque le nombre de visiteurs en attente atteint le seuil.",
   rule_redis_down: "Base de cache déconnectée", ruled_redis_down: "Alerte lorsque la base de cache est injoignable.",
+  rule_redis_scripting: "La base de cache ne peut pas exécuter de scripts", ruled_redis_scripting: "Alerte lorsque la base de cache répond mais ne peut pas exécuter le script de la file d'accès (Lua). Les files d'accès ne mettent alors personne en attente.",
   rule_cert_expiry: "Certificat arrivant à expiration", ruled_cert_expiry: "Alerte lorsque le nombre de jours restants avant expiration descend au seuil.",
   rule_acme_failed: "Échec d'émission de certificat", ruled_acme_failed: "Alerte en cas d'échec de l'émission ou du renouvellement ACME.",
   rule_deploy_failed: "Échec du déploiement", ruled_deploy_failed: "Alerte lorsque la passerelle rejette la configuration générée.",
@@ -265,7 +267,7 @@ export const fr: Partial<Record<keyof typeof ko, string>> = {
   thrl_waitroom_queue: "En attente ≥", thrl_cert_expiry: "Jours restants ≤", thrl_login_failed: "Échecs ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Pic du taux d'erreurs 5xx · {s}", alt_latency_p95: "Latence dégradée · {s}", alt_traffic_spike: "Pic de trafic", alt_rate_limited: "Hausse des requêtes limitées · {s}", alt_exploit: "Hausse des tentatives d'exploit · {s}",
-  alt_security_events: "Hausse des événements de sécurité · {s}", alt_attack_source: "Attaques répétées depuis {s}", alt_scan_suspect: "Scanner suspecté · {s}", alt_waitroom_queue: "Attente dans la file d'accès · {s}", alt_redis_down: "Base de cache déconnectée",
+  alt_security_events: "Hausse des événements de sécurité · {s}", alt_attack_source: "Attaques répétées depuis {s}", alt_scan_suspect: "Scanner suspecté · {s}", alt_waitroom_queue: "Attente dans la file d'accès · {s}", alt_redis_down: "Base de cache déconnectée", alt_redis_scripting: "La base de cache ne peut pas exécuter de scripts",
   alt_cert_expiry: "Certificat arrivant à expiration · {s}", alt_acme_failed: "Échec d'émission/renouvellement du certificat · {s}", alt_deploy_failed: "Configuration rejetée · version #{s}", alt_login_failed: "Échecs répétés de connexion administrateur", alt_log_dropped: "Journaux d'accès perdus", alt_stream_bans_snapshot: "Bannissements IP non appliqués aux flux", alt_scenario_pressure: "Détections manquées par les scénarios de comportement",
   // users
   navUsers: "Utilisateurs", usersDesc: "Gérez qui peut accéder à la console et avec quelles autorisations.",

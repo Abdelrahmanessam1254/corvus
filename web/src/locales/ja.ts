@@ -90,6 +90,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "アクセスキューがありません", noRoomsDesc: "アクセスキューを作成すると、ここにリアルタイムの状態が表示されます。",
   systemHealth: "システムの状態", controlPlane: "コントロールサーバー",
   redisDown: "キャッシュDBに接続できません。アクセスキューは各自の障害時ポリシー（fail-open / fail-closed）に従って動作します。",
+  redisNoScripts: "スクリプト実行不可", redisScriptingDown: "キャッシュDBには接続できますが、アクセスキューのスクリプト（Lua）を実行できないため、アクセスキューは待機させません。fail-open のキューはすべての訪問者を通し、fail-closed のキューはすべて拒否します。内蔵キャッシュDBの場合は Corvus をアップグレードし、外部キャッシュDBの場合はそのサーバーで Lua スクリプトを有効にしてください。",
   logDropsNote: "直近1時間にアクセスログ {n} 件を corvus-control に渡せませんでした。その中のセキュリティイベント（攻撃検知、ログイン失敗）は自動ブロックと通知に集計されていません。",
   cacheDb: "キャッシュDB",
   recentActivity: "最近のアクティビティ", noActivity: "アクティビティはまだありません", expiringCerts: "期限間近の証明書", noExpiring: "期限間近の証明書はありません",
@@ -255,6 +256,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   rule_security_events: "セキュリティイベント増加", ruled_security_events: "ホストごとのセキュリティルール・ボディ検査の検知（記録のみを含む）がしきい値を超えると通知します。", rule_attack_source: "繰り返し攻撃する IP", ruled_attack_source: "同じ IP からセキュリティ検知が繰り返されると、IP と検知種別を通知します。", rule_scan_suspect: "スキャナーの疑い", ruled_scan_suspect: "1 つの IP が短時間に大量の 4xx 応答を受けた場合（パススキャン）に通知します。",
   rule_waitroom_queue: "アクセスキューの待機", ruled_waitroom_queue: "待機中の訪問者数がしきい値に達したときに通知します。",
   rule_redis_down: "キャッシュDB切断", ruled_redis_down: "キャッシュDBに接続できないときに通知します。",
+  rule_redis_scripting: "キャッシュDBがスクリプトを実行できない", ruled_redis_scripting: "キャッシュDBに接続できてもアクセスキューのスクリプト（Lua）を実行できないときに通知します。このときアクセスキューは待機させません。",
   rule_cert_expiry: "証明書の期限切れ間近", ruled_cert_expiry: "有効期限までの残り日数がしきい値以下になったときに通知します。",
   rule_acme_failed: "証明書の発行失敗", ruled_acme_failed: "ACME による発行または更新が失敗したときに通知します。",
   rule_deploy_failed: "デプロイ失敗", ruled_deploy_failed: "ゲートウェイが生成された設定を拒否したときに通知します。",
@@ -266,7 +268,7 @@ export const ja: Partial<Record<keyof typeof ko, string>> = {
   thrl_waitroom_queue: "待機人数 ≥", thrl_cert_expiry: "残り日数 ≤", thrl_login_failed: "失敗数 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx エラー率の急増 · {s}", alt_latency_p95: "レイテンシの悪化 · {s}", alt_traffic_spike: "トラフィック急増", alt_rate_limited: "レート制限の急増 · {s}", alt_exploit: "エクスプロイトの試行が増加 · {s}",
-  alt_security_events: "セキュリティイベント増加 · {s}", alt_attack_source: "繰り返し攻撃する IP · {s}", alt_scan_suspect: "スキャナーの疑い · {s}", alt_waitroom_queue: "アクセスキューの待機 · {s}", alt_redis_down: "キャッシュDB切断",
+  alt_security_events: "セキュリティイベント増加 · {s}", alt_attack_source: "繰り返し攻撃する IP · {s}", alt_scan_suspect: "スキャナーの疑い · {s}", alt_waitroom_queue: "アクセスキューの待機 · {s}", alt_redis_down: "キャッシュDB切断", alt_redis_scripting: "キャッシュDBがスクリプトを実行できない",
   alt_cert_expiry: "証明書の期限切れ間近 · {s}", alt_acme_failed: "証明書の発行・更新失敗 · {s}", alt_deploy_failed: "設定のデプロイが拒否されました · バージョン #{s}", alt_login_failed: "管理者ログインの失敗が続いています", alt_log_dropped: "アクセスログの欠落", alt_stream_bans_snapshot: "ストリームの IP ブロック未適用", alt_scenario_pressure: "振る舞いシナリオの検知漏れ",
   // users
   navUsers: "ユーザー", usersDesc: "コンソールにアクセスできるユーザーとその権限を管理します。",

@@ -36,7 +36,7 @@ const SEV: AlertSeverity[] = ["info", "warning", "critical"];
 const sevTone: Record<string, Tone> = { info: "info", warning: "warn", critical: "danger" };
 const sevKey: Record<AlertSeverity, Key> = { info: "sevInfo", warning: "sevWarning", critical: "sevCritical" };
 
-const RULE_IDS = ["error_rate", "latency_p95", "traffic_spike", "rate_limited", "exploit", "security_events", "attack_source", "scan_suspect", "waitroom_queue", "redis_down", "cert_expiry", "acme_failed", "deploy_failed", "login_failed", "under_attack", "signin_failed", "signin_2fa", "log_dropped", "stream_bans_snapshot", "scenario_pressure"];
+const RULE_IDS = ["error_rate", "latency_p95", "traffic_spike", "rate_limited", "exploit", "security_events", "attack_source", "scan_suspect", "waitroom_queue", "redis_down", "redis_scripting", "cert_expiry", "acme_failed", "deploy_failed", "login_failed", "under_attack", "signin_failed", "signin_2fa", "log_dropped", "stream_bans_snapshot", "scenario_pressure"];
 const THR_UNIT: Record<string, Key | ""> = {
   error_rate: "", latency_p95: "", traffic_spike: "unitTimes", rate_limited: "unitCount", exploit: "unitCount", waitroom_queue: "unitPeopleShort", cert_expiry: "unitDays", login_failed: "unitCount", signin_failed: "unitCount", log_dropped: "unitCount", scenario_pressure: "unitCount",
 };

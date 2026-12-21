@@ -1303,6 +1303,42 @@ put_host ',"waitroom_id":null' >/dev/null
 c -o /dev/null -X DELETE $A/api/waitrooms/$WR
 rm -f "$WQ"
 
+echo "[access queue at capacity]"
+# The checks above pass just as well when the queue does not work: a queue whose store is
+# unreachable, or cannot run the queue script, lets everyone in (fail-open). These do not:
+# with one place, the second visitor has to wait. (Images 1.10.12 to 1.12.0: the built-in
+# Valkey had no Lua engine and every queue failed open; upgrade-test.sh checks that store,
+# this stack uses an external one.)
+WRC=$(c -X POST $A/api/waitrooms -d '{"name":"itest-queue-cap","capacity":1,"max_new_per_ip":0}' | js "d['waitroom']['id']")
+chk "$(put_host ",\"waitroom_id\":$WRC,\"waitroom_path\":\"/\"")" 200 "attach an access queue with one place"
+# visit JAR PATH: one API request of a visitor (its cookies in JAR); the answer in $T/qbody
+visit() { curl -s -o "$TN/qbody" -w '%{http_code}' -c "$TN/$1" -b "$TN/$1" -H 'Accept: application/json' "$G/$2"; }
+visit qa cap-a >/dev/null   # cookie check
+chk "$(visit qa cap-a)" 200 "first visitor: admitted"
+visit qb cap-b >/dev/null
+chk "$(visit qb cap-b)" 429 "second visitor at capacity: not let in"
+chk "$(js "(d['status'], d['rank'], d['waiting'])" < "$T/qbody")" "('waiting', 1, 1)" "second visitor: waiting, first in line"
+r=$(curl -s -D - -o /dev/null -c "$TN/qb" -b "$TN/qb" -H 'Accept: text/html' "$G/cap-b" | tr -d '\r')
+chk "$(echo "$r" | head -1 | cut -d' ' -f2)" 302 "second visitor's page request: redirected"
+grep -i '^location: /__corvus/wait/itest-queue-cap?' <<<"$r" >/dev/null && ok "redirect goes to the waiting page" || bad "redirect is not to the waiting page: $(grep -i '^location' <<<"$r")"
+chk "$(code -c "$TN/qb" -b "$TN/qb" -H 'Accept: text/html' "$G/__corvus/wait/itest-queue-cap?r=%2Fcap-b")" 200 "waiting page served"
+chk "$(curl -s -c "$TN/qb" -b "$TN/qb" "$G/__corvus/wr/itest-queue-cap/status" | js "(d['status'], d['rank'], d['active'], d['capacity'])")" "('waiting', 1, 1, 1)" "waiting page status: position 1, the place is taken"
+visit qc cap-c >/dev/null
+visit qc cap-c >/dev/null
+# (who joins in the first seconds after the line forms is put in a random order: 1 or 2)
+chk "$(js "(d['status'], d['rank'] in (1, 2), d['waiting'])" < "$T/qbody")" "('waiting', True, 2)" "third visitor: waits as well, two in line"
+chk "$(visit qa cap-a)" 200 "the admitted visitor still passes"
+chk "$(visit qb cap-b)" 429 "the waiting visitor still waits"
+OV=$(c $A/api/overview)
+chk "$(echo "$OV" | js "[(r['available'], r['active'], r['waiting']) for r in d['rooms'] if r['name']=='itest-queue-cap']")" "[(True, 1, 2)]" "console numbers: 1 inside, 2 waiting"
+chk "$(echo "$OV" | js "(d['redis'], d['redis_scripting'], d.get('redis_error'))")" "(True, True, None)" "the queue store is reachable and runs scripts"
+sleep 2
+chk "$(c "$A/api/traffic/logs?range=1h&limit=100&q=/cap-" | js "sorted({l.get('wr') for l in d['items'] if str(l.get('wr','')).startswith('fail')})")" "[]" "no request decided by the failure policy"
+chk "$(c "$A/api/traffic/logs?range=1h&limit=100&q=/cap-" | js "{'admit','queue','wait'} <= {l.get('wr') for l in d['items']}")" True "admission, queueing and waiting logged"
+put_host ',"waitroom_id":null' >/dev/null
+c -o /dev/null -X DELETE $A/api/waitrooms/$WRC
+rm -f "$T/qa" "$T/qb" "$T/qc" "$T/qbody"
+
 echo "[security exceptions]"
 # exc NAME SKIPS MATCH [EXTRA]: create an exception on the test host and print its id
 exc() { c -X POST $A/api/security-exceptions -d "{\"name\":\"$1\",\"reason\":\"itest\",\"host_ids\":[$HOST1],\"skips\":$2,\"match\":{\"groups\":[[$3]]}${4:-}}" | js "d['exception']['id']"; }
@@ -1673,6 +1709,13 @@ chk "$(code -H 'Host: npm-shop.corvus.test' "$G/")" 301 "imported host forces HT
 chk "$(curl -sk -o /dev/null -w '%{http_code}' --resolve npm-shop.corvus.test:8443:$HIP https://npm-shop.corvus.test:8443/)" 200 "imported certificate serves HTTPS"
 chk "$(code -H 'Host: npm-custom.corvus.test' -u alice:alice-secret-1 "$G/")" 200 "imported access list password works"
 chk "$(c -X POST $A/api/import/npm/apply -d '{}' | js "len(d['skipped'])>=3")" True "re-import skips conflicting hosts"
+
+# The queue store answered every queue request of this run: a store that cannot run the
+# queue script, or cannot be reached, is logged by the gateway (and the queue then follows
+# its failure policy instead of queueing).
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  chk "$(docker logs "$CORVUS_CONTAINER" 2>&1 | grep -cE "scripting engine|redis unavailable|ACCESS QUEUES DO NOT QUEUE")" 0 "gateway log: no access queue store failure"
+fi
 
 cleanup
 c -o /dev/null -X PUT $A/api/settings/autoban -d "$AUTOBAN"

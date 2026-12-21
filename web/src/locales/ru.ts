@@ -89,6 +89,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "Нет очередей доступа", noRoomsDesc: "Создайте очередь доступа, чтобы видеть её состояние здесь.",
   systemHealth: "Состояние системы", controlPlane: "Сервер управления",
   redisDown: "Нет связи с кеш-БД. Очереди доступа работают согласно своей политике отказа (fail-open / fail-closed).",
+  redisNoScripts: "Скрипты недоступны", redisScriptingDown: "Кеш-БД отвечает, но не может выполнить скрипт очереди доступа (Lua), поэтому очереди доступа никого не ставят в ожидание: очереди с fail-open пропускают всех посетителей, очереди с fail-closed отклоняют всех. Для встроенной кеш-БД обновите Corvus; для внешней включите на этом сервере скрипты Lua.",
   logDropsNote: "За последний час {n} записей журнала доступа не удалось передать в corvus-control. События безопасности в них (обнаруженные атаки, неудачные входы) не учтены автоматическими блокировками и оповещениями.",
   cacheDb: "Кеш-БД",
   recentActivity: "Последние действия", noActivity: "Действий пока нет", expiringCerts: "Истекающие сертификаты", noExpiring: "Нет сертификатов с истекающим сроком",
@@ -254,6 +255,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   rule_security_events: "Рост событий безопасности", ruled_security_events: "Оповещает, когда срабатывания правил безопасности и проверки тела запроса на хосте (включая «только журнал») превышают порог.", rule_attack_source: "Повторяющийся источник атак", ruled_attack_source: "Оповещает, когда один IP многократно вызывает срабатывания защиты, с указанием IP и типов.", rule_scan_suspect: "Подозрение на сканер", ruled_scan_suspect: "Оповещает, когда один IP за короткое время получает много ответов 4xx (сканирование путей).",
   rule_waitroom_queue: "Очередь в очереди доступа", ruled_waitroom_queue: "Оповещение, когда число ожидающих посетителей достигает порога.",
   rule_redis_down: "Кеш-БД отключена", ruled_redis_down: "Оповещение, когда кеш-БД недоступна.",
+  rule_redis_scripting: "Кеш-БД не выполняет скрипты", ruled_redis_scripting: "Оповещение, когда кеш-БД отвечает, но не может выполнить скрипт очереди доступа (Lua). Очереди доступа при этом никого не ставят в ожидание.",
   rule_cert_expiry: "Истечение сертификата", ruled_cert_expiry: "Оповещение, когда число дней до истечения срока снижается до порога.",
   rule_acme_failed: "Ошибка выпуска сертификата", ruled_acme_failed: "Оповещение при ошибке выпуска или продления через ACME.",
   rule_deploy_failed: "Ошибка развёртывания", ruled_deploy_failed: "Оповещение, когда шлюз отклоняет сгенерированную конфигурацию.",
@@ -265,7 +267,7 @@ export const ru: Partial<Record<keyof typeof ko, string>> = {
   thrl_waitroom_queue: "Ожидают ≥", thrl_cert_expiry: "Осталось дней ≤", thrl_login_failed: "Неудач ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Рост доли ошибок 5xx · {s}", alt_latency_p95: "Рост задержки · {s}", alt_traffic_spike: "Всплеск трафика", alt_rate_limited: "Рост ограниченных запросов · {s}", alt_exploit: "Рост попыток эксплойтов · {s}",
-  alt_security_events: "Рост событий безопасности · {s}", alt_attack_source: "Повторяющиеся атаки с {s}", alt_scan_suspect: "Подозрение на сканер · {s}", alt_waitroom_queue: "Ожидание в очереди доступа · {s}", alt_redis_down: "Кеш-БД отключена",
+  alt_security_events: "Рост событий безопасности · {s}", alt_attack_source: "Повторяющиеся атаки с {s}", alt_scan_suspect: "Подозрение на сканер · {s}", alt_waitroom_queue: "Ожидание в очереди доступа · {s}", alt_redis_down: "Кеш-БД отключена", alt_redis_scripting: "Кеш-БД не выполняет скрипты",
   alt_cert_expiry: "Истечение сертификата · {s}", alt_acme_failed: "Ошибка выпуска/продления сертификата · {s}", alt_deploy_failed: "Конфигурация отклонена · версия #{s}", alt_login_failed: "Повторяющиеся неудачные входы администраторов", alt_log_dropped: "Потеряны записи журнала доступа", alt_stream_bans_snapshot: "Блокировка IP не применяется к потокам", alt_scenario_pressure: "Сценарии поведения пропустили обнаружения",
   // users
   navUsers: "Пользователи", usersDesc: "Управляйте тем, кто и с какими правами может работать в консоли.",

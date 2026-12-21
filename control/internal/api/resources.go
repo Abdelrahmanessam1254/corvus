@@ -80,13 +80,23 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		recent, total := s.Traffic.GatewayLogDrops(time.Hour, time.Now())
 		gw["log_dropped_1h"], gw["log_dropped_total"] = recent, total
 	}
-	writeJSON(w, 200, map[string]any{
+	// "redis" is reachability; "redis_scripting" is false when the store answers but
+	// refuses scripts (then no access queue queues) and "redis_error" is its reply
+	redisUp, scriptErr := s.Live.Ping(ctx), ""
+	if redisUp {
+		scriptErr = s.Live.ScriptError(ctx)
+	}
+	out := map[string]any{
 		"proxy_hosts": len(hosts), "proxy_hosts_enabled": enabled,
 		"waitrooms": len(rooms), "certificates": len(certList), "certificates_expiring": expiring,
 		"active_version": active, "dirty": dirty, "gateway": gw, "traffic": tr,
-		"redis": s.Live.Ping(ctx), "rooms": liveRooms, "version": s.Version,
+		"redis": redisUp, "redis_scripting": redisUp && scriptErr == "", "rooms": liveRooms, "version": s.Version,
 		"update": s.Updates.Available(), // newer release, or null
-	})
+	}
+	if scriptErr != "" {
+		out["redis_error"] = scriptErr
+	}
+	writeJSON(w, 200, out)
 }
 
 // ------------------------------------------------------------------ proxy hosts

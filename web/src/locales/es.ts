@@ -89,6 +89,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "No hay colas de acceso", noRoomsDesc: "Cree una cola de acceso para ver aquí su estado en vivo.",
   systemHealth: "Estado del sistema", controlPlane: "Servidor de control",
   redisDown: "No se puede conectar con la base de caché. Las colas de acceso aplican su propia política de fallo (fail-open / fail-closed).",
+  redisNoScripts: "Scripts no disponibles", redisScriptingDown: "La base de caché responde pero no puede ejecutar el script de la cola de acceso (Lua), por lo que las colas de acceso no ponen a nadie en espera: las colas fail-open dejan pasar a todos los visitantes y las fail-closed rechazan a todos. Con la base de caché integrada, actualice Corvus; con una externa, active los scripts Lua en ese servidor.",
   logDropsNote: "En la última hora no se pudieron entregar {n} registros de acceso a corvus-control. Sus eventos de seguridad (ataques detectados, inicios de sesión fallidos) no se contaron para los bloqueos automáticos ni las alertas.",
   cacheDb: "Base de caché",
   recentActivity: "Actividad reciente", noActivity: "Aún no hay actividad", expiringCerts: "Certificados por vencer", noExpiring: "Ningún certificado vence pronto",
@@ -254,6 +255,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   rule_security_events: "Aumento de eventos de seguridad", ruled_security_events: "Avisa cuando las detecciones de reglas de seguridad e inspección del cuerpo por host (incluido solo registrar) superan el umbral.", rule_attack_source: "Origen de ataques repetidos", ruled_attack_source: "Avisa cuando una misma IP provoca detecciones repetidas; incluye la IP y los tipos.", rule_scan_suspect: "Posible escáner", ruled_scan_suspect: "Avisa cuando una IP recibe muchas respuestas 4xx en poco tiempo (escaneo de rutas).",
   rule_waitroom_queue: "Espera en la cola de acceso", ruled_waitroom_queue: "Alerta cuando el número de visitantes en espera alcanza el umbral.",
   rule_redis_down: "Base de caché desconectada", ruled_redis_down: "Alerta cuando la base de caché no está accesible.",
+  rule_redis_scripting: "La base de caché no puede ejecutar scripts", ruled_redis_scripting: "Alerta cuando la base de caché responde pero no puede ejecutar el script de la cola de acceso (Lua). Las colas de acceso no ponen entonces a nadie en espera.",
   rule_cert_expiry: "Certificado por vencer", ruled_cert_expiry: "Alerta cuando los días restantes hasta el vencimiento llegan al umbral.",
   rule_acme_failed: "Error en la emisión del certificado", ruled_acme_failed: "Alerta cuando falla la emisión o renovación ACME.",
   rule_deploy_failed: "Error en la implementación", ruled_deploy_failed: "Alerta cuando el gateway rechaza la configuración generada.",
@@ -265,7 +267,7 @@ export const es: Partial<Record<keyof typeof ko, string>> = {
   thrl_waitroom_queue: "En espera ≥", thrl_cert_expiry: "Días restantes ≤", thrl_login_failed: "Fallos ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Pico de la tasa de errores 5xx · {s}", alt_latency_p95: "Latencia degradada · {s}", alt_traffic_spike: "Pico de tráfico", alt_rate_limited: "Aumento de limitaciones de tasa · {s}", alt_exploit: "Aumento de intentos de exploit · {s}",
-  alt_security_events: "Aumento de eventos de seguridad · {s}", alt_attack_source: "Ataques repetidos desde {s}", alt_scan_suspect: "Posible escáner · {s}", alt_waitroom_queue: "Espera en la cola de acceso · {s}", alt_redis_down: "Base de caché desconectada",
+  alt_security_events: "Aumento de eventos de seguridad · {s}", alt_attack_source: "Ataques repetidos desde {s}", alt_scan_suspect: "Posible escáner · {s}", alt_waitroom_queue: "Espera en la cola de acceso · {s}", alt_redis_down: "Base de caché desconectada", alt_redis_scripting: "La base de caché no puede ejecutar scripts",
   alt_cert_expiry: "Certificado por vencer · {s}", alt_acme_failed: "Error en la emisión/renovación del certificado · {s}", alt_deploy_failed: "Configuración rechazada · versión #{s}", alt_login_failed: "Inicios de sesión de administrador fallidos repetidos", alt_log_dropped: "Registros de acceso perdidos", alt_stream_bans_snapshot: "Bloqueos de IP no aplicados en streams", alt_scenario_pressure: "Escenarios de comportamiento con detecciones perdidas",
   // users
   navUsers: "Usuarios", usersDesc: "Gestione quién puede acceder a la consola y con qué permisos.",

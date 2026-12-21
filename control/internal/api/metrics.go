@@ -107,7 +107,10 @@ func (s *Server) renderMetrics(ctx context.Context, now time.Time) []byte {
 	p.family("corvus_gateway_up", "gauge", "Whether the gateway (OpenResty) is running.")
 	p.sample("corvus_gateway_up", b2f(gw))
 	p.family("corvus_redis_up", "gauge", "Whether the cache DB (access queue state) is reachable.")
-	p.sample("corvus_redis_up", b2f(s.Live.Ping(ctx)))
+	redisUp := s.Live.Ping(ctx)
+	p.sample("corvus_redis_up", b2f(redisUp))
+	p.family("corvus_redis_scripting_ok", "gauge", "Whether the cache DB is reachable and runs the access queue script (0: access queues do not queue).")
+	p.sample("corvus_redis_scripting_ok", b2f(redisUp && s.Live.ScriptError(ctx) == ""))
 
 	if s.Traffic != nil {
 		counters := s.Traffic.Counters()

@@ -59,7 +59,12 @@ FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25d
 # Latest Alpine security updates + minimal runtime (OpenSSL/PCRE2/zlib are linked statically).
 # apk's log has the time of every transaction; it is removed so the layer does not depend on
 # when it was built. The installed versions stay in the package database (/lib/apk/db).
-RUN apk upgrade --no-cache && apk add --no-cache libgcc ca-certificates tzdata su-exec setpriv valkey \
+# valkey-lua: Alpine ships the Lua scripting engine of Valkey 9.2 as a separate module
+# (/usr/lib/valkey/modules/lua.so, Lua linked in statically). The access queue is a Lua script
+# (EVAL/EVALSHA): without the module no queue queues. corvus-control loads it (--loadmodule);
+# the test -x fails the build should the package ever stop shipping the file there.
+RUN apk upgrade --no-cache && apk add --no-cache libgcc ca-certificates tzdata su-exec setpriv valkey valkey-lua \
+ && test -x /usr/lib/valkey/modules/lua.so \
  && rm -f /var/log/apk.log
 COPY --from=openresty /usr/local/openresty /usr/local/openresty
 COPY gateway/lua/   /opt/corvus/lua/

@@ -182,6 +182,7 @@ with the *Viewer* role and scrape with `Authorization: Bearer <token>`.
 | `corvus_config_version` | — | ID of the active (deployed) configuration version |
 | `corvus_gateway_up` | — | Whether the gateway (OpenResty) is running |
 | `corvus_redis_up` | — | Whether the cache DB (access queue state) is reachable |
+| `corvus_redis_scripting_ok` | — | `1` while the cache DB is reachable and runs the access queue's Lua script; `0` means access queues do not queue ([details](../reference/troubleshooting.md#queue-lets-everyone-in)) |
 | `corvus_requests_total` | `host`, `class` (`2xx`, `3xx`, `4xx`, `5xx`) | Requests seen by the gateway |
 | `corvus_blocked_total` | `host`, `kind` (`exploit`, `rule`, `body`, `rate_limit`) | Requests blocked by the gateway |
 | `corvus_client_entries_evicted_total` | — | Per-client detection and request counts dropped to make room (see [automatic bans](../security/bans.md#how-detections-are-counted)) |

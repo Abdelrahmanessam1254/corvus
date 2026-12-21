@@ -30,6 +30,7 @@ services:
 | `CORVUS_REDIS_USER` | Username for external Redis/Valkey authentication. Default: `corvus` |
 | `CORVUS_REDIS_PORT` | Port of the built-in access-queue store on 127.0.0.1 (default `6379`). Change it with `network_mode: host` if the host already uses 6379 |
 | `CORVUS_REDIS_MAXMEMORY` | Memory limit of the built-in access-queue store (Valkey). Default: `256mb` |
+| `CORVUS_REDIS_LUA_MODULE` | Path of the Lua engine module that the built-in access-queue store (Valkey) loads at start. Default: `/usr/lib/valkey/modules/lua.so`, which the image contains. The access queue needs it; leave it alone with the official image. The module is loaded only when the file exists, so an empty value or a path that does not exist starts the store without it: only for a custom image whose Valkey has Lua built in. Not used with `CORVUS_REDIS_HOST` |
 | `CORVUS_GEOIP` | Disable monthly downloads of the DB-IP Lite country database used by country conditions in security rules by setting to `off`. Default: `on` |
 | `CORVUS_GEOIP_URL` | Download the DB-IP Lite country CSV (`.csv.gz`) from this URL instead of the default monthly URLs. Useful for mirrors or installations without internet access. Default: monthly DB-IP Lite URLs |
 | `CORVUS_IMPORT_DIR` | Directory with read-only NPM volumes for [Import from NPM](../getting-started/migrate-npm.md) |

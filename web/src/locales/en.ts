@@ -95,6 +95,7 @@ export const en: Record<keyof typeof ko, string> = {
   noRooms: "No access queues", noRoomsDesc: "Create an access queue to see its live status here.",
   systemHealth: "System health", controlPlane: "Control server",
   redisDown: "Cannot reach the cache DB. Access queues follow their own failure policy (fail-open / fail-closed).",
+  redisNoScripts: "Scripts unavailable", redisScriptingDown: "The cache DB answers but cannot run the access queue script (Lua), so access queues do not queue: fail-open queues let every visitor in, fail-closed queues refuse everyone. With the built-in cache DB, upgrade Corvus; with an external one, enable Lua scripting on that server.",
   logDropsNote: "{n} access log records could not be delivered to corvus-control in the last hour. Security events in them (attack detections, sign-in failures) were not counted for automatic bans and alerts.",
   cacheDb: "Cache DB",
   recentActivity: "Recent activity", noActivity: "No activity yet", expiringCerts: "Expiring certificates", noExpiring: "No certificates expiring soon",

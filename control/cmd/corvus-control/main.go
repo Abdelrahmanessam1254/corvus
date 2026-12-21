@@ -786,7 +786,8 @@ func run() error {
 	var rd *gateway.Redis
 	if embeddedRedis {
 		rd = &gateway.Redis{Bin: env("CORVUS_REDIS_BIN", "/usr/bin/valkey-server"), Port: redisPort, ACLFile: aclPath,
-			Dir: filepath.Join(dataDir, "run", "redis"), MaxMemory: env("CORVUS_REDIS_MAXMEMORY", "256mb")}
+			Dir: filepath.Join(dataDir, "run", "redis"), MaxMemory: env("CORVUS_REDIS_MAXMEMORY", "256mb"),
+			LuaModule: env("CORVUS_REDIS_LUA_MODULE", "/usr/lib/valkey/modules/lua.so")}
 		startRedis(ctx, rd)
 	}
 	if or != nil {
@@ -803,6 +804,10 @@ func run() error {
 	lv, err := live.New(net.JoinHostPort(redisHost, redisPort), redisUser, redisPass, redisScript)
 	if err != nil {
 		slog.Warn("live access queue stats disabled", "err", err)
+	} else {
+		// the access queue is one Lua script run by the store: say so loudly when the
+		// store cannot run scripts (the gateway keeps serving; queues do not queue)
+		go watchRedisScripting(ctx, lv, embeddedRedis, redisScriptingInterval)
 	}
 
 	setup := auth.NewSetupToken()
@@ -952,6 +957,7 @@ func run() error {
 	srv.Alerts = &alerts.Engine{Store: st, Key: dataKey, Src: alerts.Sources{
 		Traffic:     tc,
 		RedisUp:     lv.Ping,
+		RedisScript: lv.ScriptError,
 		UnderAttack: ua.Drain,
 		Signin:      signinSvc,
 		Scenarios:   scenarioStats,
@@ -971,6 +977,7 @@ func run() error {
 	}}
 	if lv == nil {
 		srv.Alerts.Src.RedisUp = nil // no Redis client: never report Redis as down
+		srv.Alerts.Src.RedisScript = nil
 	}
 	go srv.Alerts.Run(ctx)
 	go srv.PurgeLoop(ctx)

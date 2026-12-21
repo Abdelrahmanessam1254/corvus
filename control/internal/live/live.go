@@ -4,6 +4,7 @@ package live
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -76,4 +77,37 @@ func (l *Live) Ping(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	return l.rdb.Ping(ctx).Err() == nil
+}
+
+// ScriptError runs a trivial script on the store, the way the gateway runs the access
+// queue script (EVAL as the same user), and returns the store's error reply when it
+// refuses: a server without a Lua engine ("ERR Could not find scripting engine 'lua'":
+// Valkey packaged with Lua as a separate module that is not loaded), or a user that may
+// not run EVAL. Empty when scripts run, and also whenever the store does not answer PING,
+// which is what Ping reports: a store that cannot be reached, one that refuses the
+// password or the user (WRONGPASS, NOAUTH), one that is still loading its data (LOADING)
+// or busy in a script (BUSY). Those are error replies too, but they say nothing about
+// scripts. While it is not empty no access queue queues: every room applies its failure
+// policy.
+func (l *Live) ScriptError(ctx context.Context) string {
+	if l == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if l.rdb.Ping(ctx).Err() != nil {
+		return ""
+	}
+	n, err := l.rdb.Eval(ctx, "return 1", nil).Int64()
+	if err == nil {
+		if n != 1 {
+			return fmt.Sprintf("unexpected reply to EVAL: %d", n)
+		}
+		return ""
+	}
+	var reply redis.Error // an error reply of the server, not a transport failure
+	if errors.As(err, &reply) {
+		return reply.Error()
+	}
+	return ""
 }

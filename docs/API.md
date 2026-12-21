@@ -114,7 +114,7 @@ Role: **public** = no authentication · **viewer** = any signed-in user or token
 | GET | `/api/auth/me` | viewer | Current user (or token principal) |
 | POST | `/api/auth/logout`, `/api/auth/password` | viewer (session) | Sign out, change password (`{ "current", "new" }`: ends your other sessions and deletes the API tokens you created; wrong current passwords count against the sign-in limits) |
 | POST | `/api/auth/mfa/setup`, `/enable`, `/disable` | viewer (session) | Manage TOTP for the current user (`/disable` takes `{ "password", "code" }`; failures count against the sign-in limits) |
-| GET | `/api/overview` | viewer | Dashboard summary |
+| GET | `/api/overview` | viewer | Dashboard summary. `redis` is whether the access-queue store answers; `redis_scripting` is `false` when it does not answer or answers but cannot run the queue's Lua script (then `redis_error` carries the store's reply, e.g. `ERR Could not find scripting engine 'lua'`, and access queues apply their failure policy instead of queueing) |
 | GET | `/api/audit` | viewer | Audit log (entries are kept for 365 days, at most the newest 500,000; targets over 256 bytes are cut and details over 32 KB are replaced by a `{"truncated": true, …}` preview; `limit` defaults to `100`, and any value outside `1`–`500` also gives `100`) |
 
 **Setup and sign-in**: `POST /api/setup` takes `{ "token", "email", "name", "password" }`. `token` is the
@@ -1227,6 +1227,7 @@ format:
 | `corvus_build_info` | Version information |
 | `corvus_config_version` | Active configuration version |
 | `corvus_gateway_up`, `corvus_redis_up` | Component health |
+| `corvus_redis_scripting_ok` | `1` while the cache DB is reachable and runs the access queue's Lua script (`0`: access queues do not queue) |
 | `corvus_requests_total` | Requests by host and status class |
 | `corvus_blocked_total` | Blocked requests by kind (`exploit`, `rule`, `body`, `rate_limit`, `bot`) |
 | `corvus_client_entries_evicted_total` | Per-client detection and request counts dropped because their limit was reached |

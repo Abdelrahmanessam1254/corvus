@@ -89,6 +89,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "Keine Zugriffswarteschlangen", noRoomsDesc: "Erstellen Sie eine Zugriffswarteschlange, um hier ihren Live-Status zu sehen.",
   systemHealth: "Systemzustand", controlPlane: "Steuerungsserver",
   redisDown: "Die Cache-Datenbank ist nicht erreichbar. Zugriffswarteschlangen folgen ihrer jeweiligen Fehlerrichtlinie (fail-open / fail-closed).",
+  redisNoScripts: "Skripte nicht verfügbar", redisScriptingDown: "Die Cache-Datenbank antwortet, kann aber das Skript der Zugriffswarteschlange (Lua) nicht ausführen. Zugriffswarteschlangen reihen daher niemanden ein: Warteschlangen mit fail-open lassen alle Besucher durch, Warteschlangen mit fail-closed weisen alle ab. Bei der integrierten Cache-Datenbank Corvus aktualisieren, bei einer externen dort Lua-Skripte aktivieren.",
   logDropsNote: "{n} Zugriffsprotokolleinträge konnten in der letzten Stunde nicht an corvus-control übergeben werden. Sicherheitsereignisse darin (Angriffserkennungen, fehlgeschlagene Anmeldungen) wurden für automatische Sperren und Warnungen nicht gezählt.",
   cacheDb: "Cache-Datenbank",
   recentActivity: "Letzte Aktivitäten", noActivity: "Noch keine Aktivitäten", expiringCerts: "Ablaufende Zertifikate", noExpiring: "Keine Zertifikate laufen in Kürze ab",
@@ -254,6 +255,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   rule_security_events: "Anstieg von Sicherheitsereignissen", ruled_security_events: "Benachrichtigt, wenn Treffer von Sicherheitsregeln und Body-Prüfung pro Host (auch „nur protokollieren“) den Schwellenwert überschreiten.", rule_attack_source: "Wiederholte Angriffsquelle", ruled_attack_source: "Benachrichtigt, wenn eine IP wiederholt Sicherheitstreffer auslöst – mit IP und Trefferarten.", rule_scan_suspect: "Scanner-Verdacht", ruled_scan_suspect: "Benachrichtigt, wenn eine IP in kurzer Zeit viele 4xx-Antworten erhält (Pfad-Scanning).",
   rule_waitroom_queue: "Warteschlange in Zugriffswarteschlange", ruled_waitroom_queue: "Warnt, wenn die Anzahl wartender Besucher den Schwellenwert erreicht.",
   rule_redis_down: "Cache-Datenbank getrennt", ruled_redis_down: "Warnt, wenn die Cache-Datenbank nicht erreichbar ist.",
+  rule_redis_scripting: "Cache-Datenbank kann keine Skripte ausführen", ruled_redis_scripting: "Warnt, wenn die Cache-Datenbank antwortet, aber das Skript der Zugriffswarteschlange (Lua) nicht ausführen kann. Zugriffswarteschlangen reihen dann niemanden ein.",
   rule_cert_expiry: "Zertifikat läuft ab", ruled_cert_expiry: "Warnt, wenn die verbleibenden Tage bis zum Ablauf den Schwellenwert erreichen.",
   rule_acme_failed: "Zertifikatsausstellung fehlgeschlagen", ruled_acme_failed: "Warnt, wenn die ACME-Ausstellung oder -Erneuerung fehlschlägt.",
   rule_deploy_failed: "Bereitstellung fehlgeschlagen", ruled_deploy_failed: "Warnt, wenn das Gateway die generierte Konfiguration ablehnt.",
@@ -265,7 +267,7 @@ export const de: Partial<Record<keyof typeof ko, string>> = {
   thrl_waitroom_queue: "Wartend ≥", thrl_cert_expiry: "Resttage ≤", thrl_login_failed: "Fehlversuche ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Anstieg der 5xx-Fehlerrate · {s}", alt_latency_p95: "Erhöhte Latenz · {s}", alt_traffic_spike: "Traffic-Spitze", alt_rate_limited: "Anstieg der Ratenbegrenzung · {s}", alt_exploit: "Mehr Exploit-Versuche · {s}",
-  alt_security_events: "Anstieg von Sicherheitsereignissen · {s}", alt_attack_source: "Wiederholte Angriffe von {s}", alt_scan_suspect: "Scanner-Verdacht · {s}", alt_waitroom_queue: "Wartende Besucher in Zugriffswarteschlange · {s}", alt_redis_down: "Cache-Datenbank getrennt",
+  alt_security_events: "Anstieg von Sicherheitsereignissen · {s}", alt_attack_source: "Wiederholte Angriffe von {s}", alt_scan_suspect: "Scanner-Verdacht · {s}", alt_waitroom_queue: "Wartende Besucher in Zugriffswarteschlange · {s}", alt_redis_down: "Cache-Datenbank getrennt", alt_redis_scripting: "Cache-Datenbank kann keine Skripte ausführen",
   alt_cert_expiry: "Zertifikat läuft ab · {s}", alt_acme_failed: "Zertifikatsausstellung/-erneuerung fehlgeschlagen · {s}", alt_deploy_failed: "Konfiguration abgelehnt · Version #{s}", alt_login_failed: "Wiederholt fehlgeschlagene Admin-Anmeldungen", alt_log_dropped: "Zugriffsprotokolle verloren", alt_stream_bans_snapshot: "IP-Sperren auf Streams nicht aktiv", alt_scenario_pressure: "Verhaltensszenarien haben Erkennungen verpasst",
   // users
   navUsers: "Benutzer", usersDesc: "Verwalten Sie, wer mit welchen Berechtigungen auf die Konsole zugreifen kann.",

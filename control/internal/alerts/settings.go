@@ -76,6 +76,9 @@ var Catalog = []RuleInfo{
 	{"scan_suspect", Rule{true, "warning", 100, 300, 0}, []string{"threshold", "window_s"}, ""},
 	{"waitroom_queue", Rule{true, "info", 1, 0, 0}, []string{"threshold"}, ""},
 	{"redis_down", Rule{true, "critical", 0, 0, 0}, nil, ""},
+	// the store answers but cannot run the access queue script (no Lua engine, or the
+	// user may not run EVAL): no room queues
+	{"redis_scripting", Rule{true, "critical", 0, 0, 0}, nil, ""},
 	{"cert_expiry", Rule{true, "warning", 14, 0, 0}, []string{"threshold"}, "d"},
 	{"acme_failed", Rule{true, "warning", 0, 0, 0}, nil, ""},
 	{"deploy_failed", Rule{true, "warning", 0, 0, 0}, nil, ""},

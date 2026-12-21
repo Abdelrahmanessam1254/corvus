@@ -31,6 +31,7 @@ export const enAlerts: Record<keyof typeof koAlerts, string> = {
   rule_security_events: "Security events", ruled_security_events: "Alerts when security-rule and body-inspection detections per host (including log-only) exceed the threshold.", rule_attack_source: "Repeated attack source", ruled_attack_source: "Alerts when one IP triggers security detections repeatedly, with the IP and detection types.", rule_scan_suspect: "Possible scanner", ruled_scan_suspect: "Alerts when one IP receives many 4xx responses in a short time (path scanning).",
   rule_waitroom_queue: "Access queue backlog", ruled_waitroom_queue: "Alerts when the number of waiting visitors reaches the threshold.",
   rule_redis_down: "Cache DB disconnected", ruled_redis_down: "Alerts when the cache DB is unreachable.",
+  rule_redis_scripting: "Cache DB cannot run scripts", ruled_redis_scripting: "Alerts when the cache DB answers but cannot run the access queue script (Lua). Access queues then do not queue.",
   rule_cert_expiry: "Certificate expiring", ruled_cert_expiry: "Alerts when remaining days until expiry fall to the threshold.",
   rule_acme_failed: "Certificate issuance failed", ruled_acme_failed: "Alerts when ACME issuance or renewal fails.",
   rule_deploy_failed: "Deployment failed", ruled_deploy_failed: "Alerts when the gateway rejects the generated configuration.",
@@ -42,6 +43,6 @@ export const enAlerts: Record<keyof typeof koAlerts, string> = {
   thrl_waitroom_queue: "Waiting ≥", thrl_cert_expiry: "Days left ≤", thrl_login_failed: "Failures ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx error rate spike · {s}", alt_latency_p95: "Latency degraded · {s}", alt_traffic_spike: "Traffic spike", alt_rate_limited: "Many requests rate-limited · {s}", alt_exploit: "Attack attempts increased · {s}",
-  alt_security_events: "Security events increased · {s}", alt_attack_source: "Repeated attacks from {s}", alt_scan_suspect: "Possible scanner · {s}", alt_waitroom_queue: "Visitors waiting in access queue · {s}", alt_redis_down: "Cache DB unreachable",
+  alt_security_events: "Security events increased · {s}", alt_attack_source: "Repeated attacks from {s}", alt_scan_suspect: "Possible scanner · {s}", alt_waitroom_queue: "Visitors waiting in access queue · {s}", alt_redis_down: "Cache DB unreachable", alt_redis_scripting: "Cache DB cannot run scripts",
   alt_cert_expiry: "Certificate expiring · {s}", alt_acme_failed: "Certificate issuance/renewal failed · {s}", alt_deploy_failed: "Configuration rejected · version #{s}", alt_login_failed: "Repeated admin login failures", alt_log_dropped: "Access log records dropped", alt_stream_bans_snapshot: "Stream IP bans not applied", alt_scenario_pressure: "Behaviour scenarios missed detections",
 };

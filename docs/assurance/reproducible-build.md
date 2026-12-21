@@ -118,7 +118,7 @@ image configuration and every layer).
 | npm packages | `web/package-lock.json` (`npm ci`, integrity hashes) |
 | Timestamps | OpenSSL's "built on" date comes from `SOURCE_DATE_EPOCH`, which `build.sh` sets to the date of the OpenSSL source; file times in the image are set to `SOURCE_DATE_EPOCH` of the build (the commit time in the release workflow) with BuildKit's `rewrite-timestamp` |
 | Paths | the build always runs in the same paths inside the container (`/build`, `/src`); Go is built with `-trimpath` |
-| Alpine packages (`build-base`, `perl`, `linux-headers` for the C build; `libgcc`, `ca-certificates`, `tzdata`, `su-exec`, `setpriv`, `valkey` and `apk upgrade` in the final image) | **not pinned** — see below |
+| Alpine packages (`build-base`, `perl`, `linux-headers` for the C build; `libgcc`, `ca-certificates`, `tzdata`, `su-exec`, `setpriv`, `valkey`, `valkey-lua` and `apk upgrade` in the final image) | **not pinned** — see below |
 
 **Alpine packages.** Alpine's repository for a release branch is updated in place and keeps only
 the newest revision of each package. Pinning package versions in the Dockerfile would therefore

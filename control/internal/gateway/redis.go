@@ -26,6 +26,12 @@ type Redis struct {
 	ACLFile   string
 	Dir       string // working directory (writable; nothing is persisted)
 	MaxMemory string // e.g. 256mb
+	// LuaModule is the Lua scripting engine where the server ships it as a separate
+	// module (Alpine's valkey 9.2: package valkey-lua,
+	// /usr/lib/valkey/modules/lua.so). It is loaded when the file exists; a server with
+	// Lua built in has no such file and is started without it. Without the engine every
+	// EVAL/EVALSHA fails and no access queue queues.
+	LuaModule string
 
 	mu          sync.Mutex
 	cmd         *exec.Cmd
@@ -53,13 +59,30 @@ var redisSettle = 200 * time.Millisecond
 var redisReadyTimeout = 10 * time.Second
 
 func (r *Redis) args() []string {
-	return []string{
+	a := []string{
 		"--bind", "127.0.0.1", "--port", r.Port, "--protected-mode", "yes",
 		"--aclfile", r.ACLFile, "--dir", r.Dir,
 		"--save", "", "--appendonly", "no",
 		"--maxmemory", r.MaxMemory, "--maxmemory-policy", "noeviction",
 		"--daemonize", "no", "--logfile", "", "--loglevel", "warning",
 	}
+	// Last: loadmodule takes every following word up to the next option as an argument
+	// of the module.
+	if r.luaModulePresent() {
+		a = append(a, "--loadmodule", r.LuaModule)
+	}
+	return a
+}
+
+// luaModulePresent reports whether LuaModule names an existing file. The server refuses
+// to start when told to load a module that is not there, so a missing file means "Lua
+// is built in" (or the engine is absent, which the scripting check then reports).
+func (r *Redis) luaModulePresent() bool {
+	if r.LuaModule == "" {
+		return false
+	}
+	st, err := os.Stat(r.LuaModule)
+	return err == nil && st.Mode().IsRegular()
 }
 
 // Start launches the server, waits until it answers an authenticated PING and keeps it
@@ -187,7 +210,7 @@ func (r *Redis) spawn() error {
 		r.mu.Unlock()
 		close(done)
 	}(cmd, r.exited)
-	slog.Info("embedded redis started", "pid", cmd.Process.Pid, "port", r.Port)
+	slog.Info("embedded redis started", "pid", cmd.Process.Pid, "port", r.Port, "lua_module", r.luaModulePresent())
 	return nil
 }
 

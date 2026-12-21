@@ -85,6 +85,10 @@ Each access queue has its own circuit breaker:
 - A connection attempt that times out counts as unreachable, because Corvus cannot tell a busy
   cache DB from one that is switched off.
 - In both cases visitors who are already inside keep going in.
+- **Cache DB cannot run the queue's script** (it answers, but has no Lua scripting): every request
+  follows **When the cache DB is down**, as if it were unreachable. Corvus reports this in the log,
+  in the console and with an alert: see
+  [Troubleshooting](reference/troubleshooting.md#queue-lets-everyone-in).
 
 Every change of state is written to the gateway log (`circuit open`, `circuit closed`).
 

@@ -90,6 +90,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "暂无访问排队", noRoomsDesc: "创建访问排队后，可在此处查看其实时状态。",
   systemHealth: "系统健康", controlPlane: "控制服务器",
   redisDown: "无法连接缓存数据库。访问排队将按各自的故障策略（fail-open / fail-closed）运行。",
+  redisNoScripts: "脚本不可用", redisScriptingDown: "缓存数据库可以连接，但无法运行访问排队脚本（Lua），因此访问排队不会让访客排队：fail-open 的队列放行所有访客，fail-closed 的队列拒绝所有访客。使用内置缓存数据库时请升级 Corvus；使用外部缓存数据库时请在该服务器上启用 Lua 脚本。",
   logDropsNote: "最近 1 小时内有 {n} 条访问日志未能传给 corvus-control。其中的安全事件（攻击检测、登录失败）未计入自动封禁和告警。",
   cacheDb: "缓存数据库",
   recentActivity: "最近活动", noActivity: "暂无活动", expiringCerts: "即将过期的证书", noExpiring: "暂无即将过期的证书",
@@ -255,6 +256,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   rule_security_events: "安全事件增加", ruled_security_events: "当各主机的安全规则与请求体检测（含仅记录）超过阈值时告警。", rule_attack_source: "重复攻击来源 IP", ruled_attack_source: "同一 IP 反复触发安全检测时告警，并给出 IP 与检测类型。", rule_scan_suspect: "疑似扫描器", ruled_scan_suspect: "单个 IP 短时间内收到大量 4xx 响应（路径扫描）时告警。",
   rule_waitroom_queue: "访问排队积压", ruled_waitroom_queue: "排队访客数达到阈值时告警。",
   rule_redis_down: "缓存数据库连接中断", ruled_redis_down: "无法连接缓存数据库时告警。",
+  rule_redis_scripting: "缓存数据库无法运行脚本", ruled_redis_scripting: "缓存数据库可以连接但无法运行访问排队脚本（Lua）时告警。此时访问排队不会让访客排队。",
   rule_cert_expiry: "证书即将过期", ruled_cert_expiry: "证书剩余有效天数降至阈值时告警。",
   rule_acme_failed: "证书签发失败", ruled_acme_failed: "ACME 签发或续期失败时告警。",
   rule_deploy_failed: "部署失败", ruled_deploy_failed: "网关拒绝生成的配置时告警。",
@@ -266,7 +268,7 @@ export const zh: Partial<Record<keyof typeof ko, string>> = {
   thrl_waitroom_queue: "排队人数 ≥", thrl_cert_expiry: "剩余天数 ≤", thrl_login_failed: "失败次数 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx 错误率突增 · {s}", alt_latency_p95: "延迟升高 · {s}", alt_traffic_spike: "流量突增", alt_rate_limited: "速率限制激增 · {s}", alt_exploit: "漏洞利用尝试增加 · {s}",
-  alt_security_events: "安全事件增加 · {s}", alt_attack_source: "重复攻击来源 IP · {s}", alt_scan_suspect: "疑似扫描器 · {s}", alt_waitroom_queue: "访问排队出现等待 · {s}", alt_redis_down: "缓存数据库连接中断",
+  alt_security_events: "安全事件增加 · {s}", alt_attack_source: "重复攻击来源 IP · {s}", alt_scan_suspect: "疑似扫描器 · {s}", alt_waitroom_queue: "访问排队出现等待 · {s}", alt_redis_down: "缓存数据库连接中断", alt_redis_scripting: "缓存数据库无法运行脚本",
   alt_cert_expiry: "证书即将过期 · {s}", alt_acme_failed: "证书签发/续期失败 · {s}", alt_deploy_failed: "配置部署被拒绝 · 版本 #{s}", alt_login_failed: "管理员登录反复失败", alt_log_dropped: "访问日志丢失", alt_stream_bans_snapshot: "流转发未应用 IP 封禁", alt_scenario_pressure: "行为场景漏检",
   // users
   navUsers: "用户", usersDesc: "管理可访问控制台的用户及其权限。",

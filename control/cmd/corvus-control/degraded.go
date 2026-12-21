@@ -59,6 +59,61 @@ func gatewayBootFailure(ctx context.Context, dep fallbackDeployer) func(failures
 	}
 }
 
+// scriptChecker is the part of live.Live that watchRedisScripting uses.
+type scriptChecker interface {
+	Ping(ctx context.Context) bool
+	ScriptError(ctx context.Context) string
+}
+
+// redisScriptingInterval is how often the store is asked to run a script.
+var redisScriptingInterval = 30 * time.Second
+
+// redisScriptingMessage is the log line for a store that answers but refuses scripts.
+func redisScriptingMessage(embedded bool) string {
+	msg := "ACCESS QUEUES DO NOT QUEUE: the access queue store cannot run Lua scripts (EVAL), so every access queue " +
+		"applies its failure policy: rooms that fail open let every visitor in, rooms that fail closed refuse everyone; "
+	if embedded {
+		return msg + "the built-in Valkey has no Lua engine: this image lacks the valkey-lua module " +
+			"(/usr/lib/valkey/modules/lua.so, CORVUS_REDIS_LUA_MODULE); use an official image newer than 1.12.0"
+	}
+	return msg + "check that the server at CORVUS_REDIS_HOST has Lua scripting (a Valkey packaged without it needs its " +
+		"Lua module loaded: loadmodule) and that the user may run EVAL and EVALSHA"
+}
+
+// watchRedisScripting asks the access queue store to run a script once it answers, and
+// again every interval, and logs when the answer changes: an error while the store
+// refuses scripts (at startup and whenever that begins), a line when scripts run. It
+// never stops the gateway: a queue that does not queue is reported (here, in the
+// console and as the redis_scripting alert), not turned into an outage of every site.
+// A store that cannot be reached is not its business (see startRedis, redis_down).
+func watchRedisScripting(ctx context.Context, lv scriptChecker, embedded bool, interval time.Duration) {
+	const unknown, ok, broken = 0, 1, 2
+	state, wait := unknown, min(interval, 2*time.Second) // until the first answer: every 2 s
+	for {
+		if lv.Ping(ctx) {
+			wait = interval
+			reply := lv.ScriptError(ctx)
+			switch {
+			case reply != "" && state != broken:
+				state = broken
+				slog.Error(redisScriptingMessage(embedded), "reply", reply)
+			case reply == "" && state != ok:
+				if state == broken {
+					slog.Info("access queue store runs Lua scripts again")
+				} else {
+					slog.Info("access queue store runs Lua scripts", "embedded", embedded)
+				}
+				state = ok
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
+}
+
 // redisStarter is the part of gateway.Redis that startRedis uses.
 type redisStarter interface {
 	Start(ctx context.Context) error

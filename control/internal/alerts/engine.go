@@ -23,7 +23,10 @@ import (
 type Sources struct {
 	Traffic *traffic.Collector
 	RedisUp func(ctx context.Context) bool
-	Rooms   func(ctx context.Context) []live.Stats
+	// RedisScript returns the store's error reply to a script, "" when scripts run
+	// (live.Live.ScriptError).
+	RedisScript func(ctx context.Context) string
+	Rooms       func(ctx context.Context) []live.Stats
 	// UnderAttack returns the automatic under-attack activations and deactivations
 	// since the last call (underattack.Service.Drain).
 	UnderAttack func() []underattack.Transition
@@ -264,7 +267,7 @@ func link(base, rule string) string {
 		return base + "/deployments"
 	case "login_failed":
 		return base + "/audit"
-	case "waitroom_queue", "redis_down":
+	case "waitroom_queue", "redis_down", "redis_scripting":
 		return base + "/waitrooms"
 	case "under_attack", "signin_failed":
 		return base + "/proxy-hosts"
@@ -395,8 +398,21 @@ func (e *Engine) detect(ctx context.Context, set Settings, tr map[string]string,
 				}
 			}
 		}
-		if _, ok := on("redis_down"); ok && len(rooms) > 0 && e.Src.RedisUp != nil && !e.Src.RedisUp(ctx) {
+		// asked once for both rules; without the source the store counts as answering
+		redisUp := true
+		if len(rooms) > 0 && e.Src.RedisUp != nil {
+			redisUp = e.Src.RedisUp(ctx)
+		}
+		if _, ok := on("redis_down"); ok && len(rooms) > 0 && !redisUp {
 			out = append(out, finding{rule: "redis_down", key: "redis", title: tr["redis_down"], text: tr["redis_downText"]})
+		}
+		// Only for a store that answers: one that is down, refuses the password or is
+		// still loading is redis_down, and its error reply says nothing about scripts.
+		if _, ok := on("redis_scripting"); ok && len(rooms) > 0 && redisUp && e.Src.RedisScript != nil {
+			if reply := e.Src.RedisScript(ctx); reply != "" {
+				out = append(out, finding{rule: "redis_scripting", key: "redis-scripting", title: tr["redis_scripting"],
+					text: fmt.Sprintf(tr["redis_scriptingText"], reply)})
+			}
 		}
 	}
 

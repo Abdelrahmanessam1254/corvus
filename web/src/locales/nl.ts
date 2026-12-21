@@ -89,6 +89,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   noRooms: "Geen wachtrijen", noRoomsDesc: "Maak een wachtrij aan om hier de live status te zien.",
   systemHealth: "Systeemstatus", controlPlane: "Beheerserver",
   redisDown: "De cachedatabase is niet bereikbaar. Wachtrijen volgen hun eigen storingsbeleid (fail-open / fail-closed).",
+  redisNoScripts: "Scripts niet beschikbaar", redisScriptingDown: "De cachedatabase antwoordt maar kan het script van de wachtrij (Lua) niet uitvoeren, dus wachtrijen laten niemand wachten: fail-open-wachtrijen laten elke bezoeker door, fail-closed-wachtrijen weigeren iedereen. Werk Corvus bij als u de ingebouwde cachedatabase gebruikt; schakel bij een externe Lua-scripts in op die server.",
   logDropsNote: "{n} toegangslogregels konden het afgelopen uur niet aan corvus-control worden doorgegeven. Beveiligingsgebeurtenissen daarin (gedetecteerde aanvallen, mislukte aanmeldingen) telden niet mee voor automatische blokkades en meldingen.",
   cacheDb: "Cachedatabase",
   recentActivity: "Recente activiteit", noActivity: "Nog geen activiteit", expiringCerts: "Verlopende certificaten", noExpiring: "Er verlopen binnenkort geen certificaten",
@@ -254,6 +255,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   rule_security_events: "Toename van beveiligingsgebeurtenissen", ruled_security_events: "Meldt wanneer treffers van beveiligingsregels en body-inspectie per host (ook “alleen loggen”) de drempelwaarde overschrijden.", rule_attack_source: "Herhaalde aanvalsbron", ruled_attack_source: "Meldt wanneer één IP herhaaldelijk beveiligingstreffers veroorzaakt, met het IP en de soorten treffers.", rule_scan_suspect: "Vermoedelijke scanner", ruled_scan_suspect: "Meldt wanneer één IP in korte tijd veel 4xx-antwoorden krijgt (padscans).",
   rule_waitroom_queue: "Rij in wachtrij", ruled_waitroom_queue: "Meldt wanneer het aantal wachtende bezoekers de drempelwaarde bereikt.",
   rule_redis_down: "Cachedatabase niet verbonden", ruled_redis_down: "Meldt wanneer de cachedatabase niet bereikbaar is.",
+  rule_redis_scripting: "Cachedatabase kan geen scripts uitvoeren", ruled_redis_scripting: "Meldt wanneer de cachedatabase antwoordt maar het script van de wachtrij (Lua) niet kan uitvoeren. Wachtrijen laten dan niemand wachten.",
   rule_cert_expiry: "Certificaat verloopt", ruled_cert_expiry: "Meldt wanneer het aantal resterende dagen tot het verlopen de drempelwaarde bereikt.",
   rule_acme_failed: "Certificaataanvraag mislukt", ruled_acme_failed: "Meldt wanneer de ACME-aanvraag of -vernieuwing mislukt.",
   rule_deploy_failed: "Uitrollen mislukt", ruled_deploy_failed: "Meldt wanneer de gateway de gegenereerde configuratie weigert.",
@@ -265,7 +267,7 @@ export const nl: Partial<Record<keyof typeof ko, string>> = {
   thrl_waitroom_queue: "Wachtend ≥", thrl_cert_expiry: "Resterende dagen ≤", thrl_login_failed: "Mislukte pogingen ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "Toename van 5xx-foutpercentage · {s}", alt_latency_p95: "Verhoogde latentie · {s}", alt_traffic_spike: "Verkeerspiek", alt_rate_limited: "Toename van snelheidslimieten · {s}", alt_exploit: "Meer exploitpogingen · {s}",
-  alt_security_events: "Toename van beveiligingsgebeurtenissen · {s}", alt_attack_source: "Herhaalde aanvallen vanaf {s}", alt_scan_suspect: "Vermoedelijke scanner · {s}", alt_waitroom_queue: "Wachtende bezoekers in wachtrij · {s}", alt_redis_down: "Cachedatabase niet verbonden",
+  alt_security_events: "Toename van beveiligingsgebeurtenissen · {s}", alt_attack_source: "Herhaalde aanvallen vanaf {s}", alt_scan_suspect: "Vermoedelijke scanner · {s}", alt_waitroom_queue: "Wachtende bezoekers in wachtrij · {s}", alt_redis_down: "Cachedatabase niet verbonden", alt_redis_scripting: "Cachedatabase kan geen scripts uitvoeren",
   alt_cert_expiry: "Certificaat verloopt · {s}", alt_acme_failed: "Aanvraag/vernieuwing van certificaat mislukt · {s}", alt_deploy_failed: "Configuratie geweigerd · versie #{s}", alt_login_failed: "Herhaaldelijk mislukte beheerdersaanmeldingen", alt_log_dropped: "Toegangslogregels verloren", alt_stream_bans_snapshot: "IP-blokkades niet actief op streams", alt_scenario_pressure: "Gedragsscenario's misten detecties",
   // users
   navUsers: "Gebruikers", usersDesc: "Beheer wie met welke rechten toegang heeft tot de console.",

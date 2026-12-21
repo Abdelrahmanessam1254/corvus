@@ -94,6 +94,10 @@ jobs:
           echo "$procs"
           test -z "$(echo "$procs" | awk '{print $1}' | grep -v -x corvus)"
           docker rm -f smoke
+      # The access queue is a Lua script run by the built-in store (Valkey): an image whose
+      # store has no Lua engine lets everyone through every queue (1.10.12 to 1.12.0).
+      - name: Smoke test (the built-in queue store runs Lua scripts, hardened run)
+        run: EVAL_TEST_NAME=smoke-eval deploy/dev/image-eval-test.sh corvus:smoke
       - name: Smoke test (network_mode host, ports below 1024 without root, PUID/PGID)
         run: |
           mkdir -p data-host

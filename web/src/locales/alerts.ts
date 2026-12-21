@@ -29,6 +29,7 @@ export const koAlerts = {
   rule_security_events: "보안 이벤트 증가", ruled_security_events: "호스트별 보안 규칙·본문 검사 탐지(기록만 포함)가 기준을 넘으면 알립니다.", rule_attack_source: "반복 공격 IP", ruled_attack_source: "같은 IP에서 보안 탐지가 반복되면 IP와 탐지 종류를 알립니다.", rule_scan_suspect: "스캐너 의심", ruled_scan_suspect: "한 IP가 짧은 시간에 4xx 응답을 대량으로 받으면(경로 탐색) 알립니다.",
   rule_waitroom_queue: "접속 대기열 대기 발생", ruled_waitroom_queue: "대기 인원이 기준 이상이면 알립니다.",
   rule_redis_down: "캐시 DB 연결 끊김", ruled_redis_down: "캐시 DB에 연결할 수 없으면 알립니다.",
+  rule_redis_scripting: "캐시 DB 스크립트 실행 불가", ruled_redis_scripting: "캐시 DB가 연결은 되지만 접속 대기열 스크립트(Lua)를 실행하지 못하면 알립니다. 이때 접속 대기열은 대기시키지 않습니다.",
   rule_cert_expiry: "인증서 만료 임박", ruled_cert_expiry: "인증서 만료까지 남은 기간이 기준 이하이면 알립니다.",
   rule_acme_failed: "인증서 발급·갱신 실패", ruled_acme_failed: "ACME 발급 또는 갱신이 실패하면 알립니다.",
   rule_deploy_failed: "배포 실패", ruled_deploy_failed: "게이트웨이가 생성된 설정을 거부하면 알립니다.",
@@ -40,6 +41,6 @@ export const koAlerts = {
   thrl_waitroom_queue: "대기 인원 ≥", thrl_cert_expiry: "남은 기간 ≤", thrl_login_failed: "실패 수 ≥",
   // active alert titles in the console language ({s}: host, IP, access queue, certificate, version)
   alt_error_rate: "5xx 오류율 급증 · {s}", alt_latency_p95: "응답 지연 증가 · {s}", alt_traffic_spike: "트래픽 급증", alt_rate_limited: "요청 제한 차단 다수 발생 · {s}", alt_exploit: "공격 의심 요청 증가 · {s}",
-  alt_security_events: "보안 이벤트 증가 · {s}", alt_attack_source: "반복 공격 IP · {s}", alt_scan_suspect: "스캐너 의심 · {s}", alt_waitroom_queue: "접속 대기열 대기 발생 · {s}", alt_redis_down: "캐시 DB 연결 끊김",
+  alt_security_events: "보안 이벤트 증가 · {s}", alt_attack_source: "반복 공격 IP · {s}", alt_scan_suspect: "스캐너 의심 · {s}", alt_waitroom_queue: "접속 대기열 대기 발생 · {s}", alt_redis_down: "캐시 DB 연결 끊김", alt_redis_scripting: "캐시 DB 스크립트 실행 불가",
   alt_cert_expiry: "인증서 만료 임박 · {s}", alt_acme_failed: "인증서 발급/갱신 실패 · {s}", alt_deploy_failed: "설정 배포가 거부됨 · 버전 #{s}", alt_login_failed: "관리자 로그인 실패 반복", alt_log_dropped: "접근 로그 유실", alt_stream_bans_snapshot: "스트림 IP 차단 미적용", alt_scenario_pressure: "행동 시나리오 탐지 누락",
 } as const;

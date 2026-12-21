@@ -281,6 +281,32 @@ The host has an [access queue](../access-queue.md) and the client didn't send th
 This is the queue asking it to wait, not an error. Protect only browser paths, or move the API to a
 host without a queue.
 
+## An access queue lets everyone in, or refuses everyone { #queue-lets-everyone-in }
+
+A queue that is full should show new visitors the waiting page. If everybody gets in regardless of
+the capacity, or everybody gets `503`, the queue is not reaching a working cache DB and is applying
+its **When the cache DB is down** setting (see
+[When the cache DB fails](../access-queue.md#when-the-cache-db-fails)). Look at the gateway log
+(`docker compose logs corvus`) and at the cache DB status in the console:
+
+- **`ACCESS QUEUES DO NOT QUEUE` in the log, console shows Cache DB · Scripts unavailable, or the
+  log has `redis unavailable (ERR Could not find scripting engine 'lua')`:** the cache DB answers
+  but cannot run the queue's Lua script.
+    - *Built-in cache DB, Corvus 1.10.12 to 1.12.0:* a defect of those images. Upgrade (see the
+      [upgrade notes](../getting-started/upgrade.md#notes-after-1-12)).
+    - *External Redis or Valkey (`CORVUS_REDIS_HOST`):* that server has no Lua scripting, or the
+      user may not run `EVAL` and `EVALSHA`. A Valkey from a distribution package may ship Lua as a
+      separate module (Alpine: package `valkey-lua`, loaded with
+      `loadmodule /usr/lib/valkey/modules/lua.so`). Check it on that server with
+      `valkey-cli EVAL "return 1" 0` (or `redis-cli`): the answer must be `1`.
+- **Console shows Cache DB · Disconnected, or the log has `redis unavailable (connect: …)`:** the
+  cache DB cannot be reached. With the built-in one, look for `embedded redis` lines in the log
+  (for example another server using its port: set `CORVUS_REDIS_PORT`); with an external one, check
+  the address, the network and the password.
+
+Both states raise an alert (**Cache DB cannot run scripts**, **Cache DB disconnected**) while an
+access queue is enabled.
+
 ## Streams don't answer
 
 On a bridge network the port must also be published in `docker-compose.yml`. See

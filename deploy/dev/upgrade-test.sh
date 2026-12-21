@@ -156,6 +156,25 @@ chk "$(c "$A/api/scenarios" | js "[(s['id'], s['settings']['mode']) for s in d['
 r=""; for _ in $(seq 1 30); do r=$(c "$A/api/scenarios" | js "(d['last_poll'] is not None, d.get('poll_error', ''))"); [ "$r" = "(True, '')" ] && break; sleep 1; done
 chk "$r" "(True, '')" "the gateway answers /scenarios"
 served new
+# Access queue on the built-in store (Valkey), which this test runs with (itest.sh uses an
+# external Redis): with one place the second visitor has to wait. In 1.10.12 to 1.12.0 the
+# built-in Valkey had no Lua engine, the queue script failed and a queue let everyone in
+# (fail-open), so this is checked on the new image only.
+QID=$(c -X POST "$A/api/waitrooms" -d '{"name":"upgrade-queue","capacity":1,"max_new_per_ip":0}' | js "d['waitroom']['id']")
+chk "$(c -o /dev/null -w '%{http_code}' -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"q-$DOM\"],\"forward_host\":\"demo\",\"forward_port\":80,\"waitroom_id\":$QID,\"waitroom_path\":\"/\"}")" 201 "host with an access queue of one place"
+sleep 3
+qv() { curl -s -o "$T/qbody" -w '%{http_code}' -c "$T/$1" -b "$T/$1" -H "Host:q-$DOM" -H 'Accept: application/json' "http://$H:$PH/q"; }
+qv qa >/dev/null   # cookie check
+chk "$(qv qa)" 200 "built-in queue store: first visitor admitted"
+qv qb >/dev/null
+chk "$(qv qb)" 429 "built-in queue store: second visitor at capacity is not let in"
+chk "$(js "(d['status'], d['rank'])" < "$T/qbody")" "('waiting', 1)" "built-in queue store: second visitor waits, first in line"
+chk "$(qv qa)" 200 "built-in queue store: the admitted visitor still passes"
+OV=$(c "$A/api/overview")
+chk "$(echo "$OV" | js "(d['redis'], d['redis_scripting'], d.get('redis_error'))")" "(True, True, None)" "built-in queue store reachable and runs scripts"
+chk "$(echo "$OV" | js "[(r['available'], r['active'], r['waiting']) for r in d['rooms'] if r['name']=='upgrade-queue']")" "[(True, 1, 1)]" "console numbers: 1 inside, 1 waiting"
+chk "$(docker logs "$P-gw" 2>&1 | grep -cE 'scripting engine|redis unavailable|ACCESS QUEUES DO NOT QUEUE')" 0 "no access queue store failure in the new image's log"
+docker logs "$P-gw" 2>&1 | grep 'access queue store runs Lua scripts' >/dev/null && ok "startup check: the store runs Lua scripts" || bad "startup check did not report that the store runs scripts"
 # HTTP/3 arrives off for every host: no UDP listener, nothing QUIC in the configuration
 chk "$(c "$A/api/proxy-hosts" | js "sorted({h.get('http3') for h in d})")" "[False]" "every existing host has HTTP/3 off"
 chk "$(docker exec "$P-gw" grep -c quic /data/nginx/current/nginx.conf)" 0 "no QUIC listener after the upgrade"

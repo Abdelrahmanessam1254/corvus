@@ -93,6 +93,7 @@ export const ko = {
   noRooms: "접속 대기열이 없습니다", noRoomsDesc: "접속 대기열을 만들면 현황이 여기에 표시됩니다.",
   systemHealth: "시스템 상태", controlPlane: "컨트롤 서버",
   redisDown: "캐시 DB에 연결할 수 없습니다. 접속 대기열은 각 접속 대기열의 장애 정책(fail-open/closed)에 따라 동작합니다.",
+  redisNoScripts: "스크립트 실행 불가", redisScriptingDown: "캐시 DB가 연결은 되지만 접속 대기열 스크립트(Lua)를 실행하지 못해 접속 대기열이 대기시키지 않습니다. fail-open 대기열은 모든 방문자를 들여보내고 fail-closed 대기열은 모두 거부합니다. 내장 캐시 DB라면 Corvus를 업그레이드하고, 외부 캐시 DB라면 해당 서버에서 Lua 스크립팅을 켜세요.",
   logDropsNote: "최근 1시간 동안 접근 로그 {n}건이 corvus-control에 전달되지 못했습니다. 그 요청의 보안 이벤트(공격 탐지, 로그인 실패)는 자동 차단과 알림에 집계되지 않았습니다.",
   cacheDb: "캐시 DB",
   recentActivity: "최근 활동", noActivity: "활동 기록이 없습니다", expiringCerts: "만료 임박 인증서", noExpiring: "만료가 임박한 인증서가 없습니다",

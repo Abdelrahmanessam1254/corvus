@@ -226,15 +226,20 @@ function StatusPills() {
   const { t } = useI18n();
   if (!overview) return overviewError ? <MastPill tone="danger">{t("apiUnreachable")}</MastPill> : null;
   const gw = overview.gateway;
+  // the cache DB answers but cannot run the access queue script: queues do not queue
+  const noScripts = overview.redis && overview.redis_scripting === false;
   return (<>
     {/* Narrow screens: only problems, in short form. */}
     <div className="flex items-center gap-1.5 md:hidden" role="group" aria-label={t("statusPillsLabel")}>
       {gw && !gw.running && <MastPill tone="danger" title={gw.error}><span className="sr-only">{t("gateway")} · </span>{t("stopped")}</MastPill>}
       {!overview.redis && <MastPill tone="warn"><span className="sr-only">{t("cacheDb")} · </span>{t("disconnected")}</MastPill>}
+      {noScripts && <MastPill tone="danger" title={overview.redis_error}><span className="sr-only">{t("cacheDb")} · </span>{t("redisNoScripts")}</MastPill>}
     </div>
     <div className="hidden items-center gap-1.5 md:flex" role="group" aria-label={t("statusPillsLabel")}>
       {gw && <MastPill tone={gw.running ? "ok" : "danger"} title={gw.running ? undefined : gw.error}>{t("gateway")} · {gw.running ? t("running") : t("stopped")}</MastPill>}
-      <MastPill tone={overview.redis ? "ok" : "warn"}>{t("cacheDb")} · {overview.redis ? t("connected") : t("disconnected")}</MastPill>
+      {noScripts
+        ? <MastPill tone="danger" title={overview.redis_error}>{t("cacheDb")} · {t("redisNoScripts")}</MastPill>
+        : <MastPill tone={overview.redis ? "ok" : "warn"}>{t("cacheDb")} · {overview.redis ? t("connected") : t("disconnected")}</MastPill>}
       <MastPill tone={overview.active_version ? (overview.dirty ? "warn" : "neutral") : "neutral"}>
         {overview.active_version ? t("appliedVersion", { n: overview.active_version.id }) : t("noVersion")}
       </MastPill>

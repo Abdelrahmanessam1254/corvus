@@ -57,6 +57,28 @@ Database migrations only go forward: when a new version starts, it applies datab
 
 ## Notes for versions after 1.12.0 { #notes-after-1-12 }
 
+- **Access queues did not queue in 1.10.12 to 1.12.0 with the built-in cache DB.** The access
+  queue runs as a Lua script inside the cache DB, and the built-in cache DB (Valkey) of those
+  images had no Lua engine. Every queue request therefore fell back to the queue's **When the cache
+  DB is down** setting:
+    - a queue set to **Let everyone in** (fail-open, the default) let every visitor in at once,
+      without a limit and without a waiting page;
+    - a queue set to **Block access** (fail-closed) refused every new visitor with `503`.
+
+    The console still showed the cache DB as connected. The signs were the access queue's live
+    numbers missing from the console and this line in the gateway log for each request:
+    `redis unavailable (ERR Could not find scripting engine 'lua'), policy=fail-open`.
+    Installations that use an external Redis or Valkey (`CORVUS_REDIS_HOST`) were not affected, and
+    neither were rate limits, IP bans, security rules or login pages: only the access queue uses
+    the cache DB. **Upgrade to fix it**; there is nothing to change in the settings. Versions up to
+    1.10.11 were not affected either.
+- **A cache DB that cannot run the queue script is now reported.** Corvus checks it at start and
+  every 30 seconds, for the built-in and for an external cache DB. When the check fails, the gateway
+  keeps serving, the log has an error that starts with `ACCESS QUEUES DO NOT QUEUE`, the console
+  shows **Cache DB · Scripts unavailable**, the new alert rule **Cache DB cannot run scripts**
+  (`critical`, on by default) fires while an access queue is enabled, and the metric
+  `corvus_redis_scripting_ok` is `0`. See
+  [Troubleshooting](../reference/troubleshooting.md#queue-lets-everyone-in).
 - **Security exceptions show how often they are used.** The exceptions list has a new column,
   *Matches (24h)*, with the time of the last match, and the editor shows the last 7 days
   ([How often an exception is used](../security/exceptions.md#matches)). Counting starts with this

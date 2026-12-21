@@ -105,6 +105,7 @@ threshold.
 | Possible scanner | One IP gets many 4xx responses in a short time (hosts and paths [left out of scanner detection](../security/bans.md#leave-hosts-or-paths-out-of-scanner-detection) don't count) | `warning` · 100 4xx responses from one IP in 5 min, when they are at least half of its requests |
 | Access queue backlog | The number of waiting visitors reaches the threshold | `info` · 1 waiting visitor |
 | Cache DB disconnected | The access-queue store can't be reached | `critical` · no threshold |
+| Cache DB cannot run scripts | The access-queue store answers but cannot run the queue's Lua script, so access queues do not queue ([what to do](../reference/troubleshooting.md#queue-lets-everyone-in)) | `critical` · no threshold |
 | Certificate expiring / issuance failed | A certificate expires soon or its renewal failed | `warning` · 14 days before expiry / while renewal keeps failing |
 | Deployment failed | The gateway rejected a configuration | `warning` · on each failure |
 | Admin login failures | Many failed sign-ins to the console | `warning` · 10 failed sign-ins (MFA included) in 10 min |

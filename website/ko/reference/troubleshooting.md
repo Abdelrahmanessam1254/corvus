@@ -271,6 +271,31 @@ IP를 검색하면, 어떤 규칙이나 차단에 막혔는지 행에 표시됩�
 오류가 아니라 대기열이 기다리라고 요청하는 것입니다. 브라우저 경로만 보호하거나, API를 대기열이 없는
 호스트로 옮기세요.
 
+## 접속 대기열이 모두 들여보내거나 모두 거부합니다 { #queue-lets-everyone-in }
+
+대기열이 가득 차면 새 방문자에게 대기 화면이 보여야 합니다. 정원과 상관없이 모두 들어가거나 모두
+`503`을 받는다면, 대기열이 정상 동작하는 캐시 DB를 쓰지 못해 **캐시 DB 장애 시** 설정대로 동작하고
+있는 것입니다([캐시 DB 장애](../access-queue.md#when-the-cache-db-fails) 참고). 게이트웨이
+로그(`docker compose logs corvus`)와 콘솔의 캐시 DB 상태를 확인하세요.
+
+- **로그에 `ACCESS QUEUES DO NOT QUEUE`가 있거나, 콘솔에 캐시 DB · 스크립트 실행 불가가 표시되거나,
+  로그에 `redis unavailable (ERR Could not find scripting engine 'lua')`가 있을 때:** 캐시 DB가 응답은
+  하지만 대기열의 Lua 스크립트를 실행하지 못합니다.
+    - *내장 캐시 DB, Corvus 1.10.12~1.12.0:* 해당 이미지의 결함입니다. 업그레이드하세요
+      ([업그레이드 참고 사항](../getting-started/upgrade.md#notes-after-1-12)).
+    - *외부 Redis 또는 Valkey(`CORVUS_REDIS_HOST`):* 그 서버에 Lua 스크립팅이 없거나, 사용자에게
+      `EVAL`과 `EVALSHA` 권한이 없습니다. 배포판 패키지의 Valkey는 Lua를 별도 모듈로 제공하기도
+      합니다(Alpine: `valkey-lua` 패키지, `loadmodule /usr/lib/valkey/modules/lua.so`로 불러옴).
+      그 서버에서 `valkey-cli EVAL "return 1" 0`(또는 `redis-cli`)으로 확인하세요. 응답이 `1`이어야
+      합니다.
+- **콘솔에 캐시 DB · 연결 끊김이 표시되거나 로그에 `redis unavailable (connect: …)`가 있을 때:** 캐시
+  DB에 연결할 수 없습니다. 내장 캐시 DB라면 로그에서 `embedded redis` 줄을 찾아보세요(예: 다른
+  서버가 같은 포트를 쓰는 경우 `CORVUS_REDIS_PORT`를 설정). 외부 캐시 DB라면 주소, 네트워크,
+  비밀번호를 확인하세요.
+
+두 상태 모두 접속 대기열이 켜져 있는 동안 알림(**캐시 DB 스크립트 실행 불가**, **캐시 DB 연결 끊김**)이
+울립니다.
+
 ## 스트림이 응답하지 않습니다
 
 브리지 네트워크에서는 `docker-compose.yml`에서도 포트를 공개해야 합니다.
