@@ -42,12 +42,12 @@ release workflow can only start, not change. Its build provenance meets
 directly (Build Level 2). The commands below accept both.
 
 ```bash
-cosign verify ghcr.io/corvus-gateway/gateway:1.11.0 \
+cosign verify ghcr.io/corvus-gateway/gateway:1.12.0 \
   --certificate-identity-regexp '^https://github.com/corvus-gateway/corvus/.github/workflows/(build-image|release).yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 
 # build provenance (SLSA Build Level 3), with the GitHub CLI
-gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.11.0 --owner corvus-gateway \
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.12.0 --owner corvus-gateway \
   --signer-workflow corvus-gateway/corvus/.github/workflows/build-image.yml
 
 # 1.9.x and earlier were built by release.yml itself: leave out --signer-workflow
@@ -88,7 +88,7 @@ Git tags of releases are not signed. The signature of the image and its provenan
 name the exact commit a release was built from, which is what to compare a checkout against:
 
 ```bash
-gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.11.0 --owner corvus-gateway \
+gh attestation verify oci://ghcr.io/corvus-gateway/gateway:1.12.0 --owner corvus-gateway \
   --format json --jq '.[0].verificationResult.statement.predicate.buildDefinition.resolvedDependencies[0].digest.gitCommit'
-git rev-parse 'v1.11.0^{commit}'      # must print the same commit
+git rev-parse 'v1.12.0^{commit}'      # must print the same commit
 ```

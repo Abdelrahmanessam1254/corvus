@@ -37,7 +37,7 @@ After an upgrade, both places should show the version you pulled. With `latest`,
 instead:
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.11.0'
+    image: 'ghcr.io/corvus-gateway/gateway:1.12.0'
 ```
 
 Release notes: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
