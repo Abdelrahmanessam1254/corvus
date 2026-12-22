@@ -20,7 +20,7 @@ services:
 | 변수 | 설명 |
 |---|---|
 | `CORVUS_ADMIN_HOSTS` | 관리 콘솔 인증서에 추가할 이름/IP. 예: `corvus.example.com,203.0.113.10`. 나중에 추가하면 다음 시작 때 자체 서명 인증서를 새 키로 다시 만듭니다. `/data/certs/default`에 직접 넣은 인증서는 그대로 둡니다. 항목은 `https://`, 포트, 경로 없는 이름이나 IP여야 하며, 그 밖의 항목은 로그에 경고를 남기고 인증서에서 제외됩니다 |
-| `CORVUS_ADMIN_LISTEN` | 관리 콘솔과 API의 주소와 포트(기본값 `:9443`). 변경하면 `docker-compose.yml`의 `ports:` 매핑도 바꾸세요. 스트림은 이 포트를 사용할 수 없습니다 |
+| `CORVUS_ADMIN_LISTEN` | 관리 콘솔과 API의 주소와 포트(기본값 `:9443`). `9443`처럼 포트만 써도 되며, 올바르지 않은 값이면 시작이 중단됩니다. 변경하면 `docker-compose.yml`의 `ports:` 매핑도 바꾸세요. 스트림은 이 포트를 사용할 수 없습니다 |
 | `CORVUS_HEALTH_LISTEN` | keepalived, 로드 밸런서, 컨테이너 상태 검사용 health 리스너의 주소. 예: `127.0.0.1:9200`, `:9200`(기본값: 꺼짐). 로그인 없이 `GET`에 단어 하나로만 답합니다. `/healthz`는 Corvus가 동작하는 동안 `ok`를 돌려줍니다. `/readyz`는 `ready`를, 준비되지 않았으면 상태 코드 `503`과 함께 이유를 돌려줍니다. `starting`(시작하면서 설정을 아직 배포하는 중), `stopping`(종료하는 중), `gateway-down`(게이트웨이가 동작하지 않거나 응답하지 않음), `safe-mode`(게이트웨이가 [안전 설정](troubleshooting.md#gateway-stopped)으로 동작하여 사이트를 하나도 서비스하지 않음), `no-config`(아직 배포한 설정이 없음), `db-down`(데이터베이스가 응답하지 않음) 중 하나입니다. `CORVUS_GATEWAY=off`이면 데이터베이스만 봅니다. 포트는 `127.0.0.1`이나 신뢰하는 네트워크에만 공개하고 인터넷에는 열지 마세요. 스트림은 이 포트를 사용할 수 없습니다. 잘못된 값이나 Corvus가 이미 쓰는 포트(80, 443, 관리 포트, 9180, 9181, 내장 Valkey 포트 6379)를 지정하면 로그에 남기고 리스너를 켜지 않습니다. 이미지에 들어 있는 Docker 상태 검사는 바뀌지 않습니다. 예시는 [대기 Corvus](../guides/standby-pair.md#readiness)를 참고하세요 |
 | `CORVUS_ADMIN_CERT` | 컨테이너 안의 관리 TLS 인증서 PEM 경로(기본값 `/data/certs/default/fullchain.pem`). `CORVUS_ADMIN_KEY`와 함께 설정해야 합니다. 하나만 설정하면 시작 시 오류가 발생합니다. `CORVUS_ADMIN_TLS`가 켜져 있을 때만 사용하며 시작할 때 읽습니다 |
 | `CORVUS_ADMIN_KEY` | 컨테이너 안의 관리 TLS 개인 키 PEM 경로(기본값 `/data/certs/default/privkey.pem`). `CORVUS_ADMIN_CERT`와 함께 설정해야 합니다. `CORVUS_ADMIN_TLS`가 켜져 있을 때만 사용하며 시작할 때 읽습니다 |

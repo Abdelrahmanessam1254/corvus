@@ -200,6 +200,22 @@ func healthListen(raw string, reserved map[int]string) (addr string, port int) {
 	return raw, int(n)
 }
 
+// adminListenAddr reads CORVUS_ADMIN_LISTEN, the address of the admin console: "host:port",
+// ":port" or a bare port. Unlike the health listener it has no fallback, because without
+// the console nothing can be configured, so an invalid value stops startup.
+func adminListenAddr(raw string) (addr string, port int, err error) {
+	addr = strings.TrimSpace(raw)
+	if !strings.Contains(addr, ":") {
+		addr = ":" + addr
+	}
+	_, p, serr := net.SplitHostPort(addr)
+	n, perr := strconv.ParseUint(p, 10, 16)
+	if serr != nil || perr != nil || n == 0 {
+		return "", 0, fmt.Errorf("CORVUS_ADMIN_LISTEN %q is not an address: use a port or host:port, such as :9443 or 127.0.0.1:9443", raw)
+	}
+	return addr, int(n), nil
+}
+
 // validResolver reports whether s is an IPv4 address, an IPv6 address in brackets or a
 // host name, each with an optional port.
 func validResolver(s string) bool {
@@ -577,10 +593,11 @@ func run() error {
 	redisHost, redisPort := env("CORVUS_REDIS_HOST", ""), env("CORVUS_REDIS_PORT", "6379")
 	embeddedRedis := redisHost == "" && withGateway
 	// Ports Corvus listens on itself may not be taken by streams (TCP/UDP forwarding).
-	adminListen := env("CORVUS_ADMIN_LISTEN", ":9443")
-	if _, port, err := net.SplitHostPort(adminListen); err == nil {
-		paths.AdminPort, _ = strconv.Atoi(port)
+	adminListen, adminPort, err := adminListenAddr(env("CORVUS_ADMIN_LISTEN", ":9443"))
+	if err != nil {
+		return err
 	}
+	paths.AdminPort = adminPort
 	if embeddedRedis {
 		paths.RedisPort, _ = strconv.Atoi(redisPort)
 	}
