@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/go-acme/lego/v4/challenge"
+	"github.com/go-acme/lego/v4/challenge/dns01"
 	"github.com/go-acme/lego/v4/providers/dns/cloudflare"
 	"github.com/go-acme/lego/v4/providers/dns/desec"
 	"github.com/go-acme/lego/v4/providers/dns/digitalocean"
@@ -398,4 +399,15 @@ func dnsProvider(provider string, c Credentials, keyDir string) (challenge.Provi
 		}
 	}
 	return p.build(v)
+}
+
+// SetResolvers makes lego's DNS-01 checks (zone lookup, nameserver lookup, propagation
+// polling) ask these recursive servers instead of those in /etc/resolv.conf. Each entry is
+// a host:port. lego keeps the list in a package-level variable, so call this once at startup,
+// not per order. With no servers it does nothing and lego keeps the system resolvers.
+func SetResolvers(servers []string) error {
+	if len(servers) == 0 {
+		return nil
+	}
+	return dns01.AddRecursiveNameservers(servers)(nil)
 }

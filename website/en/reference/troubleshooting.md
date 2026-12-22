@@ -146,6 +146,16 @@ token is wrong, expired or lacks permission. For Cloudflare, use an API token wi
 could not look up the domain's nameservers: the domain is not registered or delegated yet, or the
 Corvus server cannot reach a DNS resolver (check `/etc/resolv.conf` and outbound port 53).
 
+### DNS-01 waits at least 10 minutes, then fails with NXDOMAIN { #dns01-split-horizon }
+
+`propagation: time limit exceeded … NS ns1.example.net. returned NXDOMAIN for _acme-challenge…`.
+Corvus finds the zone and its nameservers through the DNS servers in `/etc/resolv.conf`. On a network where the local DNS holds its own copy of the zone
+(split-horizon DNS, for example a router or Pi-hole that answers `example.com` itself), that copy
+has no `_acme-challenge` record, so the check never succeeds even though the record exists in public
+DNS. Set `CORVUS_ACME_RESOLVER` to public resolvers, for example `1.1.1.1 1.0.0.1` (separated like
+`CORVUS_RESOLVER`; see [Configuration](configuration.md)), restart Corvus and use **Renew now**.
+Name lookups for forward hosts are not affected; they use `CORVUS_RESOLVER`.
+
 ### CAA record forbids Let's Encrypt { #acme-caa }
 
 `urn:ietf:params:acme:error:caa`. A CAA record on the domain (or a parent domain) allows other CAs

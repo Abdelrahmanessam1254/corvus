@@ -3,9 +3,12 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/go-acme/lego/v4/challenge/dns01"
 )
 
 func TestDefaultResolver(t *testing.T) {
@@ -103,5 +106,50 @@ func TestIPv6Settings(t *testing.T) {
 		if l != c.listen || r != c.resolver {
 			t.Errorf("%q: got listen=%v resolver=%v", c.mode, l, r)
 		}
+	}
+}
+
+// CORVUS_ACME_RESOLVER: read like CORVUS_RESOLVER, but handed to lego as host:port with an
+// IPv6 address bracketed once; lego's own ParseNameservers must then leave every entry as it is.
+func TestAcmeNameservers(t *testing.T) {
+	for _, tc := range []struct {
+		raw      string
+		want     []string
+		wantWarn bool
+	}{
+		{raw: ""},
+		{raw: "1.1.1.1", want: []string{"1.1.1.1:53"}},
+		{raw: "1.1.1.1:5353", want: []string{"1.1.1.1:5353"}},
+		{raw: "2001:db8::1", want: []string{"[2001:db8::1]:53"}},
+		{raw: "[2001:db8::1]", want: []string{"[2001:db8::1]:53"}},
+		{raw: "[2001:db8::1]:5353", want: []string{"[2001:db8::1]:5353"}},
+		{raw: "dns.example.com", want: []string{"dns.example.com:53"}},
+		{raw: "1.1.1.1 1.0.0.1", want: []string{"1.1.1.1:53", "1.0.0.1:53"}},
+		{raw: "1.1.1.1,1.0.0.1", want: []string{"1.1.1.1:53", "1.0.0.1:53"}},
+		{
+			raw:  "1.1.1.1  2001:db8::1\t[2001:db8::2]:5353 dns.example.com:5353",
+			want: []string{"1.1.1.1:53", "[2001:db8::1]:53", "[2001:db8::2]:5353", "dns.example.com:5353"},
+		},
+		// one bad entry drops the whole value: lego keeps the system resolvers
+		{raw: "1.1.1.1 bad/one", wantWarn: true},
+		{raw: "1.1.1.1:0", wantWarn: true},
+		{raw: "[2001:db8::1", wantWarn: true},
+	} {
+		t.Run(tc.raw, func(t *testing.T) {
+			out := captureLog(t)
+			got := acmeNameservers(tc.raw)
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("CORVUS_ACME_RESOLVER=%q: got %q, want %q", tc.raw, got, tc.want)
+			}
+			if lego := dns01.ParseNameservers(got); !slices.Equal(lego, got) {
+				t.Errorf("lego rewrites %q to %q", got, lego)
+			}
+			logged := tc.raw
+			if strings.ContainsAny(logged, " =") {
+				logged = strconv.Quote(logged)
+			}
+			checkWarning(t, out.String(), "CORVUS_ACME_RESOLVER", logged, "",
+				"IP addresses or host names, separated by spaces", tc.wantWarn)
+		})
 	}
 }

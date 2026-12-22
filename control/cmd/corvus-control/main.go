@@ -129,6 +129,12 @@ func defaultResolver(resolvConf string) string {
 // written without brackets. nginx refuses the whole configuration over one bad entry, so
 // then the default is used instead, and a warning is logged. Empty also means the default.
 func resolverSetting(raw, def string) string {
+	return resolverList("CORVUS_RESOLVER", raw, def)
+}
+
+// resolverList is resolverSetting for any variable that takes a resolver list; key names it in
+// the warning.
+func resolverList(key, raw, def string) string {
 	if raw == "" {
 		return def
 	}
@@ -142,10 +148,28 @@ func resolverSetting(raw, def string) string {
 		}
 	}
 	if !valid {
-		warnUnknownWord("CORVUS_RESOLVER", raw, def, "IP addresses or host names, separated by spaces")
+		warnUnknownWord(key, raw, def, "IP addresses or host names, separated by spaces")
 		return def
 	}
 	return strings.Join(servers, " ")
+}
+
+// acmeNameservers turns CORVUS_ACME_RESOLVER into the host:port list lego's DNS-01 checks
+// use. It is read exactly like CORVUS_RESOLVER (resolverList: spaces or commas, IPv6 with
+// or without brackets, optional port, one bad entry drops the whole value with a warning),
+// then every server gets an explicit port and an IPv6 address its brackets once: lego adds
+// ":53" to anything without a port, which turns "[2001:db8::1]" into "[[2001:db8::1]]:53".
+// Empty (or invalid) gives nil: lego keeps the servers of /etc/resolv.conf.
+func acmeNameservers(raw string) []string {
+	var out []string
+	for _, s := range strings.Fields(resolverList("CORVUS_ACME_RESOLVER", raw, "")) {
+		host, port, err := net.SplitHostPort(s)
+		if err != nil { // no port: a host name, an IPv4 address or "[ipv6]"
+			host, port = strings.Trim(s, "[]"), "53"
+		}
+		out = append(out, net.JoinHostPort(host, port))
+	}
+	return out
 }
 
 // healthListen reads CORVUS_HEALTH_LISTEN, the address of the optional health listener
@@ -832,6 +856,15 @@ func run() error {
 	acmeKeyDir := filepath.Join(dataDir, "run", "acme-keys")
 	if err := acme.PrepareKeyDir(acmeKeyDir, true); err != nil {
 		return err
+	}
+	// CORVUS_ACME_RESOLVER: DNS servers lego asks during DNS-01 (zone and nameserver lookup,
+	// propagation). Set once here because lego keeps the list process-wide; empty keeps the
+	// servers of /etc/resolv.conf.
+	if servers := acmeNameservers(env("CORVUS_ACME_RESOLVER", "")); len(servers) > 0 {
+		if err := acme.SetResolvers(servers); err != nil {
+			return fmt.Errorf("CORVUS_ACME_RESOLVER: %w", err)
+		}
+		slog.Info("ACME DNS-01 resolver", "servers", strings.Join(servers, " "))
 	}
 	acmeSvc := &acme.Service{Store: st, Key: dataKey, CertDir: paths.CertDir, Directory: env("CORVUS_ACME_DIRECTORY", ""),
 		DirectorySuffix: env("CORVUS_ACME_DIRECTORY_SUFFIX", ""), KeyDir: acmeKeyDir,
