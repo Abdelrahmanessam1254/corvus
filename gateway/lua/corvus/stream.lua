@@ -130,6 +130,7 @@ local function ranges() return st.list and (st.list.n4 + st.list.n6) or 0 end
 
 -- text form of a binary address (for the log)
 local function addr_text(bin)
+  bin = ipkey.unmap_bin(bin)
   if #bin == 4 then return format("%d.%d.%d.%d", byte(bin, 1, 4)) end
   local g = {}
   for i = 1, 15, 2 do

@@ -319,6 +319,14 @@ eq(
   "streams in one line"
 )
 
+-- IPv4-mapped IPv6 address is logged in IPv4 form
+refused(7, v6("00000000000000000000ffffc0000207"))
+T.set_time(1700001400)
+tick()
+n, msg = warns()
+eq(n, 4, "fourth line")
+eq(msg, "corvus: stream 7: refused 1 connections from banned addresses (last: 192.0.2.7)", "IPv4-mapped logged as IPv4")
+
 -- a timer stopped by the worker exit does nothing; init never throws
 tick(true)
 logs = {}
