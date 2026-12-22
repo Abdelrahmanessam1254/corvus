@@ -292,7 +292,7 @@ IP를 검색하면, 어떤 규칙이나 차단에 막혔는지 행에 표시됩�
   로그에 `redis unavailable (ERR Could not find scripting engine 'lua')`가 있을 때:** 캐시 DB가 응답은
   하지만 대기열의 Lua 스크립트를 실행하지 못합니다.
     - *내장 캐시 DB, Corvus 1.10.12~1.12.0:* 해당 이미지의 결함입니다. 업그레이드하세요
-      ([업그레이드 참고 사항](../getting-started/upgrade.md#notes-after-1-12)).
+      ([업그레이드 참고 사항](../getting-started/upgrade.md#notes-1-12-1)).
     - *외부 Redis 또는 Valkey(`CORVUS_REDIS_HOST`):* 그 서버에 Lua 스크립팅이 없거나, 사용자에게
       `EVAL`과 `EVALSHA` 권한이 없습니다. 배포판 패키지의 Valkey는 Lua를 별도 모듈로 제공하기도
       합니다(Alpine: `valkey-lua` 패키지, `loadmodule /usr/lib/valkey/modules/lua.so`로 불러옴).

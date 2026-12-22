@@ -303,7 +303,7 @@ its **When the cache DB is down** setting (see
   log has `redis unavailable (ERR Could not find scripting engine 'lua')`:** the cache DB answers
   but cannot run the queue's Lua script.
     - *Built-in cache DB, Corvus 1.10.12 to 1.12.0:* a defect of those images. Upgrade (see the
-      [upgrade notes](../getting-started/upgrade.md#notes-after-1-12)).
+      [upgrade notes](../getting-started/upgrade.md#notes-1-12-1)).
     - *External Redis or Valkey (`CORVUS_REDIS_HOST`):* that server has no Lua scripting, or the
       user may not run `EVAL` and `EVALSHA`. A Valkey from a distribution package may ship Lua as a
       separate module (Alpine: package `valkey-lua`, loaded with
