@@ -32,13 +32,30 @@ describe("relTime", () => {
     assert.equal(relTime(plain, "en-US", now), new Date(plain).toLocaleDateString("en-US"));
   });
 
+  it("promotes rounded minutes and hours to the next unit", () => {
+    assert.equal(relTime(at(-(59 * MIN + 29 * SEC)), "en-US", now), "59 minutes ago");
+    assert.equal(relTime(at(-(59 * MIN + 30 * SEC)), "en-US", now), "1 hour ago");
+    assert.equal(relTime(at(-(59 * MIN + 59 * SEC)), "en-US", now), "1 hour ago");
+    assert.equal(relTime(at(-(23 * HOUR + 29 * MIN)), "en-US", now), "23 hours ago");
+    assert.equal(relTime(at(-(23 * HOUR + 30 * MIN)), "en-US", now), "yesterday");
+  });
+
   it("applies the same boundaries to future times", () => {
     assert.equal(relTime(at(44 * SEC), "en-US", now), "now");
     assert.equal(relTime(at(45 * SEC), "en-US", now), "in 1 minute");
     assert.equal(relTime(at(59 * MIN), "en-US", now), "in 59 minutes");
+    assert.equal(relTime(at(59 * MIN + 29 * SEC), "en-US", now), "in 59 minutes");
+    assert.equal(relTime(at(59 * MIN + 30 * SEC), "en-US", now), "in 1 hour");
+    assert.equal(relTime(at(59 * MIN + 59 * SEC), "en-US", now), "in 1 hour");
     assert.equal(relTime(at(60 * MIN), "en-US", now), "in 1 hour");
     assert.equal(relTime(at(23 * HOUR), "en-US", now), "in 23 hours");
+    assert.equal(relTime(at(23 * HOUR + 29 * MIN), "en-US", now), "in 23 hours");
+    assert.equal(relTime(at(23 * HOUR + 30 * MIN), "en-US", now), "tomorrow");
     assert.equal(relTime(at(24 * HOUR), "en-US", now), "tomorrow");
+  });
+
+  it("returns a dash for unparseable input", () => {
+    assert.equal(relTime("not-a-date", "en-US", now), "–");
   });
 
   it("follows the locale", () => {

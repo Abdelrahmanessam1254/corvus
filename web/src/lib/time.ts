@@ -2,15 +2,23 @@
 // No imports, so the Node tests in web/tests can load this file directly.
 export function relTime(iso: string | undefined, locale: string, now: number): string {
   if (!iso) return "–";
-  const diff = (now - Date.parse(iso)) / 1000;
+  const timestamp = Date.parse(iso);
+  if (Number.isNaN(timestamp)) return "–";
+  const diff = (now - timestamp) / 1000;
   const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const abs = Math.abs(diff);
   const sign = diff > 0 ? -1 : 1;
   if (abs < 45) return rtf.format(0, "second");
-  if (abs < 3600) return rtf.format(sign * Math.round(abs / 60), "minute");
-  if (abs < 86400) return rtf.format(sign * Math.round(abs / 3600), "hour");
+  if (abs < 3600) {
+    const minutes = Math.round(abs / 60);
+    if (minutes < 60) return rtf.format(sign * minutes, "minute");
+  }
+  if (abs < 86400) {
+    const hours = Math.round(abs / 3600);
+    if (hours < 24) return rtf.format(sign * hours, "hour");
+  }
   if (abs < 86400 * 30) return rtf.format(sign * Math.round(abs / 86400), "day");
-  return new Date(iso).toLocaleDateString(locale);
+  return new Date(timestamp).toLocaleDateString(locale);
 }
 
 export function daysUntil(iso: string | undefined, now = Date.now()): number | null {
