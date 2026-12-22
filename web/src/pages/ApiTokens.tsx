@@ -7,7 +7,7 @@ import { SortTh } from "../components/hosts";
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, CardHeader, CodeBlock, ComingSoon, EmptyState, TableSkeleton } from "../components/ui/display";
 import { FormSection, IdField, Input, SearchInput, Select, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, Modal, RowMenu, Sheet } from "../components/ui/overlay";
+import { ConfirmDialog, Modal, RowMenu, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useI18n } from "../i18n";
@@ -37,6 +37,7 @@ export default function ApiTokens() {
   const list = useResource<ApiToken[]>(isAdmin ? "/api/tokens" : null, { poll: 30000 });
   const [q, setQ] = useState("");
   const [form, setForm] = useState<Form | null>(null);
+  const dirty = useDirty(form);
   const [created, setCreated] = useState<Created | null>(null);
   const [deleting, setDeleting] = useState<ApiToken | null>(null);
   const { busy, error, setError, run } = useSubmit();
@@ -115,8 +116,8 @@ export default function ApiTokens() {
         </div>
       </Card>
 
-      <Sheet open={!!form} onOpenChange={(o) => !o && setForm(null)} onSubmit={save} title={t("addToken")} description={t("tokSheetDesc")}
-        footer={<><Button onClick={() => setForm(null)}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={busy} disabled={!form?.name.trim()}>{t("tokCreate")}</Button></>}>
+      <Sheet open={!!form} onOpenChange={(o) => !o && setForm(null)} onSubmit={save} dirty={dirty} title={t("addToken")} description={t("tokSheetDesc")}
+        footer={<><SheetCancel /><Button type="submit" variant="primary" loading={busy} disabled={!form?.name.trim()}>{t("tokCreate")}</Button></>}>
         {form && (<>
           {error && !fieldErr(error, "name") && !fieldErr(error, "role") && <div className="px-6 pt-5"><ErrorBox error={error} /></div>}
           <FormSection title={t("secBasic")}>

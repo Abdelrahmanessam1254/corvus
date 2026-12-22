@@ -6,7 +6,7 @@ import { ErrorBox, PageHeader, RefreshError, useSubmit } from "../components/com
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, TableSkeleton } from "../components/ui/display";
 import { IdField, NumberInput, Segmented, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, Sheet } from "../components/ui/overlay";
+import { ConfirmDialog, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { RowButton, Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
 import { useCan } from "../lib/rbac";
@@ -33,6 +33,7 @@ export default function Behaviour() {
   const [open, setOpen] = useState<string | null>(null);
   const [confirmOn, setConfirmOn] = useState<Scenario | null>(null);
   const [editing, setEditing] = useState<{ sc: Scenario; v: ScenarioNumbers } | null>(null);
+  const dirty = useDirty(editing);
   const [resetting, setResetting] = useState<Scenario | null>(null);
   const mode = useSubmit({ toastAll: true });
   const edit = useSubmit();
@@ -198,11 +199,11 @@ export default function Behaviour() {
         )}
       </ConfirmDialog>
 
-      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={onEdit} title={editing ? t("bhEditTitle", { name: nameOf(t, editing.sc) }) : ""}
+      <Sheet open={!!editing} onOpenChange={(o) => !o && setEditing(null)} onSubmit={onEdit} dirty={dirty} title={editing ? t("bhEditTitle", { name: nameOf(t, editing.sc) }) : ""}
         description={editing ? textOf(t, editing.sc) : undefined}
         footer={<>
           <Button className="mr-auto" onClick={() => { if (editing) { setResetting(editing.sc); setEditing(null); } }}><RotateCcw className="h-4 w-4" aria-hidden />{t("bhReset")}</Button>
-          <Button onClick={() => setEditing(null)}>{t("cancel")}</Button>
+          <SheetCancel />
           <Button type="submit" variant="primary" loading={edit.busy} disabled={editErrs.length > 0}>{t("save")}</Button>
         </>}>
         {editing && (

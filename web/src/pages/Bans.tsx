@@ -7,7 +7,7 @@ import { ErrorBox, PageHeader, RefreshError, Toolbar, useSubmit } from "../compo
 import { Button } from "../components/ui/button";
 import { Badge, Callout, Card, EmptyState, TableSkeleton } from "../components/ui/display";
 import { Field, FormSection, IdField, Input, NumberInput, SearchInput, Select, SwitchRow, TagInput, fieldErr } from "../components/ui/form";
-import { ConfirmDialog, Sheet } from "../components/ui/overlay";
+import { ConfirmDialog, Sheet, SheetCancel, useDirty } from "../components/ui/overlay";
 import { SortTh } from "../components/hosts";
 import { Table, THead, Td, Th, Tr } from "../components/ui/table";
 import { useResource } from "../hooks/useResource";
@@ -33,6 +33,7 @@ export default function Bans() {
   const settings = useResource<AutoBan>("/api/settings/autoban");
   const [s, setS] = useState<AutoBan | null>(null);
   const [adding, setAdding] = useState<{ ip: string; duration: number; reason: string } | null>(null);
+  const addDirty = useDirty(adding);
   const [lifting, setLifting] = useState<IPBan | null>(null);
   const [q, setQ] = useState("");
   const saveSettings = useSubmit();
@@ -196,8 +197,8 @@ export default function Bans() {
         </Card>
       </div>
 
-      <Sheet open={!!adding} onOpenChange={(o) => !o && setAdding(null)} onSubmit={onAdd} title={t("addBan")} description={t("bansDesc")}
-        footer={<><Button onClick={() => setAdding(null)}>{t("cancel")}</Button><Button type="submit" variant="primary" loading={addBan.busy}>{t("addBan")}</Button></>}>
+      <Sheet open={!!adding} onOpenChange={(o) => !o && setAdding(null)} onSubmit={onAdd} dirty={addDirty} title={t("addBan")} description={t("bansDesc")}
+        footer={<><SheetCancel /><Button type="submit" variant="primary" loading={addBan.busy}>{t("addBan")}</Button></>}>
         {adding && (
           <FormSection title={t("addBan")}>
             {addBan.error != null && !fieldErr(addBan.error, "ip") && <ErrorBox error={addBan.error} />}
