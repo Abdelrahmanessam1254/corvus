@@ -27,7 +27,7 @@ import (
 // per datagram.
 //
 // Registry of appended fields. A new field is only ever appended after the last one, in
-// both log_format corvus_log and accesslog.lua ($corvus_log_ext), never inserted between
+// both log_format corvus_log and accesslog.lua (record), never inserted between
 // existing fields; the tag "c1" changes only when an existing field is removed or changes
 // meaning. A control plane ignores fields it does not know (every field is split, extras
 // are dropped), so a gateway configuration newer than the control plane loses nothing it
@@ -40,7 +40,7 @@ import (
 //	#4 $corvus_why   the check that decided a refused or challenged request, e.g. "exploits:sqli",
 //	                 "body:php-object@header", "rule:7" (1.12.0, ADR-010 M2). Escaped like the
 //	                 client values (log_format: the bounded map $corvus_log_why; accesslog.lua
-//	                 appends it after $corvus_log_ext), at most 160 bytes: later versions may
+//	                 appends it after $corvus_bot), at most 160 bytes: later versions may
 //	                 name a client-chosen argument after the "@". A value that is longer or not
 //	                 in the form is dropped (whyField).
 //	#5 $corvus_det   (reserved, ADR-009)

@@ -59,6 +59,7 @@ eq(al.escape('a"b\\c', 100), 'a\\"b\\\\c', "quote and backslash")
 eq(al.escape("x\ty\nz\r\0\1\127", 100), "x\\ty\\nz\\r\\u0000\\u0001\127", "control characters")
 eq(al.escape("ünï", 100), "ünï", "UTF-8 unchanged")
 eq(al.escape(nil, 10), "", "absent value")
+eq(al.escape("", 10), "", "empty value")
 eq(al.escape("abcdef", 3), "abc", "truncated")
 
 -- not initialised: nothing recorded
@@ -72,9 +73,11 @@ ngx.var = {
     .. "REJECTED_DRY_RUN\t7:block\tKR\tsig:log\t1",
   uri = '/a"b\\c\td',
   http_user_agent = "Mozilla/5.0 \1 ünïcode",
-  -- the request id, the exceptions that applied and the verified-bot verdict (map in
-  -- nginx.conf, the registry of control/internal/traffic/parse.go)
-  corvus_log_ext = "0123456789abcdef0123456789abcdef\tac:12>autoban;r3>challenge\tf:googlebot",
+  -- the request id, the exceptions that applied and the verified-bot verdict (the
+  -- registry of control/internal/traffic/parse.go), read one by one
+  request_id = "0123456789abcdef0123456789abcdef",
+  corvus_exc = "ac:12>autoban;r3>challenge",
+  corvus_bot = "f:googlebot",
   -- the check that decided ($corvus_why, corvus/rules.lua): escaped here, never in the
   -- unescaped maps
   corvus_why = "exploits:sqli",
@@ -104,7 +107,7 @@ eq(lines, n, "every record in the datagram")
 eq(
   sent[1]:match("\n(c1[^\n]*)\n$"),
   "c1\t1762243516.123\th\tGET\t200\t0\t0\t1.1.1.1\t-\t\t\t\t\t\t\t/\t\t\t\t\t\t\t\t\t",
-  "absent User-Agent (and no $corvus_log_ext or $corvus_why: four empty fields)"
+  "absent User-Agent (and no $request_id, $corvus_exc, $corvus_bot or $corvus_why: four empty fields)"
 )
 al.record()
 eq(every, 1, "timer not started again")

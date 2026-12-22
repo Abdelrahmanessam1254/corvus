@@ -90,7 +90,8 @@ local function v6bin(hex32)
 end
 
 -- req: one request reaching the log phase. o: ip, bin, status, uri, up ($upstream_status,
--- default "404"; false: none), cat ($corvus_exploit_log), vars, ctx, room
+-- default "404"; false: none), cat ($corvus_exploit_log), vars, ctx, room, st (the status
+-- as the caller read it, passed to observe: corvus/rules.lua _M.log)
 local function req(o)
   o = o or {}
   local ip = o.ip or "203.0.113.7"
@@ -111,7 +112,7 @@ local function req(o)
     ngx.var[k] = v
   end
   ngx.ctx = o.ctx or {}
-  scn.observe(1, o.room)
+  scn.observe(1, o.room, o.st)
 end
 
 -- sweep: n distinct paths ("/<prefix><i>") from one client, one per step seconds
@@ -194,6 +195,13 @@ sweep(15, { ip = "203.0.113.10", status = 400 })
 eq(sim:get("n|p"), 2, "400 from the upstream counts")
 sweep(15, { ip = "203.0.113.11", status = 403 })
 eq(sim:get("n|p"), 3, "403 from the upstream counts")
+-- the status the caller passes is the one used ($status is then not read again)
+sweep(15, { ip = "203.0.113.12", status = 200, st = 404 })
+eq(sim:get("n|p"), 4, "status passed by the caller: 404 counts")
+sweep(15, { ip = "203.0.113.13", status = 404, st = 200 })
+eq(sim:get("n|p"), 4, "status passed by the caller: 200 does not count")
+sim:delete("n|p")
+sim:set("n|p", 3)
 
 -- ---------------------------------------------------------------- 4. probing, enforced
 

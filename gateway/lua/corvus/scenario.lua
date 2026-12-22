@@ -482,13 +482,15 @@ local function run(cfg, a, b, status, cat, room)
   end
 end
 
--- observe(host_id, room): the log phase of a proxy host (after the access log record).
--- Requests no scenario looks at cost a status lookup and, while sensitive-files is not
--- off, the read of $corvus_exploit_log (a volatile map, evaluated on each read).
-function _M.observe(_, room)
+-- observe(host_id, room, status): the log phase of a proxy host (after the access log
+-- record). status: the response status as a number, when the caller read it already
+-- (corvus/rules.lua _M.log); otherwise it is read here. Requests no scenario looks at
+-- cost a status lookup and, while sensitive-files is not off, the read of
+-- $corvus_exploit_log (cached by nginx after the access log record read it).
+function _M.observe(_, room, status)
   local cfg = config()
   if not cfg then return end
-  local status = tonumber(ngx.var.status)
+  if status == nil then status = tonumber(ngx.var.status) end
   local a = status and cfg.by_status[status]
   local cat, b
   if cfg.cats then

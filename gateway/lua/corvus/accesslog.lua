@@ -14,11 +14,12 @@
 --   bot TAB why
 -- The fields up to "ban" come from one variable, $corvus_log_fields (a map in nginx.conf
 -- that composes them in C: one variable read instead of fourteen); none of them can hold
--- client-chosen bytes. The fields after utm_campaign up to "bot" are Corvus-generated too
--- and come from $corvus_log_ext. The others are escaped here like nginx's escape=json, so
--- no value contains a raw tab or newline: also "why" ($corvus_why, the check that decided
--- a refused or challenged request, corvus/rules.lua), which later versions may fill with
--- a client-chosen argument name, so it never goes into $corvus_log_ext.
+-- client-chosen bytes. The fields after utm_campaign up to "bot" ($request_id, $corvus_exc,
+-- $corvus_bot) are Corvus-generated too and are written as they are (each read directly:
+-- a map composing them costs more than the three reads). The others are escaped here
+-- like nginx's escape=json, so no value contains a raw tab or newline: also "why"
+-- ($corvus_why, the check that decided a refused or challenged request,
+-- corvus/rules.lua), which later versions may fill with a client-chosen argument name.
 -- New fields are only ever appended at the end, in the order of the registry in
 -- control/internal/traffic/parse.go (the "c1" tag stays: a control plane that does not
 -- know a field ignores it).
@@ -65,7 +66,7 @@ end
 local NEED = '[%z\1-\31"\\]'
 
 local function esc(s, max)
-  if s == nil then return "" end
+  if s == nil or s == "" then return "" end
   if #s > max then s = sub(s, 1, max) end
   if find(s, NEED) then s = gsub(s, NEED, ESC) end
   return s
@@ -187,7 +188,11 @@ function _M.record()
     .. esc(var.http_user_agent, MAX_UA)
     .. src
     .. "\t"
-    .. (var.corvus_log_ext or "\t\t")
+    .. (var.request_id or "")
+    .. "\t"
+    .. (var.corvus_exc or "")
+    .. "\t"
+    .. (var.corvus_bot or "")
     .. "\t"
     .. esc(var.corvus_why, MAX_WHY)
     .. "\n"

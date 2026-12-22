@@ -230,12 +230,13 @@ http {
     # $corvus_exploit_log: this map's category ($corvus_x, empty when a skip rule left it
     # out), unless the Lua check set $corvus_exploit_d (a category only it found, or
     # "exempt:<category>" for a request that passed because the host exempts the category:
-    # not counted as a detection).
+    # not counted as a detection). Read only in the log phase (the access log records and
+    # corvus/scenario.lua), after the rewrite phase set $corvus_exploit_d and $corvus_xskip,
+    # so its value is cached for the request: a read before then would keep a stale value.
     map $request_method $corvus_exploit_d {
         default "";
     }
     map $corvus_exploit_d $corvus_exploit_log {
-        volatile;
         ""      $corvus_x;
         default $corvus_exploit_d;
     }
@@ -318,12 +319,9 @@ http {
     map $request_method $corvus_log_fields {
         default "$msec\t$corvus_host\t$request_method\t$status\t$body_bytes_sent\t$request_time\t$remote_addr\t$corvus_wr\t$corvus_exploit_log\t$limit_req_status\t$corvus_rule\t$corvus_cc\t$corvus_body\t$corvus_ban";
     }
-    # The fields after $corvus_log_uc up to $corvus_bot, for the Lua access log
-    # (Corvus-generated, never a tab or newline). accesslog.lua escapes and appends
-    # $corvus_why itself.
-    map $request_method $corvus_log_ext {
-        default "$request_id\t$corvus_exc\t$corvus_bot";
-    }
+    # The fields after $corvus_log_uc ($request_id, $corvus_exc, $corvus_bot: Corvus-generated,
+    # never a tab or newline) are read one by one by the Lua access log, which also escapes
+    # and appends $corvus_why itself.
     access_log syslog:server=unix:{{.P.DataDir}}/run/corvus-access.sock,nohostname,tag=corvus corvus_log;
 
     # HTTP-01 challenge answers from corvus-control (loopback), with a small keep-alive pool.

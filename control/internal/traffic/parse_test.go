@@ -243,8 +243,8 @@ func TestLogFieldRegistry(t *testing.T) {
 		t.Fatal(err)
 	}
 	// $corvus_why (#4) can hold client-chosen names in later versions: log_format reads it
-	// through a bounded map, and the Lua access log escapes it after $corvus_log_ext (the
-	// unescaped map ends with #3)
+	// through a bounded map, and the Lua access log escapes it after the unescaped fields
+	// up to #3
 	if LogFieldRegistry[3] != "$corvus_why" {
 		t.Fatalf("registry #4 = %s", LogFieldRegistry[3])
 	}
@@ -257,12 +257,14 @@ func TestLogFieldRegistry(t *testing.T) {
 	if !strings.Contains(string(tmpl), `map $corvus_why $corvus_log_why { "~(?s)^(.{0,`+strconv.Itoa(MaxWhy)+`})" $1; }`) {
 		t.Errorf("$corvus_log_why is not $corvus_why cut to %d bytes", MaxWhy)
 	}
-	ext := strings.Join(LogFieldRegistry[:3], `\t`)
-	if !strings.Contains(string(tmpl), `map $request_method $corvus_log_ext {`+"\n        default \""+ext+`";`) {
-		t.Errorf("$corvus_log_ext is not the registry up to #3 %s", ext)
+	// the registry up to #3 is read variable by variable, unescaped (Corvus-generated)
+	tail := "    .. src\n"
+	for _, f := range LogFieldRegistry[:3] {
+		tail += "    .. \"\\t\"\n    .. (var." + strings.TrimPrefix(f, "$") + " or \"\")\n"
 	}
-	if !strings.Contains(string(lua), "    .. src\n    .. \"\\t\"\n    .. (var.corvus_log_ext or \"\\t\\t\")\n    .. \"\\t\"\n    .. esc(var.corvus_why, MAX_WHY)\n    .. \"\\n\"") {
-		t.Error("accesslog.lua does not end a record with $corvus_log_ext and the escaped $corvus_why")
+	tail += "    .. \"\\t\"\n    .. esc(var.corvus_why, MAX_WHY)\n    .. \"\\n\""
+	if !strings.Contains(string(lua), tail) {
+		t.Errorf("accesslog.lua does not end a record with the registry up to #3 and the escaped $corvus_why:\n%s", tail)
 	}
 	if !strings.Contains(string(lua), "local MAX_WHY = "+strconv.Itoa(MaxWhy)+" ") {
 		t.Errorf("accesslog.lua does not cut $corvus_why to %d bytes", MaxWhy)

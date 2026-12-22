@@ -1568,10 +1568,11 @@ function _M.log(host_id, room)
   accesslog.record() -- the host's access log (nginx's own access_log is off there)
   -- behaviour scenarios (corvus/scenario.lua; never fails the request). Bad behaviour
   -- below then finds a client a scenario banned already banned: one pending record.
-  scenario.observe(host_id, room)
+  -- the status is read once for both (nothing changes it in the log phase)
+  local status = tonumber(ngx.var.status)
+  scenario.observe(host_id, room, status)
   local cfg = bb_config()
   if not cfg then return end
-  local status = tonumber(ngx.var.status)
   if not status or not cfg.codes[status] then return end
   -- A challenge page is not bad behaviour by itself (a browser solves it), but every
   -- CHALLENGE_BB-th challenge a client leaves unsolved counts as one response (below).
