@@ -1,5 +1,6 @@
 # Benchmark: throughput and latency of an nginx baseline, Corvus with increasing feature sets,
-# Nginx Proxy Manager and Traefik, on one runner (see deploy/bench/bench.sh and
+# Nginx Proxy Manager, Traefik, nginx with ModSecurity + OWASP CRS and nginx with the CrowdSec
+# bouncer, on one runner (see deploy/bench/bench.sh and
 # docs/benchmark.md). Manual only; nothing is published: the job summary and the bench-results
 # artifact contain the full table and the Markdown source of the short table for the README
 # and the website (docs-table.md).
@@ -25,7 +26,7 @@ permissions:
 jobs:
   bench:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

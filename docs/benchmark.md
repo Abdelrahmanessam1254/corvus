@@ -1,7 +1,9 @@
 # Benchmark
 
 How much throughput and latency each Corvus feature costs, compared with a plain nginx reverse
-proxy, Nginx Proxy Manager and Traefik on the same machine in the same run. The benchmark is a
+proxy, Nginx Proxy Manager, Traefik and the common self-hosted WAF setups (nginx with
+ModSecurity v3 and the OWASP Core Rule Set, nginx with the CrowdSec bouncer) on the same machine
+in the same run. The benchmark is a
 manually triggered workflow
 ([`.github/workflows/bench.yml`](../.github/workflows/bench.yml)) around a script that also runs
 by hand ([`deploy/bench/bench.sh`](../deploy/bench/bench.sh)).
@@ -14,8 +16,9 @@ All parts run on one machine with `--network host` (no docker-proxy in the path)
   log, so it is never the bottleneck.
 - **Load generator**: [wrk](https://github.com/wg/wrk) (`--latency`), `GET /`, 64 connections by
   default, a 5 s warm-up and then a 20 s measured run per scenario.
-- **Gateway**: the nginx baseline, the Corvus image under test, Nginx Proxy Manager or Traefik,
-  one at a time on the same CPUs (the previous gateway's container is removed first). CPU% and
+- **Gateway**: the nginx baseline, the Corvus image under test, Nginx Proxy Manager, Traefik,
+  nginx with ModSecurity and the CRS, or OpenResty with the CrowdSec bouncer, one at a time on
+  the same CPUs (the previous gateway's container is removed first). CPU% and
   memory of the gateway container are sampled with `docker stats --no-stream` during the measured
   run (mean CPU%, peak memory). For Corvus this includes the control plane (which ingests the
   access log) and the embedded Valkey.
@@ -23,7 +26,9 @@ All parts run on one machine with `--network host` (no docker-proxy in the path)
   not measured.
 - **Access log**: on for every gateway. nginx writes a buffered log file, Corvus sends its records
   to the console, Nginx Proxy Manager writes its per-host log file, and Traefik, whose access log
-  is off by default, is configured to write a buffered log file (`bufferingSize: 100`).
+  is off by default, is configured to write a buffered log file (`bufferingSize: 100`). nginx
+  with ModSecurity and OpenResty with the CrowdSec bouncer write the same buffered log file as
+  the baseline.
 - **Validity**: a run in which more than 1 % of the responses are not 2xx/3xx is reported as
   skipped, not as a result.
 
@@ -43,8 +48,9 @@ number of gateway CPUs.
 | Scenario | What is measured |
 |---|---|
 | `nginx-baseline` | nginx 1.28 as a plain reverse proxy: keep-alive upstream pool, buffered access log, `worker_processes auto` |
-| `corvus-default` | A Corvus proxy host with default settings over HTTP (exploit patterns detect-only, access log to the console) |
+| `corvus-default` | A Corvus proxy host with default settings over HTTP (exploit patterns detect-only, access log to the console). Before the run, the attack request of the WAF activity check (below) must be answered 200 and logged as a detection |
 | `corvus-browser-headers` | The `corvus-default` host with the request headers a browser sends: 13 headers (User-Agent, Accept, `sec-ch-ua`, `Sec-Fetch-*`, Referer and others) and 4 cookies, one of them percent-encoded JSON. The other scenarios send only `Host` (wrk's default), while Corvus matches its exploit patterns against every header value and cookie. `nginx-baseline` is not repeated with these headers |
+| `corvus-block-exploits` | Another host with block exploits on and nothing else (no rules, lists, security headers or rate limit): the Corvus counterpart of `nginx-modsec-crs-block`. Before the run, the attack request of the WAF activity check (below) must be answered 403 |
 | `corvus-protected` | Another host with 30 block rules scoped to it that do not match the test traffic (path, query, header, User-Agent, referer, method, host, scheme, IP and country conditions; one IP list with 1,000 CIDRs), block exploits on, security headers `basic`, and a rate limit of 100,000 r/s (evaluated, never triggered) |
 | `corvus-https-keepalive` | The `corvus-default` host over HTTPS with an uploaded self-signed ECDSA P-256 certificate, keep-alive |
 | `corvus-https-newconn` | The same with `Connection: close`: one full TLS handshake per request (wrk does not resume sessions), so req/s = handshakes/s |
@@ -56,8 +62,93 @@ number of gateway CPUs.
 | `traefik-middlewares` | Another router with a `rateLimit` middleware (100,000 r/s, evaluated, never triggered) and a `headers` middleware that sets the four response headers of Corvus' `basic` set. Traefik has no built-in WAF, so this is its closest "with protection" setup and **not equivalent** to `corvus-protected`, which also evaluates 30 rules, a 1,000-CIDR list and the exploit patterns |
 | `traefik-https-keepalive` | The `traefik-default` router over HTTPS with the same self-signed ECDSA P-256 certificate file as Corvus, keep-alive. Compare with `corvus-https-keepalive` |
 | `traefik-https-newconn` | The same with `Connection: close`: one full TLS handshake per request. Compare with `corvus-https-newconn` |
+| `nginx-modsec-crs-detect` | nginx with [ModSecurity v3](https://github.com/owasp-modsecurity/ModSecurity) and the [OWASP CRS](https://coreruleset.org/) 4, paranoia level 1, `SecRuleEngine DetectionOnly` (inspects and logs, never blocks). Compare with `corvus-default`, whose exploit patterns are detect-only |
+| `nginx-modsec-crs-block` | The same with `SecRuleEngine On` (blocking, CRS anomaly scoring defaults: inbound threshold 5). Compare with `corvus-block-exploits` |
+| `nginx-crowdsec-bouncer` | OpenResty with the [CrowdSec](https://www.crowdsec.net/) Lua bouncer, which asks a local CrowdSec API about every client address (cached 1 s); the decision list is empty during the run. Compare with `corvus-default`, which also checks every request against its ban list |
 
 A scenario that cannot be prepared is reported as skipped with the reason.
+
+### How the WAF scenarios are set up
+
+The comparisons are by role, not by detection coverage: the CRS is a large generic rule set
+(about 640 rule ids across all paranoia levels in CRS 4.31.0, of which a paranoia level 1 run
+evaluates the PL1 subset, with request and response inspection; the script counts the rule ids
+in the running container and records the number), Corvus' exploit
+patterns are a smaller set aimed at common attack strings, and CrowdSec's bouncer only checks
+the client address against the decisions of its local API. Which scenario is compared with
+which:
+
+| WAF scenario | Corvus scenario | What both do on every request |
+|---|---|---|
+| `nginx-modsec-crs-detect` | `corvus-default` | Inspect the request for attacks and log matches, never block |
+| `nginx-modsec-crs-block` | `corvus-block-exploits` | Inspect the request for attacks and block a match with 403 |
+| `nginx-crowdsec-bouncer` | `corvus-default` | Check the client address against a ban list (empty in the run) |
+
+`corvus-protected` adds 30 rules, a 1,000-CIDR list, security headers and a rate limit on top of
+exploit blocking and has no single WAF counterpart.
+
+**Activity check.** A WAF that is not active would measure as a plain proxy, so no number is
+recorded for a WAF scenario unless the WAF has first been shown to act. Before the warm-up, one
+request with obvious attacks in the query string is sent
+(`/?id=1' OR '1'='1&q=<script>alert(1)</script>`, percent-encoded): in the blocking scenarios
+(`nginx-modsec-crs-block`, `corvus-block-exploits`) it must be answered 403; in
+`nginx-modsec-crs-detect` it must be answered 200 and its record in the ModSecurity audit log must
+contain the CRS anomaly rule 949110 ("Inbound Anomaly Score Exceeded"), which in blocking mode is
+also required. Its Corvus counterpart `corvus-default` must answer the same request 200 and
+its access log record (as the console's log view returns it) must carry an attack-pattern
+category. For the CrowdSec bouncer, which does not inspect payloads, a ban decision for the
+client address is added with `cscli`, must be enforced (403) and, after it is deleted, lifted
+again (200); the decision list must then be empty. If a check fails the scenario is skipped
+with the reason. The measured wrk traffic is the same plain `GET /` as in every other scenario.
+
+**nginx + ModSecurity + CRS.** The CRS project's image
+[`owasp/modsecurity-crs`](https://hub.docker.com/r/owasp/modsecurity-crs) (the Debian-based
+`nginx` variant, pinned by digest: nginx 1.30, ModSecurity 3.0.18 with ModSecurity-nginx 1.0.5,
+CRS 4.31.0; the versions are read from the running container and printed in the scenario
+details). The ModSecurity and CRS configuration is the one the image's entrypoint generates from
+its defaults: paranoia level 1, anomaly scoring with an inbound threshold of 5, request and
+response body inspection on, audit log of relevant transactions (and of every transaction that
+matched a rule) as JSON on stdout. Only `SecRuleEngine` is set per scenario. The image's own
+nginx server template is not used, because it proxies with `Connection: close` (no keep-alive
+pool to the backend) and adds CORS headers; nginx runs with the baseline's configuration
+(keep-alive upstream, buffered access log), `worker_processes` set to the number of gateway
+CPUs, plus `modsecurity on` with the rules file generated by the entrypoint. Requests are sent
+with a host name (`bench-modsec.test`) because CRS rule 920350 flags a numeric IP address in the
+`Host` header; before the run, ten plain requests sent like wrk's (`Host` only, no `User-Agent`
+or `Accept`) must not add any audit log record, and after the run the audit log must still have
+the same number of records as before the warm-up, so the measured traffic matches no rule (a
+record per request would measure audit logging rather than inspection). The paranoia level is
+checked in the generated `crs-setup.conf`: blocking level 1, detection level unset or 1. Note that the baseline is nginx 1.28 and this image ships
+nginx 1.30.
+
+**OpenResty + CrowdSec bouncer.** CrowdSec's
+[`crowdsecurity/openresty`](https://hub.docker.com/r/crowdsecurity/openresty) image (OpenResty
+1.31.9.1 with the Lua bouncer 1.2.5) and a
+[`crowdsecurity/crowdsec`](https://hub.docker.com/r/crowdsecurity/crowdsec) 1.8.3 container that
+runs the local API only (`DISABLE_AGENT`, `DISABLE_ONLINE_API`: no log processing, no Central API,
+no account, no blocklists downloaded), both pinned by digest. The bouncer keeps the
+configuration shipped in the image, `MODE=live` (a request from an address that is not in the
+bouncer's cache asks the local API) with `CACHE_EXPIRATION=1` (seconds); only the API URL and key
+are set. OpenResty runs with the baseline's configuration plus the image's
+`crowdsec_openresty.conf`. The local API listens on 127.0.0.1:18090 and runs on the gateway CPUs
+as well and is part of the setup, so the CPU and memory columns are the sums of the OpenResty
+and local API containers (sampled together in each `docker stats` call); the scenario details
+list the split per container. Because the cache entry
+for the single client address expires every second, one request per worker and second waits for
+the local API, which shows in p99.
+
+**Not included: Traefik with Coraza.** The maintained way to run the
+[Coraza](https://coraza.io/) WAF with the CRS in Traefik Proxy (not Traefik Hub) is the http-wasm
+plugin [`jcchavezs/coraza-http-wasm-traefik`](https://github.com/jcchavezs/coraza-http-wasm-traefik).
+Its latest release, v0.3.0 (October 2024; the project calls itself "still in early stages"),
+bundles Coraza 3.2.1 and CRS 4.0.0. It was tried as a local plugin (release archive with a
+verified checksum, no download from plugins.traefik.io) on Traefik 3.8.3 with the CRS at
+paranoia level 1: single requests worked (403 for the attack request in blocking mode, CRS
+matches logged in detection mode), but under the benchmark's 64 connections Traefik's memory
+grew past 13 GB within seconds (every concurrent request gets its own WebAssembly instance
+with its own copy of the rule set), it completed 3 requests in 10 s and was then killed by the
+kernel's OOM killer. A number from that setup would describe the plugin's instance pool, not a
+WAF, so the two Traefik + Coraza scenarios are left out until a release handles concurrency.
 
 ### How Traefik is set up
 
@@ -119,7 +210,8 @@ corrected:
   otherwise. Tuning any of them (worker counts, buffers, log settings, Go garbage collector
   settings) changes the result; the benchmark does not try to find each product's best case.
 - The versions are fixed in the script by image digest (nginx 1.28, Nginx Proxy Manager 2.17.0,
-  Traefik 3.8.3) and recorded in `bench-results.json`. Results apply to these versions.
+  Traefik 3.8.3, `owasp/modsecurity-crs` 4.31.0, CrowdSec 1.8.3 and its OpenResty bouncer image
+  1.2.5) and recorded in `bench-results.json`. Results apply to these versions.
 - The comparison covers throughput, latency and memory of the request path only. It says nothing
   about features: Traefik's service discovery and Corvus' rules, bans and console are not part
   of what is measured.
@@ -164,6 +256,8 @@ After a complete run on `main`:
 2. Replace the tables in `README.md` ("Performance") and in
    `website/en/reference/performance.md` and `website/ko/reference/performance.md` with
    `docs-table.md` (translate the scenario labels for the Korean page), with the date of the run.
+   When the table has WAF rows, `docs-table.md` carries a line under it saying that they compare
+   by role, not detection coverage; keep that line with the table.
    Use the numbers of one run for all rows; do not mix rows from different runs.
 3. Write statements that compare products only from rows of that run.
 
@@ -175,16 +269,19 @@ docker build -f deploy/Dockerfile -t corvus:bench .
 CORVUS_IMAGE=corvus:bench DURATION=20s CONNECTIONS=64 deploy/bench/bench.sh
 ```
 
-Ports 80, 81, 443, 9443, 9180, 9181, 6390, 18080, 18081, 18082 and 18443 must be free.
-`SCENARIOS="corvus-default corvus-protected"` runs a subset. On a machine where these ports are
+Ports 80, 81, 443, 9443, 9180, 9181, 6390, 6092, 18080, 18081, 18082, 18083, 18084, 18090 and 18443
+must be free.
+`SCENARIOS="corvus-default corvus-protected"` runs a subset, for example
+`SCENARIOS="nginx-baseline corvus-default corvus-block-exploits nginx-modsec-crs-detect nginx-modsec-crs-block nginx-crowdsec-bouncer"`
+for the WAF comparison. On a machine where these ports are
 taken, run the script inside a privileged `docker:dind` container, which has its own network
 namespace.
 
 ## Latest results
 
-Measured in November 2026, before the Traefik scenarios existed: the Traefik rows are added by
-the next run of the workflow (see "Publishing the results"), and no Traefik number is published
-until then.
+Measured in November 2026, before the Traefik, WAF (ModSecurity + CRS, CrowdSec) and
+`corvus-block-exploits` scenarios existed: those rows are added by the next run of the workflow
+(see "Publishing the results"), and none of their numbers is published until then.
 
 GitHub-hosted `ubuntu-24.04` runner (4 vCPU AMD EPYC 9V45, kernel 7.0 Azure), commit `e3442cb`
 (Corvus 1.5.0 code), 64 connections, 20 s per scenario after a 5 s warm-up, `GET /` with a 3-byte
