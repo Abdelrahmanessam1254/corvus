@@ -88,6 +88,7 @@ control plane (`CORVUS_API`, default `https://localhost:9443`).
 | Go (`go`) | `gofmt -l control tools` (must print nothing), `go vet ./...`, `go test -race ./...` |
 | Go coverage | `go test -race -coverpkg=./... -coverprofile=cover.out ./...` then `go tool cover -func=cover.out`: the total for all Go code (control plane and tools/) must stay at 80% or more |
 | Console (`web`) | `npm --prefix web run lint` (ESLint: lint rules and formatting; `npm --prefix web run format` fixes formatting), `npm --prefix web test` (unit tests), then `npm --prefix web run build`: TypeScript strict mode, fails on type errors |
+| Console end-to-end (`console-e2e`) | `web/e2e/run.sh` with `COVERAGE_MIN=80`, as CI runs it: Playwright, axe-core and statement coverage of `web/src`. See below |
 | Lua (`lua`) | `gateway/test/run.sh`, and every module must compile: `luajit -bl gateway/lua/corvus/<file>.lua > /dev/null`. Style: `luacheck gateway` and `stylua --check gateway` (`stylua gateway` reformats) |
 | Integration (`integration`) | see below |
 
@@ -101,6 +102,31 @@ test in a small pure function under `web/src/lib/` (see `alertHistory.ts`), and 
 
 The Lua tests cover the pure helpers with a stubbed `ngx` (`gateway/test/stub.lua`), so plain
 LuaJIT is enough; no OpenResty needed.
+
+### Console end-to-end checks
+
+Playwright drives the real admin console served by a real `corvus-control` and runs the same
+accessibility and keyboard checks as CI. Commands, from the repository root:
+
+```sh
+npm --prefix web ci                                                   # the console, once per checkout
+(cd web/e2e && npm ci && npx playwright install --with-deps chromium) # the test tools and Chromium, once
+web/e2e/run.sh                                                        # every spec, then the coverage table
+COVERAGE_MIN=80 web/e2e/run.sh                                        # the same, failing below 80% statements (CI)
+web/e2e/run.sh 20-proxy-hosts                                         # one spec file, no coverage gate
+```
+
+`run.sh` runs `npm ci` itself when `node_modules` is missing, but the Chromium install needs the
+`web/e2e` dependencies first, so do that step before a fresh checkout's first run. A single spec file
+covers only part of `web/src`, so the 80% gate is meaningful only for the full run.
+
+`run.sh` leaves an instrumented console in `control/internal/webui/dist`. Before you build a binary
+for real use, run `npm --prefix web run build` from the repository root again.
+
+Traces of failed tests are in `web/e2e/.tmp/results/<test>/trace.zip` (open one with
+`npx playwright show-trace` from `web/e2e`). The coverage report is `web/e2e/coverage/index.html`, and
+its summary is `web/e2e/coverage/coverage-summary.json`. CI uploads both as the `console-e2e` artifact.
+Details of the checks are in [`web/e2e/README.md`](https://github.com/corvus-gateway/corvus/blob/main/web/e2e/README.md).
 
 ### Full image and integration checks
 

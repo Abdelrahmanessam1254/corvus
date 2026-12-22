@@ -7,13 +7,13 @@
 # starts it (console only, no gateway, a throw-away data folder under web/e2e/.tmp), runs the
 # Playwright specs and prints statement coverage of web/src.
 #
-# Needs: Node.js 22+, Go (the version in go.mod), and the Playwright browser
-# (`npx playwright install --with-deps chromium` in this directory, once).
+# Needs: Node.js 22.18+ (the engines field of web/package.json), Go (the version in go.mod),
+# and the Playwright browser (`npx playwright install --with-deps chromium` in this directory, once).
 #
 # COVERAGE_MIN=<percent> fails the run when statement coverage is lower.
 #
 # Note: this leaves an instrumented console in control/internal/webui/dist. Run
-# `npm --prefix web run build` before building a binary for real use.
+# `npm --prefix web run build` from the repository root before building a binary for real use.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 web=$(dirname "$here")

@@ -88,6 +88,7 @@ CORVUS_GATEWAY=0 CORVUS_ADMIN_TLS=0 CORVUS_DATA_DIR=./tmp bin/corvus-control   #
 | Go(`go`) | `gofmt -l control tools`(아무것도 출력되지 않아야 함), `go vet ./...`, `go test -race ./...` |
 | Go 커버리지 | `go test -race -coverpkg=./... -coverprofile=cover.out ./...` 후 `go tool cover -func=cover.out`. 모든 Go 코드(컨트롤 플레인과 tools/)의 합계는 80% 이상을 유지해야 합니다 |
 | 콘솔(`web`) | `npm --prefix web run lint`(ESLint: 린트 규칙과 서식. `npm --prefix web run format`으로 서식 정리), `npm --prefix web test`(단위 테스트) 후 `npm --prefix web run build`. TypeScript strict 모드라 타입 오류가 있으면 실패합니다 |
+| 콘솔 종단 간 검사(`console-e2e`) | `web/e2e/run.sh`를 CI와 같이 `COVERAGE_MIN=80`으로 실행: Playwright, axe-core, `web/src`의 구문 커버리지. 아래 참고 |
 | Lua(`lua`) | `gateway/test/run.sh`. 모든 모듈은 컴파일되어야 합니다: `luajit -bl gateway/lua/corvus/<파일>.lua > /dev/null`. 스타일: `luacheck gateway`, `stylua --check gateway`(`stylua gateway`로 정리) |
 | 통합(`integration`) | 아래 참고 |
 
@@ -101,6 +102,31 @@ Go 테스트는 콘솔 빌드 디렉터리가 있어야 합니다. 콘솔을 빌
 
 Lua 테스트는 `ngx`를 흉내 낸 스텁(`gateway/test/stub.lua`)으로 순수 함수만 검사하므로 LuaJIT만
 있으면 됩니다. OpenResty는 필요 없습니다.
+
+### 콘솔 종단 간 검사
+
+Playwright가 실제 `corvus-control`이 제공하는 관리 콘솔을 구동하며, CI와 같은 접근성 및 키보드 검사를
+수행합니다. 저장소 루트에서 다음 명령을 실행합니다:
+
+```sh
+npm --prefix web ci                                                   # 콘솔, 체크아웃당 한 번
+(cd web/e2e && npm ci && npx playwright install --with-deps chromium) # 테스트 도구와 Chromium, 한 번
+web/e2e/run.sh                                                        # 모든 스펙, 그다음 커버리지 표
+COVERAGE_MIN=80 web/e2e/run.sh                                        # 같은 실행, 구문 커버리지가 80% 미만이면 실패(CI)
+web/e2e/run.sh 20-proxy-hosts                                         # 스펙 파일 하나, 커버리지 기준 없음
+```
+
+`run.sh`는 `node_modules`가 없으면 `npm ci`를 직접 실행하지만, Chromium 설치에는 `web/e2e`의 의존성이
+먼저 필요하므로 새로 받은 체크아웃에서는 첫 실행 전에 그 단계를 먼저 하세요. 스펙 파일 하나는
+`web/src`의 일부만 검사하므로 80% 기준은 전체 실행에서만 의미가 있습니다.
+
+`run.sh`는 `control/internal/webui/dist`에 계측된 콘솔을 남깁니다. 실제로 쓸 바이너리를 빌드하기 전에
+저장소 루트에서 `npm --prefix web run build`를 다시 실행하세요.
+
+실패한 테스트의 트레이스는 `web/e2e/.tmp/results/<테스트>/trace.zip`에 있습니다(`web/e2e`에서
+`npx playwright show-trace`로 엽니다). 커버리지 보고서는 `web/e2e/coverage/index.html`이고, 요약은
+`web/e2e/coverage/coverage-summary.json`입니다. CI는 두 가지를 `console-e2e` 아티팩트로 올립니다.
+검사의 세부 내용은 [`web/e2e/README.md`](https://github.com/corvus-gateway/corvus/blob/main/web/e2e/README.md)에 있습니다.
 
 ### 전체 이미지와 통합 검사
 
