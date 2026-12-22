@@ -46,7 +46,7 @@ DURATION=${DURATION:-20s}
 WARMUP=${WARMUP:-5s}
 CONNECTIONS=${CONNECTIONS:-64}
 OUT_DIR=${OUT_DIR:-./bench-out}
-ALL_SCENARIOS="nginx-baseline corvus-default corvus-protected corvus-https-keepalive corvus-https-newconn corvus-queue corvus-challenge-pass npm-default npm-block-exploits traefik-default traefik-middlewares traefik-https-keepalive traefik-https-newconn"
+ALL_SCENARIOS="nginx-baseline corvus-default corvus-browser-headers corvus-protected corvus-https-keepalive corvus-https-newconn corvus-queue corvus-challenge-pass npm-default npm-block-exploits traefik-default traefik-middlewares traefik-https-keepalive traefik-https-newconn"
 SCENARIOS=${SCENARIOS:-$ALL_SCENARIOS}
 # Commas are accepted as separators; an unknown name or an empty list is an error, not an empty
 # (and successful) run.
@@ -474,6 +474,26 @@ s_default() {
   run_wrk corvus-default "$C_CORVUS" "defaults (detect-only exploit patterns, access log)" "http://$H_PLAIN/"
 }
 
+# The corvus-default host with the request headers of a browser (wrk alone sends only Host):
+# the exploit-pattern signatures are matched against every header value and cookie.
+s_browser_headers() {
+  run_wrk corvus-browser-headers "$C_CORVUS" "corvus-default host, 13 browser request headers (with Host) and 4 cookies, one percent-encoded JSON" \
+    -H "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36" \
+    -H "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8" \
+    -H "Accept-Language: ko-KR,ko;q=0.9,en-US;q=0.8,en;q=0.7" \
+    -H "Accept-Encoding: gzip, deflate, br, zstd" \
+    -H 'sec-ch-ua: "Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"' \
+    -H "sec-ch-ua-mobile: ?0" \
+    -H 'sec-ch-ua-platform: "Windows"' \
+    -H "Sec-Fetch-Dest: document" \
+    -H "Sec-Fetch-Mode: navigate" \
+    -H "Sec-Fetch-Site: same-origin" \
+    -H "Upgrade-Insecure-Requests: 1" \
+    -H "Referer: http://$H_PLAIN/articles/2026/12/index.html?page=2" \
+    -H "Cookie: _ga=GA1.1.1234567890.1734567890; _ga_ABC123=GS1.1.1734567890.3.1.1734567999.0.0.0; session=4f9c1e2a7b3d4c5e8f6a9b0c1d2e3f4a; prefs=%7B%22lang%22%3A%22ko%22%2C%22theme%22%3A%22dark%22%7D" \
+    "http://$H_PLAIN/"
+}
+
 s_protected() {
   log "corvus-protected: IP list (1000 CIDRs), rate limit, host"
   local body list rl host n=0
@@ -613,7 +633,7 @@ s_challenge() {
     -H "$ua" -H "Cookie: $pass" "http://$H_CHAL/"
 }
 
-CORVUS_SCENARIOS="corvus-default corvus-protected corvus-https-keepalive corvus-https-newconn corvus-queue corvus-challenge-pass"
+CORVUS_SCENARIOS="corvus-default corvus-browser-headers corvus-protected corvus-https-keepalive corvus-https-newconn corvus-queue corvus-challenge-pass"
 need_corvus=""
 for s in $CORVUS_SCENARIOS; do want "$s" && need_corvus=1; done
 if [ -n "$need_corvus" ]; then
@@ -627,6 +647,7 @@ if [ -n "$need_corvus" ]; then
   if [ -e "$WORK/corvus_ready" ]; then
     log "Corvus $CORVUS_VERSION ($CORVUS_WORKERS OpenResty workers)"
     scenario corvus-default s_default
+    scenario corvus-browser-headers s_browser_headers
     scenario corvus-protected s_protected
     scenario corvus-https-keepalive s_https_keepalive
     scenario corvus-https-newconn s_https_newconn
@@ -953,6 +974,7 @@ tr_v = ".".join(env["traefik_version"].split(".")[:2]) or "?"
 labels = {
     "nginx-baseline": "nginx 1.28 reverse proxy (baseline)",
     "corvus-default": "Corvus, default host",
+    "corvus-browser-headers": "Corvus, default host, browser request headers and cookies",
     "corvus-protected": "Corvus, 30 rules + 1,000-CIDR list + exploit blocking + headers + rate limit",
     "corvus-https-keepalive": "Corvus, HTTPS (ECDSA P-256), keep-alive",
     "corvus-https-newconn": "Corvus, HTTPS, new TLS handshake per request",

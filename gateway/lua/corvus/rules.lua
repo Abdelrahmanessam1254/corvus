@@ -299,13 +299,16 @@ end
 -- body budget is charged with the size the gateway will read. A body of unannounced
 -- length (chunked, HTTP/2 without Content-Length: also every HTTP/2 GET) needs room in
 -- the budget and is charged with the size read afterwards (body_settle).
+-- A request without a body to read (cost 0: most requests) spends nothing whoever sends
+-- it, so neither the exemptions nor the client key are looked up for it.
 local function body_budget(ctx, host)
   local ok = ctx.__body_ok
   if ok == nil then
-    if budget_exempt() then
+    local cost = limiter.body_cost(host.body_max)
+    if cost == 0 or budget_exempt() then
       ok = true
     else
-      local cost, client = limiter.body_cost(host.body_max), ipkey.client(ngx.var.remote_addr)
+      local client = ipkey.client(ngx.var.remote_addr)
       if cost == nil then
         ok = limiter.room(ngx.shared.corvus_lim, limiter.BODY, client, ngx.now())
         if ok then ctx.__body_settle = client end

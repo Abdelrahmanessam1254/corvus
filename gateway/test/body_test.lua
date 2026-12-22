@@ -678,4 +678,109 @@ eq(body.inspect_headers({ first = true }), "header:second", "skipped signature i
 eq(body.inspect_headers({ first = true, second = true }), nil, "all signatures skipped in headers")
 body.set_signatures({ { id = "marker", pattern = "EVIL" } })
 
+-- ---------------------------------------------------------------- header gate
+-- Signatures without a known gate (all of the above): headers always matched in full.
+eq(body._has_header_gate(), false, "no gate for unknown signatures")
+-- The built-in signatures and those of the default rule bundle have a gate (a bundle
+-- update that changes a pattern needs a gate for it in HEADER_GATES, or loses it).
+local f = assert(io.open("control/internal/sigs/default.json", "rb"))
+local bundle = json_decode(f:read("*a"), 100)
+f:close()
+body.set_signatures(bundle.signatures)
+eq(body._has_header_gate(), true, "gate for the default rule bundle")
+-- The gate is one PCRE alternation matched with "joi": the stand-in reads its
+-- alternatives (literals, escaped, and [oc]:\d+:") case-insensitively.
+-- sig_calls counts the signature calls (any other options).
+local signature_find = ngx.re.find
+local sig_calls = 0
+ngx.re.find = function(s, p, o)
+  if o ~= "joi" then
+    sig_calls = sig_calls + 1
+    return signature_find(s, p, o)
+  end
+  local l = s:lower()
+  for alt in (p .. "|"):gmatch("(.-)|") do
+    local hit
+    if alt == [=[[oc]:\d+:"]=] then
+      hit = l:find('[oc]:%d+:"')
+    else
+      alt = alt:gsub("\\x(%x%x)", function(h) return string.char(tonumber(h, 16)) end):gsub("\\(.)", "%1")
+      hit = l:find(alt:lower(), 1, true)
+    end
+    if hit then return hit, hit end
+  end
+  return nil
+end
+package.loaded["corvus.body"] = nil
+local fresh = require("corvus.body")
+eq(fresh._has_header_gate(), true, "gate for the built-in signatures")
+local open = fresh._header_gate_open
+for _, s in ipairs({
+  "User-Agent: Mozilla/5.0 (X11; Linux x86_64)\r\nAccept: */*\r\nCookie: __Secure-sid=abc; _ga=GA1.1.2\r\n\r\n",
+  'sec-ch-ua: "Chromium";v="131", "Not_A Brand";v="24"\r\nCookie: pref=%7B%22lang%22%3A%22ko%22%7D\r\n',
+  "Cookie: a=100%; b=%zz; c=%%41\r\n",
+  "",
+}) do
+  eq(open(s), false, "gate closed: " .. s)
+end
+for _, s in ipairs({
+  "User-Agent: ${jndi:ldap://x}\r\n",
+  "X-Api-Version: %24%7Bjndi:ldap://x%7D\r\n",
+  "Cookie: a=%2524%257Bjndi\r\n",
+  "Referer: x$y\r\n",
+  "Cookie: __PROTO__=1\r\n",
+  "X: a.Constructor.prototype\r\n",
+  'Cookie: s=O:8:"stdClass":0:{}\r\n',
+  "Cookie: s=o%3A8%3A%22x%22\r\n",
+  "X: Monolog\\Handler\\x\r\n",
+  "Cookie: __class=1\r\n",
+  "Cookie: PHP_SESSION_UPLOAD_PROGRESS=1\r\n",
+  "Cookie: rO0ABXNyABFqYXZh\r\n",
+  "X: \172\237\0\5\r\n",
+  "Cookie: x=%25%37%32O0ABxxxxxxxxx\r\n",
+  "Next-Action: RESOLVED_MODEL\r\n",
+}) do
+  eq(open(s), true, "gate open: " .. s)
+end
+-- HTTP/2 (no raw header): the header values joined; HTTP/1 with the raw header block.
+-- Whether the signatures ran is read from sig_calls: on HTTP/2 the headers are read
+-- for the gate either way.
+fresh.set_signatures(bundle.signatures)
+local walked
+ngx.req.get_headers = function()
+  walked = true
+  return HDR
+end
+HDR = { ["user-agent"] = "Mozilla/5.0", cookie = { "a=1", "b=2" } }
+REQ.version = 2
+sig_calls = 0
+eq(fresh.inspect_headers(), nil, "HTTP/2: ordinary headers")
+eq(sig_calls, 0, "HTTP/2: gate closed, signatures not run")
+HDR = { ["user-agent"] = "Mozilla/5.0", cookie = { "a=1", "b=%2524%257Bjndi:x%257D" } }
+sig_calls = 0
+fresh.inspect_headers()
+eq(sig_calls, #bundle.signatures, "HTTP/2: gate open (double-encoded cookie), every signature run")
+HDR = { ["user-agent"] = "Mozilla ${jndi:x}" }
+sig_calls = 0
+fresh.inspect_headers()
+eq(sig_calls, #bundle.signatures, "HTTP/2: gate open, every signature run")
+REQ.version = 1.1
+walked, sig_calls = false, 0
+ngx.req.raw_header = function() return "User-Agent: Mozilla/5.0\r\nCookie: a=1\r\n\r\n" end
+eq(fresh.inspect_headers(), nil, "HTTP/1: gate closed")
+eq(walked, false, "HTTP/1: gate closed, headers not read")
+eq(sig_calls, 0, "HTTP/1: gate closed, signatures not run")
+ngx.req.raw_header = function() return "User-Agent: Mozilla ${jndi:x}\r\n\r\n" end
+fresh.inspect_headers()
+eq(walked, true, "HTTP/1: gate open, headers walked")
+eq(sig_calls, #bundle.signatures, "HTTP/1: gate open, every signature run")
+ngx.req.raw_header = function() error("no raw header") end
+walked, sig_calls = false, 0
+fresh.inspect_headers()
+eq(walked, true, "HTTP/1 without a raw header: headers walked")
+eq(sig_calls, #bundle.signatures, "HTTP/1 without a raw header: header values gated, signatures run")
+ngx.req.raw_header = nil
+ngx.re.find = signature_find
+package.loaded["corvus.body"] = body
+
 T.done("body_test")

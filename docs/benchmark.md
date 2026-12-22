@@ -44,6 +44,7 @@ number of gateway CPUs.
 |---|---|
 | `nginx-baseline` | nginx 1.28 as a plain reverse proxy: keep-alive upstream pool, buffered access log, `worker_processes auto` |
 | `corvus-default` | A Corvus proxy host with default settings over HTTP (exploit patterns detect-only, access log to the console) |
+| `corvus-browser-headers` | The `corvus-default` host with the request headers a browser sends: 13 headers (User-Agent, Accept, `sec-ch-ua`, `Sec-Fetch-*`, Referer and others) and 4 cookies, one of them percent-encoded JSON. The other scenarios send only `Host` (wrk's default), while Corvus matches its exploit patterns against every header value and cookie. `nginx-baseline` is not repeated with these headers |
 | `corvus-protected` | Another host with 30 block rules scoped to it that do not match the test traffic (path, query, header, User-Agent, referer, method, host, scheme, IP and country conditions; one IP list with 1,000 CIDRs), block exploits on, security headers `basic`, and a rate limit of 100,000 r/s (evaluated, never triggered) |
 | `corvus-https-keepalive` | The `corvus-default` host over HTTPS with an uploaded self-signed ECDSA P-256 certificate, keep-alive |
 | `corvus-https-newconn` | The same with `Connection: close`: one full TLS handshake per request (wrk does not resume sessions), so req/s = handshakes/s |

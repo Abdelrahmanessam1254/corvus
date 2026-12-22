@@ -94,6 +94,66 @@ local SIGNATURES = {
   { "java-deser", [=[(?:^|[^A-Za-z0-9+/])rO0AB[A-Za-z0-9+/]{8}|\xac\xed\x00\x05]=], "jom" },
 }
 
+-- Header gates (see inspect_headers): for a signature (pattern and options, exactly as
+-- above or in the default rule bundle), PCRE alternatives that find, in any text the
+-- signature matches a line of, a string every match of the signature holds. They are
+-- matched case-insensitively (a superset for the signatures that are not), in one
+-- alternation: one PCRE call per text instead of eight, and no anchors or repetition
+-- that could backtrack. A signature list with a pattern not listed here (a rule bundle
+-- that changed it) has no gate: its headers are always matched in full.
+local HEADER_GATES = {}
+for _, g in ipairs({
+  {
+    [=[\$@?\d*:(?:__proto__|constructor|prototype)(?::|$)|^resolved_model$|^\$@\d+$]=],
+    "joim",
+    { [=[\$]=], "resolved_model" },
+  },
+  {
+    [=[^__proto__$|__proto__(?:\]|\.|\[)|constructor(?:\]?\[|\.)prototype]=],
+    "joim",
+    { "__proto__", "constructor" },
+  },
+  { [=[(?:^|[^a-z0-9_])[oc]:\d+:"[a-z_\\][a-z0-9_\\]*":\d+:\{]=], "joim", { [=[[oc]:\d+:"]=] } },
+  {
+    [=[(?:illuminate|monolog|guzzlehttp|symfony|laminas|doctrine|phpggc)\\+[a-z]+\\+[a-z]]=],
+    "joim",
+    { [=[\\]=] },
+  },
+  { [=[^__class$]=], "joim", { "__class" } },
+  { [=[^php_session_upload_progress$]=], "joim", { "php_session_upload_progress" } },
+  {
+    [=[\$\{(?:jndi|lower:|upper:|env:|sys:|java:|ctx:|main:|date:|k8s:|docker:|base64:|::-|\$\{)|\$\{[^}${\s\x60'"]{1,32}\$\{]=],
+    "joim",
+    { [=[\$\{]=] },
+  },
+  {
+    [=[(?:^|[^A-Za-z0-9+/])rO0AB[A-Za-z0-9+/]{8}|\xac\xed\x00\x05]=],
+    "jom",
+    { "rO0AB", [=[\xac\xed\x00\x05]=] },
+  },
+}) do
+  HEADER_GATES[g[1] .. "\0" .. g[2]] = g[3]
+end
+
+-- header_gate(list): the gate of a signature list (one alternation of the alternatives
+-- of its signatures, each once), or nil when a signature has none.
+local function header_gate(list)
+  local out, seen = {}, {}
+  for _, s in ipairs(list) do
+    local g = HEADER_GATES[s[2] .. "\0" .. s[3]]
+    if not g then return nil end
+    for _, alt in ipairs(g) do
+      if not seen[alt] then
+        seen[alt] = true
+        out[#out + 1] = alt
+      end
+    end
+  end
+  return concat(out, "|")
+end
+
+local HEADER_GATE = header_gate(SIGNATURES)
+
 -- ------------------------------------------------------------------ read
 
 -- may_have_body: HTTP/1 announces a body with Content-Length or Transfer-Encoding. HTTP/2
@@ -111,8 +171,8 @@ end
 -- bodies stream to the backend (proxy_request_buffering off), and reading it here would
 -- hold large uploads back until they are complete. A body without a Content-Length is
 -- read by nginx anyway: its first max bytes are inspected.
-local function read_raw(max)
-  if not may_have_body() then return "", false end
+local function read_raw(max, has_body)
+  if not has_body then return "", false end
   local cl = tonumber(ngx.var.content_length)
   if cl and cl > max then return nil, "too_large" end
   ngx.req.read_body()
@@ -784,17 +844,26 @@ function _M.text(max)
     if ctx.corvus_body_text == false then return nil, ctx.corvus_body_err end
     return ctx.corvus_body_text, nil, ctx.corvus_body_meta
   end
-  local enc = ngx.var.http_content_encoding
-  if may_have_body() and enc and enc ~= "" and lower(enc) ~= "identity" then
-    ctx.corvus_body_text, ctx.corvus_body_err = false, "encoded"
-    return nil, "encoded"
+  local has_body = may_have_body()
+  if has_body then
+    local enc = ngx.var.http_content_encoding
+    if enc and enc ~= "" and lower(enc) ~= "identity" then
+      ctx.corvus_body_text, ctx.corvus_body_err = false, "encoded"
+      return nil, "encoded"
+    end
   end
-  local raw, x = read_raw(max)
+  local raw, x = read_raw(max, has_body)
   if not raw then
     ctx.corvus_body_text, ctx.corvus_body_err = false, x
     return nil, x
   end
-  local text, meta = normalise(raw, ngx.var.content_type, x)
+  -- nothing to normalise (no body: most requests)
+  local text, meta
+  if raw == "" and not x then
+    text, meta = "", {}
+  else
+    text, meta = normalise(raw, ngx.var.content_type, x)
+  end
   ctx.corvus_body_text, ctx.corvus_body_meta = text, meta
   return text, nil, meta
 end
@@ -892,9 +961,9 @@ local function decoded(acc, v)
   end
 end
 
-local function header_items()
+local function header_items(h)
   local acc = {}
-  local h = ngx.req.get_headers(0, true)
+  h = h or ngx.req.get_headers(0, true)
   for name, vs in pairs(h or {}) do
     if type(vs) ~= "table" then vs = { vs } end
     local cookie = lower(name) == "cookie"
@@ -922,8 +991,65 @@ end
 -- signature (Log4Shell payloads are usually sent in the User-Agent, Referer or
 -- X-Forwarded-For; serialized objects in cookies), "regex-error" when a signature could
 -- not be evaluated, or nil. skip: as for inspect.
+--
+-- Most requests carry nothing any signature could match, and building the header items
+-- costs more than the rest of the rewrite phase. So the headers are first tested as one
+-- string (HTTP/1: the raw header block; HTTP/2 and HTTP/3: the header values joined)
+-- against the gate of the signature list (see HEADER_GATES): only when it passes are the
+-- items built and the signatures matched. Every item (a header value, a cookie name or
+-- value, trimmed) is a substring of that string, bounded by characters that are neither
+-- "%" nor hex digits (":", white space, CR, LF, ";", "="). ngx.unescape_uri decodes each
+-- "%XX" in place and keeps everything else, so the string decoded once (twice) holds the
+-- items decoded once (twice) as substrings too. A gate literal found in an item is
+-- therefore found in one of the three forms of the string.
+
+-- gate_open: whether the gate finds its string in s (or could not be evaluated).
+local function gate_open(gate, s)
+  local from, _, err = re_find(s, gate, "joi")
+  return from ~= nil or err ~= nil
+end
+
+local function header_gate_open(gate, s)
+  if gate_open(gate, s) then return true end
+  if not find(s, "%", 1, true) then return false end
+  s = unescape(s)
+  if gate_open(gate, s) then return true end
+  if not find(s, "%", 1, true) then return false end
+  return gate_open(gate, unescape(s))
+end
+_M._header_gate_open = function(s) return HEADER_GATE == nil or header_gate_open(HEADER_GATE, s) end -- tests
+
+-- header_string: the request headers as one string for the gate (and the header table,
+-- when it had to be read for that).
+local function header_string()
+  local v = ngx.req.http_version()
+  if v == 1.1 or v == 1.0 then
+    local ok, raw = pcall(ngx.req.raw_header, true)
+    if ok and type(raw) == "string" then return raw end
+  end
+  local h = ngx.req.get_headers(0, true)
+  local out = {}
+  for _, vs in pairs(h or {}) do
+    if type(vs) == "table" then
+      for _, x in ipairs(vs) do
+        if type(x) == "string" then out[#out + 1] = x end
+      end
+    elseif type(vs) == "string" then
+      out[#out + 1] = vs
+    end
+  end
+  return concat(out, "\n"), h
+end
+
 function _M.inspect_headers(skip)
-  local text = header_items()
+  local h
+  local gate = HEADER_GATE
+  if gate then
+    local s
+    s, h = header_string()
+    if not header_gate_open(gate, s) then return nil end
+  end
+  local text = header_items(h)
   if text == "" then return nil end
   local id, rerr = match(text, nil, skip)
   if id then return "header:" .. id end
@@ -949,8 +1075,14 @@ function _M.set_signatures(list)
       end
     end
   end
-  if #out > 0 then SIGNATURES = out end
+  if #out > 0 then
+    SIGNATURES = out
+    HEADER_GATE = header_gate(out)
+  end
 end
+
+-- Exposed for tests: whether the signature list has a header gate.
+function _M._has_header_gate() return HEADER_GATE ~= nil end
 
 -- Exposed for tests.
 _M._normalise = normalise
