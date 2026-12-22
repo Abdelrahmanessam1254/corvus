@@ -34,7 +34,7 @@ const cacheFor = time.Second
 // Handler answers /healthz and /readyz.
 type Handler struct {
 	// Gateway reports whether the gateway process runs; nil when this node runs no
-	// gateway (CORVUS_GATEWAY=off), and readiness then only needs the database.
+	// gateway (CORVUS_GATEWAY=false), and readiness then only needs the database.
 	Gateway func() bool
 	// ProbeURL is the gateway's own health check (the status port's /healthz); "" = none.
 	ProbeURL string

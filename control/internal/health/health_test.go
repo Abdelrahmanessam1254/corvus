@@ -130,7 +130,7 @@ func TestReadinessWords(t *testing.T) {
 	}
 }
 
-// Without a gateway (CORVUS_GATEWAY=off) only the database counts.
+// Without a gateway (CORVUS_GATEWAY=false) only the database counts.
 func TestReadinessWithoutGateway(t *testing.T) {
 	f, h := newFake(t)
 	h.Gateway, h.ProbeURL = nil, ""
