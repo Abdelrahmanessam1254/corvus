@@ -197,6 +197,38 @@ func TestSecAdminAllowBypass(t *testing.T) {
 	if c := outside(); c != 200 {
 		t.Fatalf("outside with bypass: %d", c)
 	}
+	t.Setenv("CORVUS_ADMIN_ALLOW_ANY", "true")
+	e.h = e.s.Handler()
+	if c := outside(); c != 200 {
+		t.Fatalf("outside with bypass (true): %d", c)
+	}
+	t.Setenv("CORVUS_ADMIN_ALLOW_ANY", "yes")
+	e.h = e.s.Handler()
+	if c := outside(); c != 403 {
+		t.Fatalf("outside with an unknown value: %d", c)
+	}
+}
+
+func TestAllowAnySetting(t *testing.T) {
+	for _, c := range []struct {
+		raw       string
+		on, known bool
+	}{
+		{"", false, true},
+		{"  ", false, true},
+		{"0", false, true},
+		{"false", false, true},
+		{"1", true, true},
+		{"true", true, true},
+		{"TRUE", true, true},
+		{"yes", false, false},
+		{"on", false, false},
+	} {
+		on, known := allowAnySetting(c.raw)
+		if on != c.on || known != c.known {
+			t.Errorf("%q: on=%v known=%v, want on=%v known=%v", c.raw, on, known, c.on, c.known)
+		}
+	}
 }
 
 func TestSecAdminAllowValidation(t *testing.T) {

@@ -3,9 +3,11 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -160,15 +162,34 @@ func (s *Server) putAutoBan(w http.ResponseWriter, r *http.Request) {
 // ------------------------------------------------------------------ admin console allowlist
 
 // adminAllow restricts the whole admin listener (UI, API, metrics) to the configured
-// networks. CORVUS_ADMIN_ALLOW_ANY=1 disables the check (lock-out recovery).
+// networks. CORVUS_ADMIN_ALLOW_ANY=1 (or true) disables the check (lock-out recovery).
 type allowCache struct {
 	mu   sync.Mutex
 	nets []*net.IPNet
 	at   time.Time
 }
 
+// allowAnySetting reads the CORVUS_ADMIN_ALLOW_ANY value: on is the bypass, known is false
+// for a non-empty value that is not a boolean.
+func allowAnySetting(raw string) (on, known bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false, true
+	}
+	v, err := strconv.ParseBool(raw)
+	return v, err == nil
+}
+
 func (s *Server) adminAllow(next http.Handler) http.Handler {
-	bypass := os.Getenv("CORVUS_ADMIN_ALLOW_ANY") == "1"
+	raw := os.Getenv("CORVUS_ADMIN_ALLOW_ANY")
+	bypass, known := allowAnySetting(raw)
+	if !known {
+		slog.Warn("on/off setting is not true/false or 1/0; the admin console allowlist stays on",
+			"key", "CORVUS_ADMIN_ALLOW_ANY", "value", raw, "accepted", "true/false or 1/0")
+	}
+	if bypass {
+		slog.Warn("the admin console allowlist is off (CORVUS_ADMIN_ALLOW_ANY); remove the setting once you can sign in again")
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if bypass {
 			next.ServeHTTP(w, r)
