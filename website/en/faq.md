@@ -128,7 +128,7 @@ ports published by Docker; see [Install](getting-started/install.md).
 
 A Linux server (amd64 or arm64) with Docker and the Compose plugin, and ports 80 and 443. A small
 VPS, a NAS (TrueNAS SCALE, Unraid) or a 64-bit Raspberry Pi is enough: in the benchmark Corvus used
-about 80–95 MB of memory. See [Install](getting-started/install.md).
+about 100 MB of memory (94–109 MB in the published run). See [Install](getting-started/install.md).
 
 ### How do I move from Nginx Proxy Manager?
 

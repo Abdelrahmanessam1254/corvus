@@ -216,31 +216,59 @@ Een stapsgewijs handboek in het Koreaans staat op [WikiDocs](https://wikidocs.ne
 
 ## Prestaties
 
-Gemeten met de [benchmarkworkflow](../benchmark.md) op een door GitHub gehoste `ubuntu-24.04`-runner
-(4 vCPU AMD EPYC 9V45): Corvus vastgezet op **2 vCPU**, wrk en de backend op de andere twee,
-64 keep-aliveverbindingen, `GET /` met een antwoord van 3 bytes.
+Gemeten op 22 december 2026 met de [benchmarkworkflow](../benchmark.md) op een door GitHub gehoste
+`ubuntu-24.04`-runner (4 vCPU Intel Xeon 6975P-C), commit `522c6ab`: elke gateway vastgezet op
+**2 vCPU**, wrk en de backend op de andere twee, 64 keep-aliveverbindingen, 20 s per scenario, `GET /`
+met een antwoord van 3 bytes. Alle rijen komen uit één run.
 
 | Scenario | req/s | p50 | p99 | Geheugen |
 |---|---:|---:|---:|---:|
-| nginx 1.28 als reverse proxy (referentie) | 107,688 | 0.58 ms | 1.04 ms | 18 MB |
-| Corvus, standaardhost | 79,370 | 0.76 ms | 1.98 ms | 77 MB |
-| Corvus, 30 regels + lijst met 1,000 CIDR's + exploitblokkering + headers + snelheidslimiet | 55,304 | 1.09 ms | 2.93 ms | 81 MB |
-| Corvus, HTTPS (ECDSA P-256), keep-alive | 63,506 | 0.95 ms | 2.19 ms | 85 MB |
-| Corvus, HTTPS, nieuwe TLS-handshake per verzoek | 4,847 handshakes/s | 5.32 ms | 10.35 ms | 93 MB |
-| Corvus, wachtrij (toegelaten bezoekers) | 56,695 | 1.09 ms | 2.17 ms | 90 MB |
-| Corvus, controleregel (bezoekers met toegangsbewijs) | 59,174 | 1.03 ms | 2.39 ms | 89 MB |
-| Nginx Proxy Manager 2.17, standaardhost | 14,364 | 2.53 ms | 93.82 ms | 132 MB |
-| Nginx Proxy Manager 2.17, Block Common Exploits aan | 14,384 | 2.41 ms | 83.40 ms | 134 MB |
+| nginx 1.28 als reverse proxy (referentie) | 149,976 | 0.41 ms | 1.02 ms | 20 MB |
+| Corvus, standaardhost | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
+| Corvus, standaardhost, request-headers en cookies van een browser | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
+| Corvus, exploitblokkering aan (geen regels) | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
+| Corvus, 30 regels + lijst met 1.000 CIDR's + exploitblokkering + headers + snelheidslimiet | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus, HTTPS (ECDSA P-256), keep-alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
+| Corvus, HTTPS, nieuwe TLS-handshake per verzoek | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
+| Corvus, wachtrij (toegelaten bezoekers) | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
+| Corvus, controleregel (bezoekers met toegangsbewijs) | 69,761 | 0.84 ms | 2.72 ms | 108 MB |
+| Nginx Proxy Manager 2.17, standaardhost | 14,941 | 1.76 ms | 54.01 ms | 132 MB |
+| Nginx Proxy Manager 2.17, Block Common Exploits aan | 14,984 | 1.50 ms | 49.81 ms | 135 MB |
+| Traefik 3.8, standaardrouter | 29,564 | 1.91 ms | 8.24 ms | 50 MB |
+| Traefik 3.8, middlewares voor snelheidslimiet + headers (geen WAF) | 28,556 | 2.02 ms | 7.96 ms | 53 MB |
+| Traefik 3.8, HTTPS (ECDSA P-256), keep-alive | 27,934 | 2.02 ms | 7.93 ms | 55 MB |
+| Traefik 3.8, HTTPS, nieuwe TLS-handshake per verzoek | 4,171 handshakes/s | 3.83 ms | 12.97 ms | 54 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0 (PL1), alleen detectie | 2,696 | 25.42 ms | 28.06 ms | 47 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0 (PL1), blokkerend | 2,717 | 23.61 ms | 26.71 ms | 46 MB |
+| OpenResty + CrowdSec-bouncer 1.2.5 + lokale API, lege beslissingslijst | 89,524 | 0.69 ms | 4.18 ms | 54 MB |
 
-Nginx Proxy Manager 2.17, in dezelfde run gemeten op dezelfde 2 vCPU (ook met 2 workers), opent voor elk verzoek een nieuwe verbinding naar de backend in plaats van een keep-alivepool te hergebruiken. Corvus verwerkt met standaardinstellingen ongeveer 5,5 keer zoveel verzoeken, en met alle bescherming ongeveer 3,9 keer zoveel, met lagere latentie en minder geheugen.
+De WAF-rijen vergelijken op rol, niet op detectiedekking: de OWASP CRS op paranoianiveau 1 dekt veel meer
+aanvalsklassen dan de ingebouwde exploitpatronen van Corvus en controleert ook antwoorden; de
+CrowdSec-bouncer controleert alleen het clientadres. De CrowdSec-rij telt de containers van OpenResty en de
+lokale API samen. Traefik met de Coraza-WAF-plug-in staat niet in de tabel: bij 64 verbindingen raakte het
+geheugen op ([details](../benchmark.md#how-the-waf-scenarios-are-set-up)).
 
-Op het basispad voor verzoeken haalt Corvus ongeveer driekwart van de doorvoer van kale nginx
-(keep-alivepools naar de upstream, accesslog per worker gebundeld); de volledige bescherming — 30
-regels met een lijst van 1,000 CIDR's, exploitblokkering, beveiligingsheaders en een snelheidslimiet —
-kost daarbovenop ongeveer 30 %. **Kanttekening:** een gedeelde CI-runner met de lastgenerator op
-dezelfde machine en heel kleine antwoorden — de cijfers zijn voorzichtig en bedoeld om scenario's en
-versies te vergelijken, niet als capaciteitsgarantie. Het geheugen omvat het controlplane en de
-ingebouwde Valkey.
+Met een standaardhost haalt Corvus ongeveer 55 % van de doorvoer van kale nginx. Met de headers en cookies
+die een browser meestuurt is dat ongeveer 36 %; Corvus controleert zijn exploitpatronen tegen elke
+headerwaarde en elke cookie, en nginx is niet met deze headers gemeten (de andere rijen sturen alleen
+`Host`), dus het verschil met nginx voor zulke verzoeken is niet gemeten. Exploitblokkering alleen kost een
+paar procent; met de volledige bescherming (30 regels met een lijst van 1.000 CIDR's, exploitblokkering,
+beveiligingsheaders en een snelheidslimiet) komt Corvus op ongeveer 43 % van nginx.
+
+In dezelfde run haalde Nginx Proxy Manager ongeveer 10 % van nginx (het opent voor elk verzoek een nieuwe
+verbinding naar de backend) en Traefik ongeveer 20 %. Met standaardinstellingen verwerkte Corvus dus
+ongeveer 5,5 keer zoveel verzoeken als Nginx Proxy Manager en ongeveer 2,8 keer zoveel als Traefik.
+Traefik gebruikte minder geheugen (50 MB tegenover 94 MB). nginx met ModSecurity en de CRS haalde ongeveer
+2.700 req/s, Corvus met exploitblokkering ongeveer 30 keer zoveel, met veel beperktere detectie. De
+CrowdSec-bouncer verwerkte ongeveer 8 % meer verzoeken dan de standaardhost van Corvus, omdat hij alleen
+het clientadres opzoekt.
+
+**Kanttekeningen:** één type GitHub-runner, met de lastgenerator op dezelfde machine en heel kleine
+antwoorden; de rijen meten dus de kosten per verzoek, het minst gunstige geval voor alles wat meer doet
+dan nginx. Op andere CPU's liggen de verhoudingen anders; de doorvoer van twee runs op hetzelfde CPU-model
+kwam tot op ongeveer 2 % overeen. De cijfers zijn bedoeld om scenario's en versies te vergelijken, niet als
+capaciteitsgarantie. Het geheugen omvat het controlplane en de ingebouwde Valkey van Corvus. Methode en
+volledige resultaten: [docs/benchmark.md](../benchmark.md).
 
 ## Ontwikkeling
 

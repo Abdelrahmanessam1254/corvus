@@ -217,30 +217,58 @@ A step-by-step tutorial book in Korean is on [WikiDocs](https://wikidocs.net/boo
 
 ## Performance
 
-Measured with the [benchmark workflow](docs/benchmark.md) on a GitHub-hosted `ubuntu-24.04`
-runner (4 vCPU AMD EPYC 9V45): Corvus pinned to **2 vCPU**, wrk and the backend on the other two,
-64 keep-alive connections, `GET /` with a 3-byte response.
+Measured on 22 December 2026 with the [benchmark workflow](docs/benchmark.md) on a GitHub-hosted
+`ubuntu-24.04` runner (4 vCPU Intel Xeon 6975P-C), commit `522c6ab`: each gateway pinned to
+**2 vCPU**, wrk and the backend on the other two, 64 keep-alive connections, 20 s per scenario,
+`GET /` with a 3-byte response. All rows come from one run.
 
 | Scenario | req/s | p50 | p99 | Memory |
 |---|---:|---:|---:|---:|
-| nginx 1.28 reverse proxy (baseline) | 107,688 | 0.58 ms | 1.04 ms | 18 MB |
-| Corvus, default host | 79,370 | 0.76 ms | 1.98 ms | 77 MB |
-| Corvus, 30 rules + 1,000-CIDR list + exploit blocking + headers + rate limit | 55,304 | 1.09 ms | 2.93 ms | 81 MB |
-| Corvus, HTTPS (ECDSA P-256), keep-alive | 63,506 | 0.95 ms | 2.19 ms | 85 MB |
-| Corvus, HTTPS, new TLS handshake per request | 4,847 handshakes/s | 5.32 ms | 10.35 ms | 93 MB |
-| Corvus, access queue (admitted visitors) | 56,695 | 1.09 ms | 2.17 ms | 90 MB |
-| Corvus, challenge rule (visitors with a pass) | 59,174 | 1.03 ms | 2.39 ms | 89 MB |
-| Nginx Proxy Manager 2.17, default host | 14,364 | 2.53 ms | 93.82 ms | 132 MB |
-| Nginx Proxy Manager 2.17, Block Common Exploits on | 14,384 | 2.41 ms | 83.40 ms | 134 MB |
+| nginx 1.28 reverse proxy (baseline) | 149,976 | 0.41 ms | 1.02 ms | 20 MB |
+| Corvus, default host | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
+| Corvus, default host, browser request headers and cookies | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
+| Corvus, exploit blocking on (no rules) | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
+| Corvus, 30 rules + 1,000-CIDR list + exploit blocking + headers + rate limit | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus, HTTPS (ECDSA P-256), keep-alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
+| Corvus, HTTPS, new TLS handshake per request | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
+| Corvus, access queue (admitted visitors) | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
+| Corvus, challenge rule (visitors with a pass) | 69,761 | 0.84 ms | 2.72 ms | 108 MB |
+| Nginx Proxy Manager 2.17, default host | 14,941 | 1.76 ms | 54.01 ms | 132 MB |
+| Nginx Proxy Manager 2.17, Block Common Exploits on | 14,984 | 1.50 ms | 49.81 ms | 135 MB |
+| Traefik 3.8, default router | 29,564 | 1.91 ms | 8.24 ms | 50 MB |
+| Traefik 3.8, rate limit + headers middlewares (no WAF) | 28,556 | 2.02 ms | 7.96 ms | 53 MB |
+| Traefik 3.8, HTTPS (ECDSA P-256), keep-alive | 27,934 | 2.02 ms | 7.93 ms | 55 MB |
+| Traefik 3.8, HTTPS, new TLS handshake per request | 4,171 handshakes/s | 3.83 ms | 12.97 ms | 54 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0 (PL1), detection only | 2,696 | 25.42 ms | 28.06 ms | 47 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0 (PL1), blocking | 2,717 | 23.61 ms | 26.71 ms | 46 MB |
+| OpenResty + CrowdSec bouncer 1.2.5 + local API, empty decision list | 89,524 | 0.69 ms | 4.18 ms | 54 MB |
 
-Nginx Proxy Manager 2.17, measured in the same run on the same 2 vCPU (its workers set to 2 as well), opens a new connection to the backend for every request instead of reusing a keep-alive pool. Corvus serves about 5.5 times as many requests with default settings, and about 3.9 times with the full protection set, at lower latency and with less memory.
+The WAF rows compare by role, not detection coverage: the OWASP CRS at paranoia level 1 covers far
+more attack classes than Corvus' built-in exploit patterns and also inspects responses; the
+CrowdSec bouncer checks only the client address. The CrowdSec row counts the OpenResty and local
+API containers. Traefik with the Coraza WAF plugin is not in the table: under 64 connections it ran
+out of memory ([details](docs/benchmark.md#how-the-waf-scenarios-are-set-up)).
 
-On the base request path Corvus reaches about three quarters of plain nginx's throughput
-(keep-alive upstream pools, access log batched per worker); the full protection set — 30 rules
-with a 1,000-CIDR list, exploit blocking, security headers and a rate limit — costs about 30 %
-on top of that. **Caveat:** a shared CI runner with the load generator on the same machine
-and tiny responses — the numbers are conservative and meant for comparing scenarios and
-versions, not as capacity guarantees. Memory includes the control plane and embedded Valkey.
+With a default host Corvus reaches about 55 % of plain nginx's throughput. With the headers and
+cookies a browser sends it reaches about 36 %; Corvus checks its exploit patterns against every
+header value and cookie, and nginx was not run with these headers (the other rows send only
+`Host`), so the gap to nginx for such requests is not measured. Exploit blocking on its own costs
+a few percent; the full protection set (30 rules with a 1,000-CIDR list, exploit blocking,
+security headers and a rate limit) brings Corvus to about 43 % of nginx.
+
+In the same run Nginx Proxy Manager reached about 10 % of nginx (it opens a new backend connection
+for every request) and Traefik about 20 %, so with default settings Corvus served about 5.5 times
+as many requests as Nginx Proxy Manager and about 2.8 times as many as Traefik. Traefik used less
+memory (50 MB against 94 MB). nginx with ModSecurity and the CRS reached about 2,700 req/s, and
+Corvus with exploit blocking about 30 times that, with far narrower detection. The CrowdSec bouncer
+served about 8 % more than Corvus' default host, since it only looks up the client address.
+
+**Caveats:** one GitHub runner type, with the load generator on the same machine and tiny
+responses, so the rows measure per-request overhead, the least favourable case for anything that
+does more than nginx. Ratios differ on other CPUs; on the same CPU model the throughput of two
+runs agreed within about 2 %. The numbers are for comparing scenarios and versions, not capacity
+guarantees. Memory includes Corvus' control plane and embedded Valkey. Method and full results:
+[docs/benchmark.md](docs/benchmark.md).
 
 ## Development
 

@@ -203,9 +203,10 @@ corrected:
   across runs. The CPU model is recorded with every result.
 - The "CPU % (mean)" column shows whether a row is a limit of the gateway. In the keep-alive
   scenarios the gateway CPUs are saturated. In the new-handshake scenarios they may not be
-  (169 % of 200 % in the published run): wrk opens a connection per request on its own single
-  CPU, so the load generator limits part of that figure. A handshake comparison between two
-  products is a comparison of gateway limits only if both rows show saturated gateway CPUs.
+  (124 % for Corvus and 146 % for Traefik of 200 % in the published run), so that figure is not a
+  gateway limit. Most likely wrk, which opens a connection per request on its single CPU, limits
+  it; wrk's own CPU use is not recorded. A handshake comparison between two products is a
+  comparison of gateway limits only if both rows show saturated gateway CPUs.
 - Every gateway runs with its default configuration except where the scenario table says
   otherwise. Tuning any of them (worker counts, buffers, log settings, Go garbage collector
   settings) changes the result; the benchmark does not try to find each product's best case.
@@ -279,53 +280,83 @@ namespace.
 
 ## Latest results
 
-Measured in November 2026, before the Traefik, WAF (ModSecurity + CRS, CrowdSec) and
-`corvus-block-exploits` scenarios existed: those rows are added by the next run of the workflow
-(see "Publishing the results"), and none of their numbers is published until then.
-
-GitHub-hosted `ubuntu-24.04` runner (4 vCPU AMD EPYC 9V45, kernel 7.0 Azure), commit `e3442cb`
-(Corvus 1.5.0 code), 64 connections, 20 s per scenario after a 5 s warm-up, `GET /` with a 3-byte
-response. wrk on CPU 0, backend on CPU 1, gateway on CPUs 2-3 (2 vCPU, 2 workers each).
+GitHub-hosted `ubuntu-24.04` runner (4 vCPU Intel Xeon 6975P-C, kernel 7.0.0-1018-aws), commit
+`522c6ab` on `main`, measured on 22 December 2026 (workflow run 51046216030), 64 connections, 20 s
+per scenario after a 5 s warm-up, `GET /` with a 3-byte response. wrk on CPU 0, backend on CPU 1,
+gateway on CPUs 2-3 (2 vCPU; nginx-based gateways with 2 workers, Traefik with Go defaults). A
+second run of the same commit on the same CPU model (run 51046192767) agreed with every row's req/s
+within about 2 % (latency percentiles and memory varied more).
 
 | Scenario | req/s | req/s per gateway vCPU | p50 | p90 | p99 | CPU % (mean) | Peak MB | vs nginx | Errors |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| nginx-baseline | 107,688 | 53,844 | 0.58 ms | 0.66 ms | 1.04 ms | 200 | 18 | 100 % | 0 |
-| corvus-default | 79,370 | 39,685 | 0.76 ms | 0.99 ms | 1.98 ms | 204 | 77 | 74 % | 0 |
-| corvus-protected | 55,304 | 27,652 | 1.09 ms | 1.42 ms | 2.93 ms | 203 | 81 | 51 % | 0 |
-| corvus-https-keepalive | 63,506 | 31,753 | 0.95 ms | 1.25 ms | 2.19 ms | 204 | 85 | 59 % | 0 |
-| corvus-https-newconn | 4,847 (handshakes/s) | 2,424 | 5.32 ms | 8.68 ms | 10.35 ms | 169 | 93 | 4 % | 0 |
-| corvus-queue | 56,695 | 28,347 | 1.09 ms | 1.35 ms | 2.17 ms | 206 | 90 | 53 % | 0 |
-| corvus-challenge-pass | 59,174 | 29,587 | 1.03 ms | 1.36 ms | 2.39 ms | 207 | 89 | 55 % | 0 |
-| npm-default | 14,364 | 7,182 | 2.53 ms | 45.64 ms | 93.82 ms | 197 | 132 | 13 % | 0 |
-| npm-block-exploits | 14,384 | 7,192 | 2.41 ms | 43.88 ms | 83.40 ms | 199 | 134 | 13 % | 0 |
+| nginx-baseline | 149,976 | 74,988 | 0.41 ms | 0.47 ms | 1.02 ms | 200 | 20 | 100 % | 0 |
+| corvus-default | 82,961 | 41,480 | 0.69 ms | 1.07 ms | 2.50 ms | 204 | 94 | 55 % | 0 |
+| corvus-browser-headers | 54,226 | 27,113 | 1.12 ms | 1.43 ms | 3.12 ms | 205 | 95 | 36 % | 0 |
+| corvus-block-exploits | 79,372 | 39,686 | 0.73 ms | 1.11 ms | 2.61 ms | 204 | 96 | 53 % | 0 |
+| corvus-protected | 64,729 | 32,364 | 0.91 ms | 1.30 ms | 2.78 ms | 205 | 99 | 43 % | 0 |
+| corvus-https-keepalive | 68,348 | 34,174 | 0.85 ms | 1.25 ms | 2.63 ms | 203 | 100 | 46 % | 0 |
+| corvus-https-newconn | 3,788 (handshakes/s) | 1,894 | 4.05 ms | 7.84 ms | 12.24 ms | 124 | 109 | 2 % | 0 |
+| corvus-queue | 64,094 | 32,047 | 0.92 ms | 1.31 ms | 2.80 ms | 205 | 107 | 43 % | 0 |
+| corvus-challenge-pass | 69,761 | 34,880 | 0.84 ms | 1.20 ms | 2.72 ms | 204 | 108 | 46 % | 0 |
+| npm-default | 14,941 | 7,471 | 1.76 ms | 34.41 ms | 54.01 ms | 200 | 132 | 10 % | 0 |
+| npm-block-exploits | 14,984 | 7,492 | 1.50 ms | 33.57 ms | 49.81 ms | 200 | 135 | 10 % | 0 |
+| traefik-default | 29,564 | 14,782 | 1.91 ms | 4.38 ms | 8.24 ms | 192 | 50 | 20 % | 0 |
+| traefik-middlewares | 28,556 | 14,278 | 2.02 ms | 4.41 ms | 7.96 ms | 202 | 53 | 19 % | 0 |
+| traefik-https-keepalive | 27,934 | 13,967 | 2.02 ms | 4.59 ms | 7.93 ms | 202 | 55 | 19 % | 0 |
+| traefik-https-newconn | 4,171 (handshakes/s) | 2,086 | 3.83 ms | 6.17 ms | 12.97 ms | 146 | 54 | 3 % | 0 |
+| nginx-modsec-crs-detect | 2,696 | 1,348 | 25.42 ms | 26.04 ms | 28.06 ms | 201 | 47 | 2 % | 0 |
+| nginx-modsec-crs-block | 2,717 | 1,359 | 23.61 ms | 25.34 ms | 26.71 ms | 202 | 46 | 2 % | 0 |
+| nginx-crowdsec-bouncer | 89,524 | 44,762 | 0.69 ms | 0.81 ms | 4.18 ms | 208 | 54 | 60 % | 0 |
 
-CPU by process (Corvus scenarios): OpenResty ≈ 190 %, corvus-control ≈ 7–9 % (access-log
+WAF rows compare by role, not detection coverage (see "How the WAF scenarios are set up"): the CRS
+at PL1 covers far more attack classes than Corvus' exploit patterns and also inspects responses;
+the CrowdSec bouncer checks only the client address.
+
+CPU by process (Corvus scenarios): OpenResty 184–187 %, corvus-control 10–13 % (access-log
 ingestion; 1 % in the handshake scenario). The gateway CPUs are saturated in every keep-alive
-scenario, so req/s is the throughput limit of 2 vCPU there. In `corvus-https-newconn` the gateway
-used 169 % of 200 %, so that figure is partly limited by wrk on its single CPU.
+scenario of every product, so req/s is the throughput limit of 2 vCPU there. In the
+new-handshake scenarios the gateway used 124 % (Corvus) and 146 % (Traefik) of 200 %, so neither
+figure is a gateway limit and they do not compare the two gateways' limits. Most likely wrk, which
+opens a connection per request on its single CPU, limits both (its CPU use is not recorded).
 
 Observations:
 
-- The base request path reaches 74 % of the nginx baseline (17–18 % before
-  [#47](https://github.com/corvus-gateway/corvus/issues/47)). The remaining gap is mostly the two
-  Lua phases per request: in ablation runs with both handlers emptied, Corvus matches the baseline.
-- The full protection set (30 rules with a 1,000-CIDR list, exploit blocking, security headers,
-  rate limit) costs about 30 % against `corvus-default`, most of it the rule evaluation; the
-  access queue fast path and a challenge pass cost 25–29 %, TLS on keep-alive connections 20 %.
-- Nginx Proxy Manager 2.17 reaches 13 % of the baseline with or without "Block Common Exploits":
+- `corvus-default` reaches 55 % of the nginx baseline on this CPU. Earlier ablation runs on another
+  CPU attributed most of the gap to the two Lua phases per request; that has not been repeated on
+  this CPU.
+- With browser request headers and cookies Corvus reaches 36 % of the baseline (65 % of
+  `corvus-default`). Corvus matches its exploit patterns against every header value and cookie and
+  parses the 13 headers and 4 cookies in its Lua phases; wrk's other scenarios send only `Host`.
+  The baseline is not repeated with these headers and no row turns the patterns off, so neither the
+  gap to nginx for such requests nor the share of each cause is measured.
+- Exploit blocking alone costs 2–4 % against `corvus-default` (53 % of the baseline). The full
+  protection set costs 22–23 % (43 %), TLS on keep-alive connections 17–18 %, the access
+  queue fast path 20–23 % and a challenge pass 14–16 % (ranges over the two runs).
+- Nginx Proxy Manager 2.17 reaches 10 % of the baseline with or without "Block Common Exploits":
   it proxies with `proxy_pass` to a variable, so every request opens a new connection to the
-  backend (no keep-alive pool) and the throughput stalls in bursts (p90 ≈ 45 ms). This matches
-  what Corvus itself measured before its keep-alive pool (18 %, see below). Its workers are set to
-  the 2 gateway CPUs like the other gateways; with its default `worker_processes auto` it starts
-  one worker per CPU of the machine, not of the container.
-- The percentages depend on the runner: on slower runners (e.g. AMD EPYC 7763) the same build
-  reaches 56–64 % of the baseline for `corvus-default` and 40–44 % for `corvus-protected`.
-- Full TLS handshakes (ECDSA P-256, TLS 1.3) run at about 2,400 per vCPU per second; wrk does not
-  resume sessions, so this is the worst case (the gateway supports resumption through its shared
-  session cache).
+  backend (no keep-alive pool) and the throughput stalls in bursts (p90 ≈ 34 ms). Its workers are
+  set to the 2 gateway CPUs like the other gateways; with its default `worker_processes auto` it
+  starts one worker per CPU of the machine, not of the container. `corvus-default` serves about
+  5.5 times as many requests, `corvus-protected` about 4.3 times.
+- Traefik 3.8 reaches 20 % of the baseline with its default router and 19 % with the rate limit
+  and headers middlewares or over HTTPS with keep-alive. `corvus-default` serves about 2.8 times as
+  many requests as `traefik-default`, `corvus-https-keepalive` about 2.5 times as many as
+  `traefik-https-keepalive`. Traefik's peak memory is about half of Corvus'.
+- nginx with ModSecurity and the CRS at PL1 reaches about 2,700 req/s (1.8 % of the baseline) in
+  both detection and blocking mode; the p50 of about 24–25 ms is what 64 connections give at that
+  rate. `corvus-block-exploits` serves about 30 times as many requests as
+  `nginx-modsec-crs-block`, with far narrower detection.
+- OpenResty with the CrowdSec bouncer reaches 60 % of the baseline, about 8 % more than
+  `corvus-default`, as it only looks up the client address. Its p99 (4.2 ms; 6.0 ms in the second
+  run) reflects the 1 s cache expiry described above.
+- Traefik with Coraza is not measured (see "Not included: Traefik with Coraza").
 
-What changed for #47, measured as share of the nginx baseline within one run each (diagnostic
-runs that switch one part off in the live configuration):
+The November 2026 results (AMD EPYC 9V45, commit `e3442cb`, without the Traefik, WAF and
+`corvus-block-exploits` scenarios) are in the history of this file; their percentages are not
+comparable with the table above because the runner CPU differs.
+
+What changed for #47 (earlier runs on other runner CPUs), measured as share of the nginx baseline
+within one run each (diagnostic runs that switch one part off in the live configuration):
 
 | Change | corvus-default before → after |
 |---|---|

@@ -127,7 +127,7 @@ paranoia level까지 포함한 OWASP CRS 전체가 필요하다면 BunkerWeb이�
 
 Docker와 Compose 플러그인이 설치된 Linux 서버(amd64 또는 arm64), 그리고 80·443 포트가 필요합니다.
 작은 VPS, NAS(TrueNAS SCALE, Unraid), 64비트 Raspberry Pi면 충분합니다. 벤치마크에서 Corvus는
-메모리를 약 80~95 MB 사용했습니다. [설치](getting-started/install.md)를 참고하세요.
+메모리를 약 100 MB 사용했습니다(공개한 측정에서 94~109 MB). [설치](getting-started/install.md)를 참고하세요.
 
 ### Nginx Proxy Manager에서 어떻게 옮기나요?
 

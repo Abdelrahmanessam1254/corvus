@@ -178,28 +178,37 @@ docker compose up -d
 
 ## 性能
 
-使用 [基准测试工作流](../benchmark.md) 在 GitHub 托管的 `ubuntu-24.04` 运行器（4 vCPU AMD EPYC 9V45）上测得：
-Corvus 绑定到 **2 vCPU**，wrk 和后端运行在另外两个 vCPU 上，64 个 keep-alive 连接，请求 `GET /`，响应为 3 字节。
+2026 年 12 月 22 日使用 [基准测试工作流](../benchmark.md) 在 GitHub 托管的 `ubuntu-24.04` 运行器（4 vCPU Intel Xeon 6975P-C）上测量提交 `522c6ab`：
+每个网关绑定到 **2 vCPU**，wrk 和后端运行在另外两个 vCPU 上，64 个 keep-alive 连接，每个场景 20 秒，请求 `GET /`，响应为 3 字节。所有行都来自同一次运行。
 
 | 场景 | req/s | p50 | p99 | 内存 |
 |---|---:|---:|---:|---:|
-| nginx 1.28 反向代理（基线） | 107,688 | 0.58 ms | 1.04 ms | 18 MB |
-| Corvus，默认主机 | 79,370 | 0.76 ms | 1.98 ms | 77 MB |
-| Corvus，30 条规则 + 1,000 个 CIDR 的列表 + 漏洞利用拦截 + 响应头 + 速率限制 | 55,304 | 1.09 ms | 2.93 ms | 81 MB |
-| Corvus，HTTPS（ECDSA P-256），keep-alive | 63,506 | 0.95 ms | 2.19 ms | 85 MB |
-| Corvus，HTTPS，每个请求都进行新的 TLS 握手 | 4,847 handshakes/s | 5.32 ms | 10.35 ms | 93 MB |
-| Corvus，访问排队（已放行的访客） | 56,695 | 1.09 ms | 2.17 ms | 90 MB |
-| Corvus，质询规则（持有通行 Cookie 的访客） | 59,174 | 1.03 ms | 2.39 ms | 89 MB |
-| Nginx Proxy Manager 2.17，默认主机 | 14,364 | 2.53 ms | 93.82 ms | 132 MB |
-| Nginx Proxy Manager 2.17，开启 Block Common Exploits | 14,384 | 2.41 ms | 83.40 ms | 134 MB |
+| nginx 1.28 反向代理（基线） | 149,976 | 0.41 ms | 1.02 ms | 20 MB |
+| Corvus，默认主机 | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
+| Corvus，默认主机，带浏览器请求头和 Cookie | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
+| Corvus，开启漏洞利用拦截（无规则） | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
+| Corvus，30 条规则 + 1,000 个 CIDR 的列表 + 漏洞利用拦截 + 响应头 + 速率限制 | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus，HTTPS（ECDSA P-256），keep-alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
+| Corvus，HTTPS，每个请求都进行新的 TLS 握手 | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
+| Corvus，访问排队（已放行的访客） | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
+| Corvus，质询规则（持有通行 Cookie 的访客） | 69,761 | 0.84 ms | 2.72 ms | 108 MB |
+| Nginx Proxy Manager 2.17，默认主机 | 14,941 | 1.76 ms | 54.01 ms | 132 MB |
+| Nginx Proxy Manager 2.17，开启 Block Common Exploits | 14,984 | 1.50 ms | 49.81 ms | 135 MB |
+| Traefik 3.8，默认路由器 | 29,564 | 1.91 ms | 8.24 ms | 50 MB |
+| Traefik 3.8，速率限制 + 响应头中间件（无 WAF） | 28,556 | 2.02 ms | 7.96 ms | 53 MB |
+| Traefik 3.8，HTTPS（ECDSA P-256），keep-alive | 27,934 | 2.02 ms | 7.93 ms | 55 MB |
+| Traefik 3.8，HTTPS，每个请求都进行新的 TLS 握手 | 4,171 handshakes/s | 3.83 ms | 12.97 ms | 54 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0（PL1），仅检测 | 2,696 | 25.42 ms | 28.06 ms | 47 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0（PL1），拦截 | 2,717 | 23.61 ms | 26.71 ms | 46 MB |
+| OpenResty + CrowdSec bouncer 1.2.5 + 本地 API，决策列表为空 | 89,524 | 0.69 ms | 4.18 ms | 54 MB |
 
-在同一次运行、同样 2 个 vCPU 上测量的 Nginx Proxy Manager 2.17（worker 数同样设为 2）不复用到后端的连接，而是每个请求都新建连接。Corvus 在默认设置下处理的请求约为其 5.5 倍，开启全部防护后仍约为 3.9 倍，且延迟更低、内存更少。
+WAF 相关的行按角色比较，而不是按检测覆盖范围比较：偏执级别（PL）1 的 OWASP CRS 覆盖的攻击类型远多于 Corvus 内置的漏洞利用特征，并且还检查响应；CrowdSec bouncer 只检查客户端地址。CrowdSec 这一行是 OpenResty 和本地 API 两个容器的合计。使用 Coraza WAF 插件的 Traefik 没有列入表中：在 64 个连接下它耗尽了内存（[详情](../benchmark.md#how-the-waf-scenarios-are-set-up)）。
 
-在基础请求路径上，Corvus 可达到原生 nginx 约四分之三的吞吐量（到上游的 keep-alive 连接池、按 worker
-批量发送的访问日志）；启用完整防护（含 1,000 个 CIDR 列表的 30 条规则、漏洞利用拦截、安全响应头和速率
-限制）后，在此基础上再降低约 30 %。**注意：** 测试使用的是共享 CI 运行器，负载生成器
-与被测服务在同一台机器上，且响应极小——这些数字偏保守，用于比较不同场景和版本，而非容量保证。内存包括
-控制平面和内置的 Valkey。
+使用默认主机时，Corvus 的吞吐量约为原生 nginx 的 55 %。带上浏览器发送的请求头和 Cookie 时约为 36 %；Corvus 会将漏洞利用特征与每个请求头值和每个 Cookie 匹配，而 nginx 没有用这些请求头测量（其他行只发送 `Host`），因此这类请求与 nginx 的差距并未测量。单独开启漏洞利用拦截只降低几个百分点；启用完整防护（含 1,000 个 CIDR 列表的 30 条规则、漏洞利用拦截、安全响应头和速率限制）后，Corvus 约为 nginx 的 43 %。
+
+在同一次运行中，Nginx Proxy Manager 约为 nginx 的 10 %（它为每个请求新建到后端的连接），Traefik 约为 20 %。因此在默认设置下，Corvus 处理的请求约为 Nginx Proxy Manager 的 5.5 倍、Traefik 的 2.8 倍。Traefik 使用的内存更少（50 MB 对 94 MB）。带 ModSecurity 和 CRS 的 nginx 约为 2,700 req/s，开启漏洞利用拦截的 Corvus 约为其 30 倍，但检测范围要窄得多。CrowdSec bouncer 只查询客户端地址，因此处理的请求比 Corvus 默认主机多约 8 %。
+
+**注意：** 只使用了一种 GitHub 运行器，负载生成器与网关在同一台机器上，且响应极小，因此各行测量的是每个请求的开销，这对任何比 nginx 做更多事情的网关都是最不利的情况。在其他 CPU 上比例会不同；在同一 CPU 型号上的两次运行吞吐量相差约 2 % 以内。这些数字用于比较不同场景和版本，而非容量保证。内存包括 Corvus 的控制平面和内置的 Valkey。方法和完整结果：[docs/benchmark.md](../benchmark.md)。
 
 ## 开发
 

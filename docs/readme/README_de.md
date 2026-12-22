@@ -196,31 +196,59 @@ Ein Schritt-für-Schritt-Tutorial als Buch (auf Koreanisch) gibt es auf [WikiDoc
 
 ## Leistung
 
-Gemessen mit dem [Benchmark-Workflow](../benchmark.md) auf einem von GitHub gehosteten `ubuntu-24.04`-Runner
-(4 vCPU AMD EPYC 9V45): Corvus auf **2 vCPU** festgelegt, wrk und das Backend auf den anderen beiden,
-64 Keep-Alive-Verbindungen, `GET /` mit einer 3-Byte-Antwort.
+Gemessen am 22. Dezember 2026 mit dem [Benchmark-Workflow](../benchmark.md) auf einem von GitHub
+gehosteten `ubuntu-24.04`-Runner (4 vCPU Intel Xeon 6975P-C), Commit `522c6ab`: jedes Gateway auf
+**2 vCPU** festgelegt, wrk und das Backend auf den anderen beiden, 64 Keep-Alive-Verbindungen, 20 s pro
+Szenario, `GET /` mit einer 3-Byte-Antwort. Alle Zeilen stammen aus einem Lauf.
 
 | Szenario | req/s | p50 | p99 | Speicher |
 |---|---:|---:|---:|---:|
-| nginx 1.28 als Reverse Proxy (Vergleichswert) | 107,688 | 0.58 ms | 1.04 ms | 18 MB |
-| Corvus, Standard-Host | 79,370 | 0.76 ms | 1.98 ms | 77 MB |
-| Corvus, 30 Regeln + Liste mit 1,000 CIDRs + Exploit-Blockierung + Header + Ratenbegrenzung | 55,304 | 1.09 ms | 2.93 ms | 81 MB |
-| Corvus, HTTPS (ECDSA P-256), Keep-Alive | 63,506 | 0.95 ms | 2.19 ms | 85 MB |
-| Corvus, HTTPS, neuer TLS-Handshake pro Anfrage | 4,847 handshakes/s | 5.32 ms | 10.35 ms | 93 MB |
-| Corvus, Zugriffswarteschlange (eingelassene Besucher) | 56,695 | 1.09 ms | 2.17 ms | 90 MB |
-| Corvus, Challenge-Regel (Besucher mit Pass) | 59,174 | 1.03 ms | 2.39 ms | 89 MB |
-| Nginx Proxy Manager 2.17, Standard-Host | 14,364 | 2.53 ms | 93.82 ms | 132 MB |
-| Nginx Proxy Manager 2.17, Block Common Exploits an | 14,384 | 2.41 ms | 83.40 ms | 134 MB |
+| nginx 1.28 als Reverse Proxy (Vergleichswert) | 149,976 | 0.41 ms | 1.02 ms | 20 MB |
+| Corvus, Standard-Host | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
+| Corvus, Standard-Host, Anfrage-Header und Cookies eines Browsers | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
+| Corvus, Exploit-Blockierung an (keine Regeln) | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
+| Corvus, 30 Regeln + Liste mit 1.000 CIDRs + Exploit-Blockierung + Header + Ratenbegrenzung | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus, HTTPS (ECDSA P-256), Keep-Alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
+| Corvus, HTTPS, neuer TLS-Handshake pro Anfrage | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
+| Corvus, Zugriffswarteschlange (eingelassene Besucher) | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
+| Corvus, Challenge-Regel (Besucher mit Pass) | 69,761 | 0.84 ms | 2.72 ms | 108 MB |
+| Nginx Proxy Manager 2.17, Standard-Host | 14,941 | 1.76 ms | 54.01 ms | 132 MB |
+| Nginx Proxy Manager 2.17, Block Common Exploits an | 14,984 | 1.50 ms | 49.81 ms | 135 MB |
+| Traefik 3.8, Standard-Router | 29,564 | 1.91 ms | 8.24 ms | 50 MB |
+| Traefik 3.8, Middlewares für Ratenbegrenzung + Header (keine WAF) | 28,556 | 2.02 ms | 7.96 ms | 53 MB |
+| Traefik 3.8, HTTPS (ECDSA P-256), Keep-Alive | 27,934 | 2.02 ms | 7.93 ms | 55 MB |
+| Traefik 3.8, HTTPS, neuer TLS-Handshake pro Anfrage | 4,171 handshakes/s | 3.83 ms | 12.97 ms | 54 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0 (PL1), nur Erkennung | 2,696 | 25.42 ms | 28.06 ms | 47 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0 (PL1), blockierend | 2,717 | 23.61 ms | 26.71 ms | 46 MB |
+| OpenResty + CrowdSec-Bouncer 1.2.5 + lokale API, leere Entscheidungsliste | 89,524 | 0.69 ms | 4.18 ms | 54 MB |
 
-Nginx Proxy Manager 2.17, im selben Lauf auf denselben 2 vCPU gemessen (Worker-Zahl ebenfalls 2), öffnet für jede Anfrage eine neue Verbindung zum Backend, statt einen Keep-alive-Pool zu nutzen. Corvus bedient mit Standardeinstellungen etwa 5,5-mal und mit allen Schutzfunktionen etwa 3,9-mal so viele Anfragen, bei geringerer Latenz und weniger Speicher.
+Die WAF-Zeilen vergleichen nach Rolle, nicht nach Erkennungsumfang: Das OWASP CRS auf Paranoia-Level 1
+deckt weit mehr Angriffsklassen ab als die eingebauten Exploit-Muster von Corvus und prüft auch
+Antworten; der CrowdSec-Bouncer prüft nur die Client-Adresse. Die CrowdSec-Zeile zählt die Container von
+OpenResty und der lokalen API zusammen. Traefik mit dem Coraza-WAF-Plugin fehlt in der Tabelle: Bei 64
+Verbindungen ging ihm der Speicher aus ([Details](../benchmark.md#how-the-waf-scenarios-are-set-up)).
 
-Auf dem grundlegenden Anfragepfad erreicht Corvus etwa drei Viertel des Durchsatzes von reinem nginx
-(Keep-Alive-Pools zum Upstream, Access-Log pro Worker gebündelt); der vollständige Schutz — 30 Regeln mit
-einer Liste von 1,000 CIDRs, Exploit-Blockierung, Sicherheits-Header und Ratenbegrenzung — kostet zusätzlich
-etwa 30 %. **Einschränkung:** ein geteilter CI-Runner, auf dem auch der
-Lastgenerator läuft, und winzige Antworten — die Zahlen sind konservativ und zum Vergleich von Szenarien und
-Versionen gedacht, nicht als Kapazitätsgarantie. Der Speicher umfasst die Steuerungsebene und das eingebettete
-Valkey.
+Mit einem Standard-Host erreicht Corvus etwa 55 % des Durchsatzes von reinem nginx. Mit den Headern und
+Cookies, die ein Browser sendet, sind es etwa 36 %; Corvus prüft seine Exploit-Muster gegen jeden
+Header-Wert und jedes Cookie, und nginx wurde nicht mit diesen Headern gemessen (die anderen Zeilen senden
+nur `Host`), daher ist der Abstand zu nginx für solche Anfragen nicht gemessen. Die Exploit-Blockierung
+allein kostet wenige Prozent; mit allen Schutzfunktionen (30 Regeln mit einer Liste von 1.000 CIDRs,
+Exploit-Blockierung, Sicherheits-Header und Ratenbegrenzung) kommt Corvus auf etwa 43 % von nginx.
+
+Im selben Lauf erreichte Nginx Proxy Manager etwa 10 % von nginx (er öffnet für jede Anfrage eine neue
+Verbindung zum Backend) und Traefik etwa 20 %. Mit Standardeinstellungen bediente Corvus damit etwa
+5,5-mal so viele Anfragen wie Nginx Proxy Manager und etwa 2,8-mal so viele wie Traefik. Traefik brauchte
+weniger Speicher (50 MB gegenüber 94 MB). nginx mit ModSecurity und dem CRS erreichte rund 2.700 req/s,
+Corvus mit Exploit-Blockierung etwa das 30-Fache davon, bei deutlich schmalerer Erkennung. Der
+CrowdSec-Bouncer bediente etwa 8 % mehr Anfragen als der Standard-Host von Corvus, da er nur die
+Client-Adresse nachschlägt.
+
+**Einschränkungen:** ein einziger GitHub-Runner-Typ, der Lastgenerator auf derselben Maschine und winzige
+Antworten; die Zeilen messen also den Aufwand pro Anfrage, den ungünstigsten Fall für alles, was mehr tut
+als nginx. Auf anderen CPUs fallen die Verhältnisse anders aus; beim Durchsatz stimmten zwei Läufe auf
+demselben CPU-Modell auf etwa 2 % überein. Die Zahlen dienen zum Vergleich von Szenarien und Versionen,
+nicht als Kapazitätsgarantie. Der Speicher umfasst die Steuerungsebene und das eingebettete Valkey von
+Corvus. Methode und vollständige Ergebnisse: [docs/benchmark.md](../benchmark.md).
 
 ## Entwicklung
 

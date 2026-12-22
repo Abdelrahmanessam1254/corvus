@@ -191,30 +191,58 @@ docker compose up -d
 
 ## 성능
 
-GitHub 호스팅 `ubuntu-24.04` 러너(4 vCPU AMD EPYC 9V45)에서 [벤치마크 워크플로](../benchmark.md)로
-측정했습니다. Corvus는 **2 vCPU**에 고정하고 wrk와 백엔드는 나머지 두 개에서 실행했으며, keep-alive
-연결 64개로 3바이트 응답을 돌려주는 `GET /`를 요청했습니다.
+2026년 12월 22일, GitHub 호스팅 `ubuntu-24.04` 러너(4 vCPU Intel Xeon 6975P-C)에서
+[벤치마크 워크플로](../benchmark.md)로 커밋 `522c6ab`을 측정했습니다. 게이트웨이는 각각 **2 vCPU**에
+고정하고 wrk와 백엔드는 나머지 두 개에서 실행했으며, keep-alive 연결 64개로 시나리오마다 20초 동안
+3바이트 응답을 돌려주는 `GET /`를 요청했습니다. 모든 행은 한 번의 실행에서 나온 값입니다.
 
 | 시나리오 | req/s | p50 | p99 | 메모리 |
 |---|---:|---:|---:|---:|
-| nginx 1.28 리버스 프록시(기준) | 107,688 | 0.58 ms | 1.04 ms | 18 MB |
-| Corvus, 기본 호스트 | 79,370 | 0.76 ms | 1.98 ms | 77 MB |
-| Corvus, 규칙 30개 + CIDR 1,000개 목록 + 익스플로잇 차단 + 헤더 + 속도 제한 | 55,304 | 1.09 ms | 2.93 ms | 81 MB |
-| Corvus, HTTPS(ECDSA P-256), keep-alive | 63,506 | 0.95 ms | 2.19 ms | 85 MB |
-| Corvus, HTTPS, 요청마다 새 TLS 핸드셰이크 | 4,847 handshakes/s | 5.32 ms | 10.35 ms | 93 MB |
-| Corvus, 접속 대기열(입장한 방문자) | 56,695 | 1.09 ms | 2.17 ms | 90 MB |
-| Corvus, 챌린지 규칙(통과 쿠키가 있는 방문자) | 59,174 | 1.03 ms | 2.39 ms | 89 MB |
-| Nginx Proxy Manager 2.17, 기본 호스트 | 14,364 | 2.53 ms | 93.82 ms | 132 MB |
-| Nginx Proxy Manager 2.17, Block Common Exploits 켬 | 14,384 | 2.41 ms | 83.40 ms | 134 MB |
+| nginx 1.28 리버스 프록시(기준) | 149,976 | 0.41 ms | 1.02 ms | 20 MB |
+| Corvus, 기본 호스트 | 82,961 | 0.69 ms | 2.50 ms | 94 MB |
+| Corvus, 기본 호스트, 브라우저 요청 헤더와 쿠키 | 54,226 | 1.12 ms | 3.12 ms | 95 MB |
+| Corvus, 익스플로잇 차단 켬(규칙 없음) | 79,372 | 0.73 ms | 2.61 ms | 96 MB |
+| Corvus, 규칙 30개 + CIDR 1,000개 목록 + 익스플로잇 차단 + 헤더 + 속도 제한 | 64,729 | 0.91 ms | 2.78 ms | 99 MB |
+| Corvus, HTTPS(ECDSA P-256), keep-alive | 68,348 | 0.85 ms | 2.63 ms | 100 MB |
+| Corvus, HTTPS, 요청마다 새 TLS 핸드셰이크 | 3,788 handshakes/s | 4.05 ms | 12.24 ms | 109 MB |
+| Corvus, 접속 대기열(입장한 방문자) | 64,094 | 0.92 ms | 2.80 ms | 107 MB |
+| Corvus, 챌린지 규칙(통과 쿠키가 있는 방문자) | 69,761 | 0.84 ms | 2.72 ms | 108 MB |
+| Nginx Proxy Manager 2.17, 기본 호스트 | 14,941 | 1.76 ms | 54.01 ms | 132 MB |
+| Nginx Proxy Manager 2.17, Block Common Exploits 켬 | 14,984 | 1.50 ms | 49.81 ms | 135 MB |
+| Traefik 3.8, 기본 라우터 | 29,564 | 1.91 ms | 8.24 ms | 50 MB |
+| Traefik 3.8, 속도 제한 + 헤더 미들웨어(WAF 없음) | 28,556 | 2.02 ms | 7.96 ms | 53 MB |
+| Traefik 3.8, HTTPS(ECDSA P-256), keep-alive | 27,934 | 2.02 ms | 7.93 ms | 55 MB |
+| Traefik 3.8, HTTPS, 요청마다 새 TLS 핸드셰이크 | 4,171 handshakes/s | 3.83 ms | 12.97 ms | 54 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0(PL1), 탐지만 | 2,696 | 25.42 ms | 28.06 ms | 47 MB |
+| nginx + ModSecurity 3.0.18 + OWASP CRS 4.31.0(PL1), 차단 | 2,717 | 23.61 ms | 26.71 ms | 46 MB |
+| OpenResty + CrowdSec 바운서 1.2.5 + 로컬 API, 빈 결정 목록 | 89,524 | 0.69 ms | 4.18 ms | 54 MB |
 
-같은 실행에서 같은 2 vCPU로 측정한 Nginx Proxy Manager 2.17(워커 수도 2개로 맞춤)은 백엔드 연결을 재사용하지 않고 요청마다 새로 엽니다. Corvus는 기본 설정에서 약 5.5배, 전체 보호 기능을 켜고도 약 3.9배 많은 요청을 더 낮은 지연과 적은 메모리로 처리합니다.
+WAF 행은 역할 기준의 비교이며 탐지 범위의 비교가 아닙니다. 편집증 수준(PL) 1의 OWASP CRS는 Corvus에
+내장된 익스플로잇 패턴보다 훨씬 많은 공격 유형을 다루고 응답도 검사합니다. CrowdSec 바운서는
+클라이언트 주소만 확인합니다. CrowdSec 행은 OpenResty와 로컬 API 컨테이너를 합한 값입니다. Coraza WAF
+플러그인을 쓴 Traefik은 표에 없습니다. 연결 64개에서 메모리가 바닥났기 때문입니다
+([자세히](../benchmark.md#how-the-waf-scenarios-are-set-up)).
 
-기본 요청 경로에서 Corvus는 일반 nginx 처리량의 약 4분의 3을 냅니다(업스트림 keep-alive 연결 풀,
-워커별로 묶어 보내는 접근 로그). 전체 보호 기능(CIDR 1,000개 목록을 포함한 규칙 30개, 익스플로잇 차단,
-보안 헤더, 속도 제한)을 켜면 여기서 약 30 %가 더 듭니다.
-**주의:** 부하 생성기가 같은 머신에서 돌아가는 공유 CI 러너이고 응답도 아주 작습니다. 수치는
-보수적이며 시나리오와 버전을 비교하기 위한 것이지 처리 용량을 보장하는 값이 아닙니다. 메모리에는
-컨트롤 플레인과 내장 Valkey가 포함됩니다.
+기본 호스트에서 Corvus는 일반 nginx 처리량의 약 55 %를 냅니다. 브라우저가 보내는 헤더와 쿠키를 붙이면
+약 36 %입니다. Corvus는 익스플로잇 패턴을 모든 헤더 값과 쿠키에 대해 검사하고, nginx는 이 헤더로
+측정하지 않았으므로(다른 행은 `Host`만 보냅니다) 이런 요청에서 nginx와의 차이는 측정되지 않았습니다.
+익스플로잇 차단만 켜면 몇 % 줄어드는 정도이고, 전체 보호 기능(CIDR 1,000개 목록을 포함한
+규칙 30개, 익스플로잇 차단, 보안 헤더, 속도 제한)을 켜면 nginx의 약 43 %가 됩니다.
+
+같은 실행에서 Nginx Proxy Manager는 nginx의 약 10 %(요청마다 백엔드 연결을 새로 엽니다), Traefik은
+약 20 %였습니다. 따라서 기본 설정에서 Corvus는 Nginx Proxy Manager의 약 5.5배, Traefik의 약 2.8배
+요청을 처리했습니다. 메모리는 Traefik이 더 적게 썼습니다(50 MB 대 94 MB). ModSecurity와 CRS를 쓴
+nginx는 약 2,700 req/s였고, 익스플로잇 차단을 켠 Corvus는 그 약 30배였지만 탐지 범위는 훨씬
+좁습니다. CrowdSec 바운서는 클라이언트 주소만 조회하므로 Corvus 기본 호스트보다 약 8 % 많은 요청을
+처리했습니다.
+
+**주의:** GitHub 러너 한 종류에서, 부하 생성기가 같은 머신에서 돌아가고 응답도 아주 작습니다. 따라서
+각 행은 요청 하나당 오버헤드를 재며, 이는 nginx보다 하는 일이 많은 제품에 가장 불리한 조건입니다.
+CPU가 다르면 비율도 달라집니다. 같은 CPU 모델에서 두 번 실행한 결과, 처리량은 약 2 % 안에서
+일치했습니다.
+수치는 시나리오와 버전을 비교하기 위한 것이지 처리 용량을 보장하는 값이 아닙니다. 메모리에는
+Corvus의 컨트롤 플레인과 내장 Valkey가 포함됩니다. 측정 방법과 전체 결과:
+[docs/benchmark.md](../benchmark.md).
 
 ## 개발
 

@@ -21,8 +21,6 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 
 ## Next
 
-- **Published comparison benchmarks** with Traefik and plain nginx on the same machine, using the
-  existing benchmark workflow.
 - **Translations** of the console reviewed by native speakers (de, es, fr, ja, ru, zh). Started:
   contributors have fixed wording in several languages; the rest is tracked in
   [#93](https://github.com/corvus-gateway/corvus/issues/93).
@@ -43,6 +41,9 @@ promise; priorities change with user feedback. Ideas and votes are welcome in
 
 ## Done recently
 
+- **Published comparison benchmarks:** plain nginx, Nginx Proxy Manager, Traefik, nginx with
+  ModSecurity and the OWASP CRS, and the CrowdSec bouncer, measured in one run of the benchmark
+  workflow ([results](https://corvusgateway.org/docs/reference/performance/), December 2026).
 - **Fine-grained exceptions for false positives:** turn off one detection or one feature for one
   path, method or address, and find the log entry for a blocked request from its reference (1.11.0).
 - **IP bans on TCP/UDP streams** (1.11.0).
