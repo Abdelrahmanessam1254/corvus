@@ -1,7 +1,7 @@
 # Development image from artifacts built elsewhere (low-memory dev servers):
 #   bin/corvus-control-linux   GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o bin/corvus-control-linux ./control/cmd/corvus-control
 #   bin/openresty.tar.gz    output of deploy/openresty/build.sh (tar of /usr/local/openresty)
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 # valkey-lua: the Lua scripting engine of Valkey (a separate module in Alpine), see deploy/Dockerfile
 RUN apk upgrade --no-cache && apk add --no-cache libgcc ca-certificates tzdata su-exec setpriv valkey valkey-lua \
  && test -x /usr/lib/valkey/modules/lua.so
