@@ -12,7 +12,7 @@ import { useResource } from "../hooks/useResource";
 import { useDnsProviders } from "../hooks/useDnsProviders";
 import { DnsFields, dnsReady, dnsRequest, newDnsChoice, useDnsCredentials, type DnsChoice } from "../components/DnsFields";
 import { DnsCredentialsCard } from "../components/DnsCredentialsCard";
-import { SortTh } from "../components/hosts";
+import { MoreDomains, SortTh } from "../components/hosts";
 import { useCan } from "../lib/rbac";
 import { localeTag, useI18n } from "../i18n";
 import { toggleSort } from "../lib/sort";
@@ -131,7 +131,7 @@ export default function Certificates() {
                       <div className="flex items-center gap-2 font-medium">{c.name}</div>
                       <div className="mt-0.5 flex items-center gap-1.5"><Badge className="!h-4 !px-1.5 !text-2xs" tone={c.kind === "acme" ? "brand" : "neutral"}>{c.kind === "acme" ? "ACME" : c.kind === "selfsigned" ? t("selfSigned") : t("custom")}</Badge>{c.challenge && <span className="text-2xs text-fg-subtle">{c.challenge}</span>}</div>
                     </Td>
-                    <Td className="hidden md:table-cell"><div className="flex max-w-xs flex-wrap gap-1">{c.domains.slice(0, 3).map((x) => <span key={x} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-fg-muted">{x}</span>)}{c.domains.length > 3 && <Badge>+{c.domains.length - 3}</Badge>}</div></Td>
+                    <Td className="hidden md:table-cell"><div className="flex max-w-xs flex-wrap gap-1">{c.domains.slice(0, 3).map((x) => <span key={x} className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-fg-muted">{x}</span>)}<MoreDomains domains={c.domains} shown={3} /></div></Td>
                     <Td>
                       {st === "pending" ? <Badge tone="info" icon={Loader2} className="[&_svg]:animate-spin">{t("certPending")}</Badge>
                         : st === "error" ? <Tip label={c.last_error || t("certError")}><span tabIndex={0} className={tipTrigger}><Badge tone="danger" icon={AlertCircle}>{t("certError")}</Badge></span></Tip>

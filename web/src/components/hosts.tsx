@@ -1,5 +1,6 @@
 // Shared by the proxy host and redirection host lists: certificate lookup with polling
 // while one is being issued, the SSL badge, and search / sort / paging of long lists.
+// The Certificates page uses MoreDomains and SortTh from here too.
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowDown, ArrowUp, ArrowUpDown, Loader2, Lock } from "lucide-react";
 import type { Certificate } from "../api";
@@ -31,11 +32,12 @@ export function SslBadge({ cert }: { cert?: Certificate }) {
   return <Badge tone="ok" icon={Lock}>{label}</Badge>;
 }
 
-/** "+2" after the first domain: the others in a tooltip, also reachable by keyboard. */
-export function MoreDomains({ domains }: { domains: string[] }) {
+/** "+2" after the domains already shown (the first one by default): the others in a
+ *  tooltip, also reachable by keyboard. */
+export function MoreDomains({ domains, shown = 1 }: { domains: string[]; shown?: number }) {
   const { t } = useI18n();
-  if (domains.length < 2) return null;
-  const rest = domains.slice(1);
+  if (domains.length <= shown) return null;
+  const rest = domains.slice(shown);
   return (
     <Tip label={rest.join(", ")}>
       <span tabIndex={0} aria-label={`${t("moreDomains", { n: rest.length })}: ${rest.join(", ")}`} className={tipTrigger}>

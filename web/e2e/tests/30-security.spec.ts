@@ -806,6 +806,33 @@ test("certificates: upload, ACME wizard steps, DNS credentials", async ({ page, 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("certificates: the +N badge names the domains that are not shown", async ({ page }) => {
+  // A certificate with five names, added to the real list: the first three are shown, the other two
+  // behind "+2" in a tooltip that also opens on keyboard focus.
+  const domains = ["example.com", "www.example.com", "api.example.com", "shop.example.com", "mail.example.com"];
+  await page.route("**/api/certificates", async (r) => {
+    if (r.request().method() !== "GET") return r.fallback();
+    const res = await r.fetch();
+    const list = await res.json();
+    await r.fulfill({ response: res, json: [...list, { ...list[0], id: 9_999, name: "many-names", domains }] });
+  });
+  await gotoPage(page, "/certificates", "Certificates");
+  const badge = row(page, "many-names").getByLabel("2 more domains: shop.example.com, mail.example.com");
+  await expect(badge).toHaveText("+2");
+  // step off the badge and back on, so that it is reached with Tab
+  await badge.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(badge).toBeFocused();
+  await expect(page.getByRole("tooltip")).toHaveText("shop.example.com, mail.example.com");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await badge.blur();
+  await badge.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("shop.example.com, mail.example.com");
+});
+
 test("network settings", async ({ page, a11y }) => {
   await gotoPage(page, "/network", "Network");
   await page.getByRole("textbox", { name: "Trusted proxy CIDRs" }).fill("10.0.0.0/8");
