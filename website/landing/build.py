@@ -60,12 +60,16 @@ VIDEO = {
 FEATURES = {
     "en": [
         "Reverse proxy with a web console: proxy hosts, custom locations, redirections, TCP/UDP streams",
-        "Free Let's Encrypt certificates with automatic renewal, wildcard certificates via DNS",
+        "HTTP/3 (QUIC) per proxy host, opt-in",
+        "Free Let's Encrypt certificates with automatic renewal, wildcard certificates via 12 DNS providers",
         "Built-in web application firewall: known exploit paths and request bodies checked by default",
         "Security rules on IP, country, path, header and User-Agent, with a log-only mode",
-        "Automatic IP bans for repeat attackers and per-host rate limits",
+        "Automatic IP bans for repeat attackers, applied to TCP/UDP streams too, and per-host rate limits",
+        "Behaviour scenarios against path probing and sensitive-file sweeps, starting in simulation",
+        "Security exceptions for false positives, suggested from a refused request with an impact preview",
         "Login page in front of any host: one PIN, or users in groups with two-step verification",
         "Browser challenge and automatic 'under attack' mode, no third-party service",
+        "Verified search engines and monitors pass under attack mode",
         "Access queue (waiting room) for traffic spikes",
         "Live traffic monitor, request logs, visitor statistics and alerts",
         "Import from Nginx Proxy Manager",

@@ -168,6 +168,7 @@ services:
     ports:
       - '80:80'
       - '443:443'
+      - '443:443/udp'   # HTTP/3
       - '9443:9443'
     volumes:
       - ./data:/data

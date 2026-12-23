@@ -165,7 +165,7 @@ let through says so there too.
 
 ## How often an exception is used { #matches }
 
-*After 1.12.0.* The exceptions list shows **Matches (24h)** for every exception: the number of
+*Since 1.12.1.* The exceptions list shows **Matches (24h)** for every exception: the number of
 requests that used it in the last 24 hours (the current hour and the 23 before it), and when the
 last one was. Open an exception to see the
 last 7 days as well, with the matches per hour as a small chart.

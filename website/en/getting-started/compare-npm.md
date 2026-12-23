@@ -41,8 +41,6 @@ Compared with NPM at the time of writing; NPM may have added features since.
 - **More DNS providers** for wildcard certificates. If yours is not in the Corvus list, use
   HTTP validation or a [custom certificate](../proxy/certificates.md).
 - **A much longer track record** and a large community. Corvus is young (1.x).
-- **Smaller footprint.** Corvus also runs a traffic collector and the access-queue store, so it
-  uses more memory than NPM (see [Performance](../reference/performance.md)).
 
 Looking at other options too? See [Corvus compared with other reverse proxies and WAFs](../compare/index.md)
 and [how to add a WAF to NPM](../guides/waf-for-npm.md).

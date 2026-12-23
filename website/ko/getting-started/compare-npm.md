@@ -41,8 +41,6 @@ Corvus는 [Nginx Proxy Manager](https://nginxproxymanager.com/)(NPM)의 간단�
 - 와일드카드 인증서용 **DNS 업체가 더 많습니다.** 쓰는 업체가 Corvus 목록에 없다면 HTTP 인증이나
   [직접 올린 인증서](../proxy/certificates.md)를 쓰세요.
 - **훨씬 오래 쓰였고** 커뮤니티가 큽니다. Corvus는 아직 초기(1.x)입니다.
-- **가볍습니다.** Corvus는 트래픽 수집기와 접속 대기열 저장소도 함께 돌리기 때문에 NPM보다 메모리를
-  더 씁니다([성능](../reference/performance.md) 참고).
 
 다른 선택지도 살펴보고 있다면 [Corvus와 다른 리버스 프록시·WAF 비교](../compare/index.md)와
 [NPM에 WAF를 더하는 방법](../guides/waf-for-npm.md)을 참고하세요.

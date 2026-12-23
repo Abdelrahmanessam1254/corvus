@@ -44,7 +44,7 @@ both machines, not published ports. `/opt/corvus/docker-compose.yml`:
 ```yaml
 services:
   corvus:
-    image: 'ghcr.io/corvus-gateway/gateway:1.10.16'   # the same tag on both
+    image: 'ghcr.io/corvus-gateway/gateway:1.12.1'   # the same tag on both
     container_name: corvus
     restart: unless-stopped
     network_mode: host

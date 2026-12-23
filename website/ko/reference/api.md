@@ -97,7 +97,7 @@ curl -s --cacert corvus-console.pem -H "Authorization: Bearer $TOKEN" -H "Conten
 `{"field":"confirm","code":"confirm_required","message":"<클래스>"}`가 담긴 `422`가 돌아옵니다.
 `"confirm"`에 넣어 다시 보내세요. 필드와 ID는 전체 참고 문서(`docs/API.md`)에 있습니다.
 
-1.12.0 이후 버전에서는 응답의 예외마다 `hits_24h`(현재 시간과 그 앞의 23시간 동안 그 예외를 사용한 요청 수),
+1.12.1부터 응답의 예외마다 `hits_24h`(현재 시간과 그 앞의 23시간 동안 그 예외를 사용한 요청 수),
 `last_hit_at`, `stale`(켜져 있고, 만들어지고 마지막으로 수정된 지 30일이 넘었고, 30일 동안 사용되지
 않음. 알림일 뿐이며 아무것도 꺼지지 않습니다)이 함께 들어 있습니다. 기록 데이터베이스를 쓸 수 없어
 일치를 세지 않으면 `hits_24h`는 `0`이 아니라 `null`입니다.

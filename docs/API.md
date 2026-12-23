@@ -761,7 +761,7 @@ same, `DELETE` `{ "version" }`. More than 500 exceptions, or more than 100 that 
 host, return `409 conflict`. Every change is deployed and audited as `exception.create`, `.update`,
 `.enable`, `.disable` or `.delete` with the exception before and after, the reason and the origin.
 
-**Exception hits** (after 1.12.0): responses also carry `hits_24h` (requests that used the exception
+**Exception hits** (since 1.12.1): responses also carry `hits_24h` (requests that used the exception
 in the current hour and the 23 before it), `last_hit_at` (RFC 3339 or `null`) and `stale`. A request counts for an
 exception when one of its skips was the reason a check was left out (the numeric sources of the
 `exc` field of the request log), once per exception. `stale` is `true` for an enabled exception

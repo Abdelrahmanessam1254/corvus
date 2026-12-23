@@ -41,16 +41,17 @@ EN = {
 
     "p1_h": "Proxy and HTTPS",
     "p1_sub": "Add a site with free HTTPS in a minute",
-    "p1_b1": "<strong>Let's Encrypt</strong> certificates, renewed on time, wildcards via DNS",
-    "p1_b2": "<strong>WebSocket and other upgrades</strong> (e.g. Headscale), HTTP/2, gRPC, custom locations and TCP/UDP streams",
+    "p1_b1": "<strong>Let's Encrypt</strong> certificates, renewed on time, wildcards via 12 DNS providers",
+    "p1_b2": "<strong>WebSocket and other upgrades</strong> (e.g. Headscale), HTTP/2, HTTP/3 per host, gRPC, custom locations and TCP/UDP streams",
     "p1_b3": "A <strong>connection check</strong> that says why a backend can't be reached",
     "p1_alt": "The proxy host form in the Corvus console: domains, forward target and WebSocket support",
 
     "p2_h": "Attack blocking and bans",
     "p2_sub": "Protection is on from the first host",
     "p2_b1": "<strong>Exploit paths and request bodies</strong> checked by default, no rules to write",
-    "p2_b2": "<strong>Automatic bans</strong> for repeat attackers, twice as long each time",
-    "p2_b3": "<strong>Rate limits</strong> per host and an <strong>under attack</strong> mode",
+    "p2_b2": "<strong>Automatic bans</strong> for repeat attackers, twice as long each time; banned addresses are refused on TCP/UDP streams too",
+    "p2_b3": ("<strong>Rate limits</strong> per host, an <strong>under attack</strong> mode, and scan detection "
+              "you can run in simulation first"),
     "p2_alt": "The protection settings of a proxy host: rate limit, blocking known exploit paths, request body inspection and under attack mode",
 
     "p7_h": "Login page",
@@ -63,14 +64,16 @@ EN = {
     "p3_h": "Rules and bot challenge",
     "p3_sub": "Your own rules, and a bot check without a CAPTCHA",
     "p3_b1": "Block, allow, log or challenge by <strong>IP, country, path, header or User-Agent</strong>",
-    "p3_b2": "A <strong>browser challenge</strong> served by Corvus itself, no third-party service",
+    "p3_b2": ("A <strong>browser challenge</strong> served by Corvus itself, no third-party service; verified "
+              "search engines pass under attack mode"),
     "p3_b3": "Try a rule in <strong>log-only mode</strong> first, or start from a template",
     "p3_alt": "The security rules list with block, allow and challenge rules and their matches in the last 24 hours",
 
     "p4_h": "Live traffic and alerts",
     "p4_sub": "See everything that reaches your sites",
     "p4_b1": "<strong>Live requests</strong> by status, latency percentiles and top paths",
-    "p4_b2": "<strong>Request logs</strong> you can search and export",
+    "p4_b2": ("<strong>Request logs</strong> you can search and export; each refused request says why, and you "
+              "can create a narrow exception from it"),
     "p4_b3": "<strong>Alerts</strong> to Slack, Discord, Teams, Telegram, Mattermost or a webhook",
     "p4_alt": "The traffic monitor: requests by status, latency percentiles and per-host statistics",
 
@@ -117,6 +120,7 @@ EN = {
     "inst_nas": "On a NAS? TrueNAS and Unraid app catalogs",
     "code_c1": "your sites",
     "code_c2": "admin console",
+    "code_c3": "HTTP/3",
     "code_term": "Terminal",
 
     # Three things
@@ -130,7 +134,7 @@ EN = {
             "be turned off."),
     "k3": "It's built to be checked",
     "k3d": ('Releases are signed and ship with an SBOM and SLSA Build Level 3 provenance '
-            '(<a href="/docs/reference/hardened/">verify an image</a>). 451 integration checks run on '
+            '(<a href="/docs/reference/hardened/">verify an image</a>). More than 650 integration checks run on '
             'every change. <a href="https://www.bestpractices.dev/projects/16315">OpenSSF Best '
             'Practices</a> passing badge and Baseline-1. AI-assisted development is disclosed in the '
             '<a href="https://github.com/corvus-gateway/corvus/blob/main/AI-DECLARATION.md">AI '

@@ -98,7 +98,7 @@ Without a needed confirmation the answer is `422` with `{"field":"confirm","code
 "message":"<class>"}` for each class (`all_hosts`, `capacity_hole`, `client_controlled`, `body_off`);
 send them again in `"confirm"`. Fields and ids are listed in the full reference (`docs/API.md`).
 
-After 1.12.0, every exception in the answers also carries `hits_24h` (requests that used it in the
+Since 1.12.1, every exception in the answers also carries `hits_24h` (requests that used it in the
 current hour and the 23 before it), `last_hit_at` and `stale` (enabled, created and last changed more than 30 days ago,
 not used for 30 days; informational, nothing is turned off). `hits_24h` is `null`, not `0`, when
 matches are not counted because the history database is not available.
