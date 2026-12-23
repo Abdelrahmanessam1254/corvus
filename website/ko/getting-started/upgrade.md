@@ -36,7 +36,7 @@ docker compose up -d
 사용하세요.
 
 ```yaml
-    image: 'ghcr.io/corvus-gateway/gateway:1.12.1'
+    image: 'ghcr.io/corvus-gateway/gateway:1.12.2'
 ```
 
 릴리스 노트: [GitHub releases](https://github.com/corvus-gateway/corvus/releases).
@@ -53,6 +53,16 @@ docker compose up -d
 
 - **PostgreSQL (`CORVUS_DB_URL`):** 백업 아카이브에는 외부 PostgreSQL 데이터베이스가 포함되지 않으므로, 업그레이드 전에 받아 둔 `pg_dump`도 함께 복원해야 합니다.
 - **참고:** 업그레이드 이후에 바꾼 설정은 백업 시점 이후의 변경이므로 사라지며, 백업에서 제외되는 항목(트래픽 기록, 요청 로그, URL에서 가져온 IP 목록 항목 등 — [백업과 복원](../operations/backup.md) 참고)은 비어 있는 상태로 다시 시작합니다.
+
+## 1.12.2 참고 사항 { #notes-1-12-2 }
+
+- **`CORVUS_ADMIN_LISTEN`을 시작할 때 검사합니다.** `9443`처럼 포트만 써도 됩니다. `:https` 같은
+  이름 포트처럼 Corvus가 쓸 수 없는 값이면 이제 그 설정 이름을 알려 주는 오류와 함께 시작을
+  멈춥니다. 전에는 그런 값을 조용히 무시했습니다. 업그레이드 뒤 Corvus가 시작되지 않으면
+  `docker compose logs`의 첫 오류를 읽고 값을 고치세요. [설정](../reference/configuration.md) 참고.
+- **설정 변경 직후의 HTTP/3.** Corvus가 변경을 적용한 뒤 잠깐 동안 새 HTTP/3 연결 일부가 실패할 수
+  있습니다. 1.12.2에서 새로 생긴 것은 아니며,
+  [HTTP/3: 알려진 제한](../proxy/http3.md#known-limitation)에 설명되어 있습니다.
 
 ## 1.12.1 참고 사항 { #notes-1-12-1 }
 

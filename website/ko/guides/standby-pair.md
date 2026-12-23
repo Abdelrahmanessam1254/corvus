@@ -43,7 +43,7 @@ Features → Nesting**을 켭니다(비특권 컨테이너는 **keyctl**도).
 ```yaml
 services:
   corvus:
-    image: 'ghcr.io/corvus-gateway/gateway:1.12.1'   # the same tag on both
+    image: 'ghcr.io/corvus-gateway/gateway:1.12.2'   # the same tag on both
     container_name: corvus
     restart: unless-stopped
     network_mode: host

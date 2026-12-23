@@ -152,7 +152,7 @@ Corvus server cannot reach a DNS resolver (check `/etc/resolv.conf` and outbound
 Corvus finds the zone and its nameservers through the DNS servers in `/etc/resolv.conf`. On a network where the local DNS holds its own copy of the zone
 (split-horizon DNS, for example a router or Pi-hole that answers `example.com` itself), that copy
 has no `_acme-challenge` record, so the check never succeeds even though the record exists in public
-DNS. In versions after 1.12.1, set `CORVUS_ACME_RESOLVER` to public resolvers, for example `1.1.1.1 1.0.0.1` (separated like
+DNS. Since 1.12.2, set `CORVUS_ACME_RESOLVER` to public resolvers, for example `1.1.1.1 1.0.0.1` (separated like
 `CORVUS_RESOLVER`; see [Configuration](configuration.md)), restart Corvus and use **Renew now**.
 Name lookups for forward hosts are not affected; they use `CORVUS_RESOLVER`.
 

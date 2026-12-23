@@ -148,7 +148,7 @@ DNS 리졸버에 접속하지 못합니다(`/etc/resolv.conf`와 외부 53번 �
 Corvus는 `/etc/resolv.conf`의 DNS 서버로 영역과 네임서버를
 찾습니다. 내부 DNS가 해당 영역의 사본을 따로 갖고 있는 네트워크(스플릿 호라이즌 DNS, 예: `example.com` 질의에
 직접 응답하는 공유기나 Pi-hole)에서는 그 사본에 `_acme-challenge` 레코드가 없어서, 공개 DNS에는 레코드가
-있어도 확인이 끝내 성공하지 못합니다. 1.12.1 이후 버전에서는 `CORVUS_ACME_RESOLVER`를 공개 리졸버로 설정하세요. 예: `1.1.1.1 1.0.0.1`
+있어도 확인이 끝내 성공하지 못합니다. 1.12.2부터는 `CORVUS_ACME_RESOLVER`를 공개 리졸버로 설정하세요. 예: `1.1.1.1 1.0.0.1`
 (`CORVUS_RESOLVER`처럼 공백으로 구분, [설정](configuration.md) 참고). 그런 다음 Corvus를 다시 시작하고
 **지금 갱신**을 누르세요. 전달 대상 호스트 이름 조회에는 영향이 없으며, 그쪽은 `CORVUS_RESOLVER`를 씁니다.
 
