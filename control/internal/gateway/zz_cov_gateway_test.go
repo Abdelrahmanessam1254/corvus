@@ -28,7 +28,9 @@ func writeScript(t *testing.T, dir, name, body string) string {
 
 // fakeOpenResty: "-t ... -c conf" fails when the configuration contains "broken",
 // prints a message when it contains "chatty", and is silent otherwise. Without -t it
-// runs as a master: SIGHUP is recorded in $dir/hups, SIGQUIT exits.
+// runs as a master: SIGHUP is recorded in $dir/hups, SIGQUIT exits. It writes its
+// arguments to $dir/args only once the signal handlers are installed: a test that waits
+// for that file may signal it at once (a SIGHUP before the trap would kill the shell).
 const fakeOpenResty = `
 dir=$(dirname "$0")
 if [ "$1" = "-t" ]; then
@@ -38,9 +40,9 @@ if [ "$1" = "-t" ]; then
 	if grep -q chatty "$conf"; then echo "nginx: the configuration file $conf syntax is ok"; fi
 	exit 0
 fi
-printf '%s\n' "$*" > "$dir/args"
 trap 'echo hup >> "$dir/hups"' HUP
 trap 'exit 0' QUIT
+printf '%s\n' "$*" > "$dir/args.tmp" && mv "$dir/args.tmp" "$dir/args"
 while true; do sleep 0.02; done
 `
 
@@ -130,12 +132,12 @@ func TestCovOpenRestyLifecycle(t *testing.T) {
 func TestCovOpenRestyStopKillsAfterTimeout(t *testing.T) {
 	dir := t.TempDir()
 	// ignores SIGQUIT: Stop must fall back to SIGKILL
-	bin := writeScript(t, dir, "openresty", "trap '' QUIT\nwhile true; do sleep 0.02; done\n")
+	bin := writeScript(t, dir, "openresty", "trap '' QUIT\n: > \"$(dirname \"$0\")/ready\"\nwhile true; do sleep 0.02; done\n")
 	o := &OpenResty{Bin: bin, CurrentConf: "x"}
 	if err := o.Start(); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond) // let the shell install its trap
+	waitForFile(t, filepath.Join(dir, "ready")) // the shell has installed its trap
 	start := time.Now()
 	o.Stop(200 * time.Millisecond)
 	select {
@@ -241,6 +243,14 @@ func waitFor(t *testing.T, cond func() bool) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
+}
+
+// waitForFile waits until a fake process created file name: the mark it leaves once its
+// signal handlers are installed, so that a signal sent afterwards meets the handler and
+// not the default action. It replaces a pause "long enough" for the shell to get there.
+func waitForFile(t *testing.T, name string) {
+	t.Helper()
+	waitFor(t, func() bool { _, err := os.Stat(name); return err == nil })
 }
 
 // listen reserves a loopback port that stands in for the server's socket (the fake
@@ -407,14 +417,14 @@ func TestCovRedisStartErrors(t *testing.T) {
 func TestCovRedisStopKillsAfterTimeout(t *testing.T) {
 	bin := t.TempDir()
 	port := fakeRedis(t, false)
-	script := writeScript(t, bin, "valkey-server", "trap '' TERM\nwhile true; do sleep 0.02; done\n")
+	script := writeScript(t, bin, "valkey-server", "trap '' TERM\n: > \"$(dirname \"$0\")/ready\"\nwhile true; do sleep 0.02; done\n")
 	r := &Redis{Bin: script, Port: port, ACLFile: "a", Dir: t.TempDir(), MaxMemory: "1mb"}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	if err := r.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(100 * time.Millisecond)
+	waitForFile(t, filepath.Join(bin, "ready")) // the shell has installed its trap
 	r.Stop(150 * time.Millisecond)
 	r.mu.Lock()
 	exited := r.exited

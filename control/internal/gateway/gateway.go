@@ -117,11 +117,16 @@ func (o *OpenResty) Start() error {
 	if o.Stderr != nil {
 		cmd.Stderr = o.Stderr // kept by FeedLog from the supervisor's copy
 	}
+	// Taken before the process exists: exitReason reports the serious log lines since
+	// then, and a master that fails at once (a port in use) may have written its
+	// [emerg] line before cmd.Start returns here. Stamped afterwards, that line would
+	// predate the start and the reason for the exit would be lost.
+	started := time.Now()
 	if err := cmd.Start(); err != nil {
 		return err
 	}
 	o.cmd, o.process, o.pid = cmd, cmd.Process, cmd.Process.Pid
-	o.started = time.Now()
+	o.started = started
 	o.version = confVersion(o.CurrentConf)
 	o.running = true
 	o.oldWorkers, o.unwaited = nil, false

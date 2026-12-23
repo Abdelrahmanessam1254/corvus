@@ -25,19 +25,22 @@ func TestAcceptingWorkersRealProc(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = cmd.Process.Kill(); _ = cmd.Wait() }()
-	ws, err := acceptingWorkers("/proc", os.Getpid())
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Right after Start the child's /proc/<pid>/cmdline can still read empty (the exec has
+	// not finished), and a process without a worker title is skipped: look until it shows.
+	// Real nginx workers are forked from the master and carry a title from the start.
 	var w *procWorker
-	for i := range ws {
-		if ws[i].pid == cmd.Process.Pid {
-			w = &ws[i]
+	waitFor(t, func() bool {
+		ws, err := acceptingWorkers("/proc", os.Getpid())
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if w == nil {
-		t.Fatalf("worker %d not found in %+v", cmd.Process.Pid, ws)
-	}
+		for i := range ws {
+			if ws[i].pid == cmd.Process.Pid {
+				w = &ws[i]
+			}
+		}
+		return w != nil
+	})
 	if !stillAccepting("/proc", *w) {
 		t.Fatal("running worker")
 	}
@@ -112,19 +115,17 @@ func TestReloadAfterUnwaitedReload(t *testing.T) {
 	if err := o.Reload(); err != nil { // not waited for
 		t.Fatal(err)
 	}
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		// the master starts the new generation, then tells the old one to shut down
-		p.set(pid+2, "openresty", 'S', pid, 400, "nginx: worker process")
-		time.Sleep(50 * time.Millisecond)
-		p.title(pid+1, "nginx: worker process is shutting down")
-	}()
-	start := time.Now()
-	if err := o.Reload(); err != nil {
+	// The test plays the master: the second Reload runs beside it and has returned
+	// before the fake procfs is read or changed again.
+	done := make(chan error, 1)
+	go func() { done <- o.Reload() }()
+	stillWaiting(t, done, "the previous reload had not started its workers")
+	// the master starts the new generation, then tells the old one to shut down
+	p.set(pid+2, "openresty", 'S', pid, 400, "nginx: worker process")
+	stillWaiting(t, done, "the workers of the previous reload still accepted connections")
+	p.title(pid+1, "nginx: worker process is shutting down")
+	if err := <-done; err != nil {
 		t.Fatal(err)
-	}
-	if time.Since(start) < 150*time.Millisecond {
-		t.Fatal("did not wait for the previous reload")
 	}
 	o.mu.Lock()
 	ws := o.oldWorkers
@@ -135,7 +136,7 @@ func TestReloadAfterUnwaitedReload(t *testing.T) {
 
 	// once WaitActive ran for it, the next reload goes ahead at once
 	_ = o.WaitActive(context.Background(), "v1", time.Millisecond) // no StatusURL: returns at once
-	start = time.Now()
+	start := time.Now()
 	if err := o.Reload(); err != nil {
 		t.Fatal(err)
 	}

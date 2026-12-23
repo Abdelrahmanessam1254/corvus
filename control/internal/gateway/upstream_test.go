@@ -96,8 +96,12 @@ func TestErrLogUpstreamFailures(t *testing.T) {
 		t.Fatalf("failures: %+v", got)
 	}
 
+	// later than the two kept above, however long the lines took to get here: counted
+	// from start, a pause of a few milliseconds before the writes made a.test newer than
+	// the first of these, and it was not the oldest any more
+	later := time.Now()
 	for i := 0; i < upstreamFailuresMax+5; i++ {
-		l.upstreamFailure(UpstreamFailure{Server: fmt.Sprintf("h%d.test", i), At: start.Add(time.Duration(i) * time.Millisecond)})
+		l.upstreamFailure(UpstreamFailure{Server: fmt.Sprintf("h%d.test", i), At: later.Add(time.Duration(i+1) * time.Millisecond)})
 	}
 	all := l.upstreamFailures()
 	if len(all) != upstreamFailuresMax {

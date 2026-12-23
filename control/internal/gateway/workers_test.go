@@ -13,31 +13,69 @@ import (
 )
 
 // fakeProc is a procfs stand-in: one directory per process with stat and cmdline.
+//
+// Like the kernel's, it never shows a process half-way: a process appears and
+// disappears as a whole (its directory is renamed into and out of root) and a file is
+// replaced by a rename. A poller reading it while a test changes it sees the state
+// before or after a change, and a process that is gone is gone for good: nothing of it
+// is left behind that a later set of the same PID could collide with.
 type fakeProc struct {
-	t    *testing.T
-	root string
+	t     *testing.T
+	root  string
+	stage string // where files and directories are prepared, and removed ones go
+	n     int
 }
 
 func newFakeProc(t *testing.T) *fakeProc {
 	t.Helper()
-	return &fakeProc{t: t, root: t.TempDir()}
+	// two directories under the test's own temporary directory: the same filesystem,
+	// so a rename between them is atomic
+	dir := t.TempDir()
+	p := &fakeProc{t: t, root: filepath.Join(dir, "proc"), stage: filepath.Join(dir, "stage")}
+	for _, d := range []string{p.root, p.stage} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return p
+}
+
+// staged returns an unused name in the staging directory.
+func (p *fakeProc) staged() string {
+	p.n++
+	return filepath.Join(p.stage, strconv.Itoa(p.n))
 }
 
 // set writes process pid (state, parent, start time) titled title, the way the kernel
 // shows it: the command name in parentheses, the command line NUL-separated.
 func (p *fakeProc) set(pid int, comm string, state byte, ppid int, start int, title string) {
 	p.t.Helper()
-	dir := filepath.Join(p.root, strconv.Itoa(pid))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		p.t.Fatal(err)
-	}
 	// fields 3..22 (state, ppid, pgrp, session, tty_nr, tpgid, flags, minflt, cminflt,
 	// majflt, cmajflt, utime, stime, cutime, cstime, priority, nice, num_threads,
 	// itrealvalue, starttime) and a few more
 	stat := strconv.Itoa(pid) + " (" + comm + ") " + string(state) + " " + strconv.Itoa(ppid) +
 		" 1 1 0 -1 4194624 10 0 0 0 1 2 0 0 20 0 1 0 " + strconv.Itoa(start) + " 1000 200 18446744073709551615\n"
-	p.write(filepath.Join(dir, "stat"), stat)
-	p.write(filepath.Join(dir, "cmdline"), strings.ReplaceAll(title, " ", "\x00")+"\x00")
+	cmdline := strings.ReplaceAll(title, " ", "\x00") + "\x00"
+	dir := filepath.Join(p.root, strconv.Itoa(pid))
+	if _, err := os.Lstat(dir); err == nil {
+		// a process that exists changes: each file is replaced as a whole
+		p.write(filepath.Join(dir, "stat"), stat)
+		p.write(filepath.Join(dir, "cmdline"), cmdline)
+		return
+	}
+	// a new process appears complete, never as a directory still missing a file
+	tmp := p.staged()
+	if err := os.Mkdir(tmp, 0o755); err != nil {
+		p.t.Fatal(err)
+	}
+	for name, content := range map[string]string{"stat": stat, "cmdline": cmdline} {
+		if err := os.WriteFile(filepath.Join(tmp, name), []byte(content), 0o644); err != nil {
+			p.t.Fatal(err)
+		}
+	}
+	if err := os.Rename(tmp, dir); err != nil {
+		p.t.Fatal(err)
+	}
 }
 
 func (p *fakeProc) title(pid int, title string) {
@@ -45,24 +83,47 @@ func (p *fakeProc) title(pid int, title string) {
 	p.write(filepath.Join(p.root, strconv.Itoa(pid), "cmdline"), title+"\x00")
 }
 
+// remove makes process pid disappear in one step, as an exiting process does. Removing
+// the directory file by file would leave a window in which a poller already takes the
+// process for gone while its directory is still being emptied, and a set of the same
+// PID in that window would lose its files to the removal (or make it fail).
 func (p *fakeProc) remove(pid int) {
 	p.t.Helper()
-	if err := os.RemoveAll(filepath.Join(p.root, strconv.Itoa(pid))); err != nil {
+	err := os.Rename(filepath.Join(p.root, strconv.Itoa(pid)), p.staged())
+	if err != nil && !os.IsNotExist(err) {
 		p.t.Fatal(err)
 	}
 }
 
+// write replaces file name with content in one step: a reader never sees it half-written.
 func (p *fakeProc) write(name, content string) {
 	p.t.Helper()
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 		p.t.Fatal(err)
 	}
-	tmp := name + ".tmp"
+	tmp := p.staged()
 	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
 		p.t.Fatal(err)
 	}
-	if err := os.Rename(tmp, name); err != nil { // the poller never reads a half-written file
+	if err := os.Rename(tmp, name); err != nil {
 		p.t.Fatal(err)
+	}
+}
+
+// pollerGrace is how long a test lets a poller run to see that it does not return
+// early. It only gives a wrong implementation the chance to show: a poller that waits
+// as it should is still waiting after any pause, long or short, so a slow machine
+// cannot fail the check.
+const pollerGrace = 10 * time.Millisecond
+
+// stillWaiting fails the test when the call that reports on done has returned although
+// the state it waits for has not been reached yet.
+func stillWaiting(t *testing.T, done <-chan error, why string) {
+	t.Helper()
+	select {
+	case err := <-done:
+		t.Fatalf("returned (%v) while %s", err, why)
+	case <-time.After(pollerGrace):
 	}
 }
 
@@ -160,19 +221,20 @@ func TestWaitWorkersShutDown(t *testing.T) {
 	p := masterWithWorkers(t)
 	ws := []procWorker{{41, "300"}, {42, "300"}}
 
-	// the master signals the old workers a while after the new ones answer
+	// The master signals the old workers a while after the new ones answer. The wait
+	// runs beside the test, which plays the master: every change is made here, in
+	// order, and the wait has returned (done was received) before the fake procfs is
+	// touched again or removed with the test's temporary directory.
+	done := make(chan error, 1)
 	go func() {
-		time.Sleep(30 * time.Millisecond)
-		p.title(41, "nginx: worker process is shutting down")
-		time.Sleep(30 * time.Millisecond)
-		p.remove(42)
+		done <- waitWorkersShutDown(context.Background(), p.root, ws, time.Now().Add(time.Minute))
 	}()
-	start := time.Now()
-	if err := waitWorkersShutDown(context.Background(), p.root, ws, time.Now().Add(5*time.Second)); err != nil {
+	stillWaiting(t, done, "both old workers accepted connections")
+	p.title(41, "nginx: worker process is shutting down")
+	stillWaiting(t, done, "an old worker still accepted connections")
+	p.remove(42)
+	if err := <-done; err != nil {
 		t.Fatal(err)
-	}
-	if time.Since(start) < 60*time.Millisecond {
-		t.Fatal("returned while old workers still accepted connections")
 	}
 
 	// bounded: a worker that never shuts down is reported, not waited for forever
@@ -181,6 +243,17 @@ func TestWaitWorkersShutDown(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "pid 42") || strings.Contains(err.Error(), "41") {
 		t.Fatalf("timeout error = %v", err)
 	}
+	// also when the deadline has passed before the first look
+	err = waitWorkersShutDown(context.Background(), p.root, ws, time.Now().Add(-time.Second))
+	if err == nil || !strings.Contains(err.Error(), "pid 42") {
+		t.Fatalf("error after the deadline = %v", err)
+	}
+	// and workers that all shut down are not an error even then
+	p.title(42, "nginx: worker process is shutting down")
+	if err := waitWorkersShutDown(context.Background(), p.root, ws, time.Now().Add(-time.Second)); err != nil {
+		t.Fatalf("shut-down workers after the deadline = %v", err)
+	}
+	p.set(42, "openresty", 'S', master, 300, "nginx: worker process")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := waitWorkersShutDown(ctx, p.root, ws, time.Now().Add(time.Minute)); err != context.Canceled {
@@ -206,22 +279,16 @@ func TestWaitActiveWaitsForOldWorkers(t *testing.T) {
 	}
 	o.oldWorkers = ws
 
-	// closed before the titles change: WaitActive may return as soon as they have, so
-	// signalling afterwards would race with it
-	shutting := make(chan struct{})
-	go func() {
-		time.Sleep(100 * time.Millisecond) // the master's pause before it signals the old workers
-		close(shutting)
-		p.title(41, "nginx: worker process is shutting down")
-		p.title(42, "nginx: worker process is shutting down")
-	}()
-	if err := o.WaitActive(context.Background(), "v000002", 5*time.Second); err != nil {
+	// The test plays the master, which pauses before it signals the old workers:
+	// WaitActive runs beside it and has returned before the fake procfs changes again.
+	done := make(chan error, 1)
+	go func() { done <- o.WaitActive(context.Background(), "v000002", time.Minute) }()
+	stillWaiting(t, done, "workers of the previous configuration still accepted connections")
+	p.title(41, "nginx: worker process is shutting down")
+	stillWaiting(t, done, "a worker of the previous configuration still accepted connections")
+	p.title(42, "nginx: worker process is shutting down")
+	if err := <-done; err != nil {
 		t.Fatal(err)
-	}
-	select {
-	case <-shutting:
-	default:
-		t.Fatal("WaitActive returned while workers of the previous configuration still accepted connections")
 	}
 
 	// an old worker that does not shut down within the timeout: reported (logged by

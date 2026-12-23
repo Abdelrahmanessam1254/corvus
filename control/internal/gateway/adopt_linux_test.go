@@ -89,6 +89,7 @@ func TestAdoptRunningGateway(t *testing.T) {
 	script := writeScript(t, dir, "master", `dir=$(dirname "$0")
 trap 'echo hup >> "$dir/hups"' HUP
 trap 'exit 0' QUIT
+: > "$dir/ready"
 while true; do sleep 0.02; done
 `)
 	cmd := exec.Command(script)
@@ -118,6 +119,7 @@ while true; do sleep 0.02; done
 		t.Fatalf("Supervise tried to start a second gateway: %s", p)
 	}
 
+	waitForFile(t, filepath.Join(dir, "ready")) // the shell handles SIGHUP now
 	if err := o.Reload(); err != nil {
 		t.Fatal(err)
 	}
@@ -139,6 +141,7 @@ func TestStopAdoptedGateway(t *testing.T) {
 	t.Cleanup(func() { adoptPoll = old })
 	dir := t.TempDir()
 	script := writeScript(t, dir, "master", `trap 'exit 0' QUIT
+: > "$(dirname "$0")/ready"
 while true; do sleep 0.02; done
 `)
 	cmd := exec.Command(script)
@@ -151,7 +154,7 @@ while true; do sleep 0.02; done
 	if err := o.Adopt(cmd.Process.Pid); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(50 * time.Millisecond) // the shell sets its traps
+	waitForFile(t, filepath.Join(dir, "ready")) // the shell has set its trap
 	o.Stop(5 * time.Second)
 	select {
 	case <-done:
