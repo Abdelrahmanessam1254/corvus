@@ -80,16 +80,63 @@ add a short delay to the first request.
 
 ## Known limitation { #known-limitation }
 
-After a configuration change (anything saved in the console that reloads the gateway), **new
-HTTP/3 connections can fail for a while**. Usually that lasts from a few seconds to some tens of seconds, and mostly when HTTP/3 requests are
-being served at the moment of the change. It lasts longer
-while long-lived connections such as WebSockets or downloads are still open from before the change,
-up to 10 minutes.
+A configuration change (anything saved in the console that reloads the gateway) replaces the nginx
+workers. The old and the new workers share the UDP socket, and nginx cannot hand a QUIC packet to
+the worker it belongs to without privileges a hardened container does not have. While an old worker
+still reads the socket, it takes packets meant for the new workers, and they take its packets.
+What that means depends on what the old workers are doing when the change comes:
 
-- Browsers normally fall back to HTTP/2 over TCP, so pages should still load, though the first
-  requests can be slow or stall for a moment. This has not been tested with browsers.
-- Clients that speak only HTTP/3 (`curl --http3-only`, for example) see errors during that time.
+- **Answering no HTTP/3 request** (also when WebSockets or downloads over TCP keep them for up to
+  10 minutes): they stop reading the socket at once. A new HTTP/3 connection opened in the tenth of
+  a second in which the change is applied can fail; after that all are answered.
+- **Just finished an HTTP/3 request** (a site with steady HTTP/3 traffic): they go on reading for
+  as long as that request took, 2 seconds at least and 10 at most, because the end of the response
+  may still be on its way to the client. New HTTP/3 connections can fail during that time: about
+  2 seconds after a change on a site whose requests are short.
+- **Answering an HTTP/3 request that takes longer**, a large download for example: they read until
+  it is finished, and up to 10 seconds more. For that long, most new HTTP/3 connections fail (in
+  our tests nearly all of them, when every old worker was sending such a download), and the
+  download itself runs slower, because the client has to send again what a new worker read:
+  downloads of 20 and 60 seconds took 30 to 90 and 90 to 140 seconds in our tests, and one
+  download in 87 stopped and did not finish.
+
+A response is not cut short by this, with one exception we know of: a client that takes the
+response very slowly can lose its last bytes when the worker stops reading before they are
+acknowledged. In our tests that happened to 2 of 24 downloads at 20 KB/s and to none of 24 at
+50 KB/s.
+
+What clients see of a failed new connection:
+
+- Firefox moves to HTTP/2 without showing an error, and stays on HTTP/2 for that site for a while
+  (over ten minutes in our test).
+- Chromium gets the refusal within milliseconds. In our tests it ran with HTTP/3 forced for the
+  test host, which leaves it no other protocol to use, and it reported `ERR_QUIC_PROTOCOL_ERROR`.
+  How an ordinary Chrome falls back to HTTP/2 here has not been measured.
+- Clients that speak only HTTP/3 (`curl --http3-only`, for example) get an error; a retry after
+  the times above works.
 - HTTP/2 and HTTP/1.1 are not affected, and neither are hosts with HTTP/3 off.
+
+### How long old workers wait { #reload-drain }
+
+`CORVUS_HTTP3_RELOAD_DRAIN` (see [Configuration](../reference/configuration.md)) is the longest
+time, in seconds, an old worker goes on reading the socket for the HTTP/3 requests it is answering.
+The default is `600`: old workers are closed 10 minutes after a change anyway, so no HTTP/3
+response is cut short because of this setting.
+
+A lower value brings new HTTP/3 connections back sooner on sites where a long HTTP/3 response is
+nearly always under way. The price is every HTTP/3 response that is still being sent when the time
+is up: the worker no longer hears the client, the transfer stops after a few hundred kilobytes more
+and the client reports an error about a minute later (`curl` exit 18, "network error" in Chromium).
+In our tests with `60`, new connections were answered again 60 seconds after the change, downloads
+of 8 seconds completed (9 of 9), those of 20 seconds mostly (7 of 9) and those of 60 seconds never;
+with `10`, downloads of 8 seconds were cut 6 times in 9 and longer ones always. A response that
+only keeps the client waiting and then sends little (a slow API call) arrives either way. The
+gateway log has a line for each worker that gave up on requests this way
+(`http3 reload: ... still being answered`).
+
+`off` (or `0`) makes old workers read the socket for as long as they live, as in 1.12.2 and
+earlier: new HTTP/3 connections can then fail for as long as any old worker is there, up to 10
+minutes with WebSockets or long downloads open, whatever the protocol of those.
 
 This is tracked in [issue #1122](https://github.com/corvus-gateway/corvus/issues/1122).
 

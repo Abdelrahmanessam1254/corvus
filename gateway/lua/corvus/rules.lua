@@ -38,6 +38,7 @@ local challenge = require("corvus.challenge")
 local crypto = require("corvus.crypto")
 local underattack = require("corvus.underattack")
 local goodbot = require("corvus.goodbot")
+local h3reload = require("corvus.h3reload")
 local login = require("corvus.login")
 local page = require("corvus.page")
 local accesslog = require("corvus.accesslog")
@@ -722,6 +723,8 @@ local function map_next(uri, pass)
 end
 
 function _M.rewrite(host_id)
+  -- HTTP/3 requests being answered, for a worker that shuts down (corvus/h3reload.lua)
+  if h3reload.on then h3reload.enter() end
   -- X-Corvus-User comes only from the login page (see login_check), never from a client.
   if ngx.var.http_x_corvus_user ~= nil then ngx.req.clear_header("X-Corvus-User") end
   local host = HOSTS[host_id]
@@ -1561,6 +1564,7 @@ local WR_HELD = { ["cookie-check"] = true, queue = true, full = true, ["ip-limit
 -- log_by_lua of every proxy host: access log record, then bad-behaviour counting. room: the host has an access queue (its decision is
 -- in ngx.ctx; ngx.ctx is not touched otherwise, creating it costs a table per request).
 function _M.log(host_id, room)
+  if h3reload.on then h3reload.done() end
   if room then
     local wr = ngx.ctx.corvus_wr
     if wr then ngx.var.corvus_wr = wr end

@@ -51,6 +51,7 @@ services:
 | `CORVUS_IPV6` | `auto`(기본값): 시스템에 IPv6가 있으면 IPv6로도 수신 · `off`: IPv4만 · `on`: 항상 IPv6로 수신하고 전달 대상도 IPv6 주소로 조회 |
 | `CORVUS_HTTP3` | `on`(기본값): [HTTP/3](../proxy/http3.md)를 켠 프록시 호스트를 QUIC으로도 제공 · `off`: 호스트 설정과 관계없이 어떤 호스트도 HTTP/3로 제공하지 않고, 게이트웨이가 HTTP/3용 UDP 소켓을 열지 않음 |
 | `CORVUS_HTTP3_PORT` | 브라우저에 HTTP/3용으로 알려 주는 UDP 포트(`Alt-Svc`). 공유기나 NAT 포워딩을 거친 뒤 인터넷에서 클라이언트가 접속하는 포트를 적으며, Docker가 게시한 포트와 다를 수 있습니다. `8443:443/udp`로 게시하고 공유기가 UDP 443을 8443으로 넘겨 준다면 `443` 그대로 두세요. 기본값: `443` |
+| `CORVUS_HTTP3_RELOAD_DRAIN` | 설정을 바꾼 뒤, 이전 설정의 워커가 아직 응답 중인 HTTP/3 요청을 위해 HTTP/3 소켓을 계속 읽는 최대 시간(초, 1–600). 읽는 동안에는 새 HTTP/3 연결이 실패할 수 있고, 시간이 다 되면 그 응답의 남은 부분은 전달되지 않습니다. 응답 중인 HTTP/3 요청이 없는 워커는 이 값과 관계없이 바로 읽기를 멈춥니다. 기본값: `600`(이전 워커가 어차피 닫히는 시간이므로 응답이 중간에 끊기지 않음) · `off` 또는 `0`: 1.12.2 이전처럼 이전 워커가 남아 있는 동안 계속 읽음. 잘못된 값은 로그에 남기고 기본값을 씁니다. [HTTP/3: 알려진 제한](../proxy/http3.md#reload-drain) 참고 |
 | `CORVUS_COMPRESSION` | 게이트웨이가 쓰는 응답 압축 방식. `gzip`, `br`(Brotli), `zstd`(Zstandard) 중에서 공백이나 쉼표로 구분해 적거나 `off`로 끕니다. 기본값: `gzip`(Brotli·Zstandard가 생기기 전 버전과 같음). Brotli와 Zstandard는 직접 켜야 합니다. 압축 중인 응답 하나가 보내는 동안 게이트웨이 메모리를 Brotli는 약 0.5 MB, Zstandard는 약 1 MB 차지하고(gzip은 약 0.2 MB), Zstandard는 `zstd;q=0`으로 거부한 클라이언트에게도 보내집니다. 클라이언트가 여러 방식을 받으면 `zstd`, `br`, `gzip` 순으로 고릅니다. 모르는 단어가 있으면 로그에 남기고 기본값을 씁니다 |
 | `PUID` / `PGID` | 컨테이너를 실행하고 `./data`를 소유할 사용자와 그룹(기본값 `10001`). 예: NAS 사용자 |
 | `CORVUS_ACME_DIRECTORY` | Let's Encrypt 대신 쓸 다른 CA의 ACME 디렉터리 URL. 예: 사설 step-ca `https://ca.internal/acme/acme/directory` |

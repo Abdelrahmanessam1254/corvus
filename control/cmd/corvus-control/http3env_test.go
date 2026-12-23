@@ -2,8 +2,11 @@ package main
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+
+	"corvus/control/internal/compiler"
 )
 
 // CORVUS_HTTP3: only "off" (any case) is the kill switch; unknown values keep HTTP/3
@@ -41,6 +44,30 @@ func TestHTTP3Port(t *testing.T) {
 				t.Fatalf("http3Port(%q) = %d", tc.value, got)
 			}
 			checkWarning(t, log.String(), "CORVUS_HTTP3_PORT", trimmed(tc.value), "443", "a port number from 1 to 65535", tc.wantWarn)
+		})
+	}
+}
+
+// CORVUS_HTTP3_RELOAD_DRAIN: seconds, "off" or 0 for workers that never leave the QUIC
+// socket; empty and anything else is the default (0 in Paths), the latter with a warning.
+func TestHTTP3ReloadDrain(t *testing.T) {
+	off := compiler.HTTP3ReloadDrainOff
+	for _, tc := range []struct {
+		value    string
+		want     int
+		wantWarn bool
+	}{
+		{"", 0, false}, {"30", 30, false}, {" 600 ", 600, false}, {"1", 1, false},
+		{"off", off, false}, {"OFF", off, false}, {"0", off, false},
+		{"601", 0, true}, {"-1", 0, true}, {"10s", 0, true}, {"on", 0, true}, {"1.5", 0, true},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			log := captureLog(t)
+			if got := http3ReloadDrain(tc.value); got != tc.want {
+				t.Fatalf("http3ReloadDrain(%q) = %d, want %d", tc.value, got, tc.want)
+			}
+			checkWarning(t, log.String(), "CORVUS_HTTP3_RELOAD_DRAIN", trimmed(tc.value),
+				strconv.Itoa(compiler.DefaultHTTP3ReloadDrain), "off or seconds from 1 to 600", tc.wantWarn)
 		})
 	}
 }

@@ -76,6 +76,11 @@ type Paths struct {
 	// Alt-Svc (CORVUS_HTTP3_PORT; 0 = HTTPSPort).
 	HTTP3     bool
 	HTTP3Port int
+	// HTTP3ReloadDrain is how long, in seconds, a worker that a reload shuts down may go
+	// on reading the QUIC socket for the HTTP/3 requests it is answering
+	// (CORVUS_HTTP3_RELOAD_DRAIN, see HTTP3Drain); 0 = DefaultHTTP3ReloadDrain,
+	// HTTP3ReloadDrainOff = workers never leave the socket.
+	HTTP3ReloadDrain int
 	// Compression lists the response compression algorithms offered, out of "gzip", "br"
 	// and "zstd" (CORVUS_COMPRESSION); nil = the default (DefaultCompression: gzip).
 	Compression []string

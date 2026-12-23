@@ -309,6 +309,29 @@ func http3Port(raw string, def int) int {
 	return n
 }
 
+// http3ReloadDrain reads CORVUS_HTTP3_RELOAD_DRAIN for compiler.Paths.HTTP3ReloadDrain:
+// how many seconds a worker that a reload shuts down may go on reading the QUIC socket for
+// the HTTP/3 requests it is answering (1 to compiler.MaxHTTP3ReloadDrain). "off" or 0:
+// workers never leave the socket, as in 1.12.2 and earlier
+// (compiler.HTTP3ReloadDrainOff). Empty is the default (0); any other value is logged and
+// the default used.
+func http3ReloadDrain(raw string) int {
+	raw = strings.ToLower(strings.TrimSpace(raw))
+	switch raw {
+	case "":
+		return 0
+	case "off", "0":
+		return compiler.HTTP3ReloadDrainOff
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil || n < 1 || n > compiler.MaxHTTP3ReloadDrain {
+		warnUnknownWord("CORVUS_HTTP3_RELOAD_DRAIN", raw, strconv.Itoa(compiler.DefaultHTTP3ReloadDrain),
+			"off or seconds from 1 to "+strconv.Itoa(compiler.MaxHTTP3ReloadDrain))
+		return 0
+	}
+	return n
+}
+
 // compressionSetting reads CORVUS_COMPRESSION: the response compression algorithms the
 // gateway offers, words out of gzip, br and zstd separated by spaces or commas ("off":
 // none). Empty means the default, gzip only (Brotli and Zstandard are opt-in). A value
@@ -609,8 +632,10 @@ func run() error {
 	slog.Info("gateway IPv6", "listen", paths.IPv6, "resolver_aaaa", paths.ResolverIPv6)
 	paths.HTTP3 = http3Allowed(os.Getenv("CORVUS_HTTP3"))
 	paths.HTTP3Port = http3Port(os.Getenv("CORVUS_HTTP3_PORT"), paths.HTTPSPort)
+	paths.HTTP3ReloadDrain = http3ReloadDrain(os.Getenv("CORVUS_HTTP3_RELOAD_DRAIN"))
 	paths.Compression = compressionSetting(os.Getenv("CORVUS_COMPRESSION"))
 	slog.Info("gateway HTTP/3 and compression", "http3_allowed", paths.HTTP3, "http3_port", paths.HTTP3Port,
+		"http3_reload_drain_s", paths.HTTP3Drain(),
 		"compression", strings.Join(paths.Compression, " "))
 	hosts := adminHosts(env("CORVUS_ADMIN_HOSTS", ""), slog.Default())
 	if err := certs.EnsureSelfSigned(paths.DefaultCert, "corvus-default", hosts); err != nil {

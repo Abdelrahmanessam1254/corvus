@@ -146,6 +146,9 @@ http {
     # address cannot make the gateway answer large handshakes to a victim, at the cost
     # of one round trip on new connections.
     quic_retry on;
+    # No quic_host_key: nginx then makes a new key at every reload. With a key that stays,
+    # workers of the old and the new configuration answer each other's packets with
+    # stateless resets the client accepts, which ends requests in flight (nginx PR 1976).
     # Alt-Svc tells browsers HTTP/3 is available, only on TLS connections to the HTTPS
     # port (not on plain HTTP, nor on the PROXY protocol listener, which load balancers
     # use and which has no UDP side). Hosts with HTTP/3 send it (host.conf).
@@ -186,6 +189,17 @@ http {
         require("corvus.rules").seed_bans("{{.P.DataDir}}/run/bans-seed.json")
         require("corvus.accesslog").init("{{.P.DataDir}}/run/corvus-access.sock")
     }
+{{- if and .HTTP3Hosts .P.HTTP3Drain}}
+    # HTTP/3 across a reload (#1122): a reload keeps the QUIC sockets, and a worker of the
+    # previous configuration would go on reading its socket for as long as it lives,
+    # refusing the new connections whose packets it gets. Each worker leaves the socket
+    # when it starts shutting down: at once when it is answering no HTTP/3 request, else
+    # when those are done and the client had time to take the end of the response ({{.P.HTTP3Grace}} to
+    # 10 s), {{.P.HTTP3Drain}} s at most (CORVUS_HTTP3_RELOAD_DRAIN, corvus/h3reload.lua).
+    init_worker_by_lua_block {
+        require("corvus.h3reload").start({{.P.HTTPSPort}}, {{.P.HTTP3Drain}}, {{.P.HTTP3Grace}})
+    }
+{{- end}}
 
     # Protocol upgrades are forwarded on hosts with WebSocket support: WebSocket and others
     # such as Headscale's POST /ts2021 (tailscale-control-protocol). HTTP/2 (h2c, h2, HTTP/2) is

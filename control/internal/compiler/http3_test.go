@@ -107,7 +107,7 @@ func mustNotContain(t *testing.T, what, text string, deny ...string) {
 	}
 }
 
-var h3Words = []string{"quic", "http3", "Alt-Svc", "alt_svc", "ssl_early_data", "return 421"}
+var h3Words = []string{"quic", "http3", "Alt-Svc", "alt_svc", "ssl_early_data", "return 421", "h3reload"}
 
 // No host with HTTP/3: nothing HTTP/3-related is rendered, and allowing HTTP/3
 // gateway-wide changes nothing by itself (the rendering is the same as with it off).
@@ -147,11 +147,44 @@ func TestRenderHTTP3OneHost(t *testing.T) {
 	mustContain(t, "nginx.conf", files["nginx.conf"],
 		"listen 443 quic reuseport default_server;", "quic_retry on;", "ssl_early_data off;",
 		`map "$https:$server_port" $corvus_alt_svc {`, `"on:443" 'h3=":443"; ma=86400';`,
-		"if ($http3) { return 421; }", "ssl_reject_handshake on;")
-	mustNotContain(t, "nginx.conf", files["nginx.conf"], "[::]")
+		"if ($http3) { return 421; }", "ssl_reject_handshake on;",
+		// a worker that shuts down leaves the QUIC socket (#1122): started per worker,
+		// with the port nginx listens on, the default drain time and the grace time
+		"    init_worker_by_lua_block {\n        require(\"corvus.h3reload\").start(443, 600, 2)\n    }\n")
+	// a key that stays across reloads would make both worker generations send stateless
+	// resets clients accept; the idle timeout and worker_shutdown_timeout are not shortened
+	mustNotContain(t, "nginx.conf", files["nginx.conf"], "[::]", "quic_host_key ", "quic_bpf")
+	if n := strings.Count(files["nginx.conf"], "init_worker_by_lua_block"); n != 1 {
+		t.Errorf("init_worker_by_lua_block rendered %d times in nginx.conf, want once (http block)", n)
+	}
 	all, reuse := quicListens(files)
 	if all["443"] != 2 || reuse["443"] != 1 {
 		t.Errorf("quic listens %v, reuseport %v", all, reuse)
+	}
+}
+
+// CORVUS_HTTP3_RELOAD_DRAIN: the drain time is rendered as set (at most the
+// worker_shutdown_timeout), and "off" renders nothing of corvus/h3reload.lua, so that
+// workers behave as in 1.12.2 and earlier.
+func TestRenderHTTP3ReloadDrain(t *testing.T) {
+	for _, tc := range []struct {
+		drain int
+		want  string
+	}{
+		{0, "start(443, 600, 2)"}, {30, "start(443, 30, 2)"}, {1, "start(443, 1, 2)"},
+		{600, "start(443, 600, 2)"}, {9000, "start(443, 600, 2)"}, {HTTP3ReloadDrainOff, ""},
+	} {
+		ctx, st, p, cert, dir := h3Env(t)
+		p.HTTP3ReloadDrain = tc.drain
+		saveHosts(t, ctx, st,
+			&store.ProxyHost{Domains: []string{"h3.example.com"}, Enabled: true, CertificateID: cert, HTTP2: true, HTTP3: true, Gzip: true})
+		conf := renderAll(t, ctx, st, p, dir, "v1")["nginx.conf"]
+		if tc.want == "" {
+			mustNotContain(t, "nginx.conf (drain off)", conf, "h3reload", "init_worker_by_lua_block")
+			mustContain(t, "nginx.conf (drain off)", conf, "listen 443 quic reuseport default_server;")
+			continue
+		}
+		mustContain(t, "nginx.conf", conf, `require("corvus.h3reload").`+tc.want+"\n")
 	}
 }
 

@@ -1557,11 +1557,17 @@ else
 #     client used until #1122 was found (curl 8.14 on OpenSSL's QUIC) that was the client's
 #     own fault, about 1 request in 100 to 1000; with ngtcp2 it was not seen, so look at the
 #     gateway.
-#   - exit 7 or 56 within about a second, right after a configuration change: the gateway
-#     defect in https://github.com/corvus-gateway/corvus/issues/1122. A worker of the
-#     previous configuration still reads the QUIC socket and refuses the new connection.
+#   - exit 7 or 56 within about a second, right after a configuration change:
+#     https://github.com/corvus-gateway/corvus/issues/1122. A worker of the previous
+#     configuration read the packet and refused the new connection. Such a worker leaves
+#     the QUIC socket when it starts shutting down (corvus/h3reload.lua): at once when it
+#     is answering no HTTP/3 request and logged none in the last 2 seconds, else 2 seconds
+#     after the last one (longer after a request that took longer, up to 10 seconds). So
+#     the checks here wait 3 seconds after a change ($H3W) before the next HTTP/3 request;
+#     "across two configuration changes" below checks the rest.
 #   - where 000 is what the check wants (HTTP/3 off, unknown name), curl's exit is not looked at.
 # Every curl here has --max-time, so a request without an answer cannot hold the run.
+H3W=3   # seconds from a configuration change to the next HTTP/3 request (see above)
 H3X=' %{exitcode} %{time_total}'   # appended to each --write-out: how curl ended, for h3verdict
 h3() { docker run --rm --network host "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:8443:$HIP" --resolve "nope.corvus.test:8443:$HIP" "$@"; }
 # h3verdict WANT DESCRIPTION "RESULT EXIT SECONDS": RESULT is what the check compares (the
@@ -1605,7 +1611,7 @@ if [ -n "${CORVUS_CONTAINER:-}" ]; then
 fi
 h3put() { c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$H3H -d "$H3J$1}"; }
 chk "$(h3put ',"http3":true')" 200 "HTTP/3 on for h3.corvus.test"
-sleep 2
+sleep $H3W
 h3verdict "200 3" "HTTP/3 request answered over HTTP/3" "$(h3 -o /dev/null -w "%{http_code} %{http_version}$H3X" "$H3U/")"
 ALT=$(curl -sk -o /dev/null -D - --resolve "h3.corvus.test:8443:$HIP" "https://h3.corvus.test:8443/" | tr -d '\r' | awk -F': ' 'tolower($1)=="alt-svc"{print $2}')
 chk "$ALT" 'h3=":8443"; ma=86400' "Alt-Svc over TCP names the published UDP port"
@@ -1624,36 +1630,38 @@ h3chk 403 "HTTP/3: attack pattern in the query blocked" "$H3U/?q=1%20union%20sel
 h3chk 403 "HTTP/3: request body inspected and blocked" -X POST -H 'Content-Type: application/json' --data-binary '{"user":{"__proto__":{"isAdmin":true}}}' "$H3U/api"
 h3chk 200 "HTTP/3: a clean body passes" -X POST -H 'Content-Type: application/json' --data-binary '{"name":"ok"}' "$H3U/api"
 H3R=$(rule "$(cond itest-h3-rule block '' '{"field":"http.path","operator":"starts_with","value":["/itest-h3-blocked"]}')")
+sleep "$H3W"   # a rule is a configuration change too
 h3chk 403 "HTTP/3: security rule applied" "$H3U/itest-h3-blocked/x"
 c -o /dev/null -X DELETE $A/api/security-rules/$H3R
+sleep "$H3W"
 H3L=$(h3 -o /dev/null -w "%{http_code}$H3X" "$H3U/itest-h3-logged")
 sleep 3
 IP3=$(c "$A/api/traffic/logs?q=/itest-h3-logged&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
 [ -n "$IP3" ] && ok "HTTP/3 request in the access log (client $IP3)" || bad "HTTP/3 request not in the access log (the request: status, curl exit, seconds = ${H3L:-nothing})"
 if [ -n "$IP3" ]; then
   BID3=$(c -X POST $A/api/bans -d "{\"ip\":\"$IP3\",\"duration_s\":600,\"reason\":\"itest-h3\"}" | js "d['id']")
-  sleep 2
+  sleep "$H3W"
   h3chk 403 "HTTP/3: banned client refused" "$H3U/ban-check"
   c -o /dev/null -X DELETE $A/api/bans/$BID3
-  sleep 2
+  sleep "$H3W"
   h3chk 200 "HTTP/3: allowed again after the unban" "$H3U/ban-check"
 fi
 RL3=$(c -X POST $A/api/rate-limits -d '{"name":"itest-h3-strict","requests_per_second":2,"burst":0}' | js "d['rate_limit']['id']")
 chk "$(h3put ',"http3":true,"rate_limit_id":'$RL3)" 200 "rate limit on the HTTP/3 host"
-sleep 2
+sleep $H3W
 codes=$(h3sh 'for i in $(seq 1 20); do h3cc https://h3.corvus.test:8443/rl-$i; echo; done' | sort | uniq -c | tr '\n' ' ')
 case "$codes" in *000*) bad "HTTP/3: burst of 20 requests, some without an answer: $codes";; *429*) ok "HTTP/3: burst of 20 requests limited: $codes";; *) bad "HTTP/3: no 429 in: $codes";; esac
 WR3=$(c -X POST $A/api/waitrooms -d '{"name":"itest-h3-queue","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
 chk "$(h3put ',"http3":true,"waitroom_id":'$WR3',"waitroom_path":"/"')" 200 "access queue on the HTTP/3 host"
-sleep 2
+sleep $H3W
 chk "$(h3sh 'J=/tmp/j; q() { h3cc -c $J -b $J -H "Accept: application/json" https://h3.corvus.test:8443/wq-api; }; echo "$(q) $(q)"')" "429 200" "HTTP/3: access queue cookie check, then admitted"
 chk "$(h3put ',"http3":true,"under_attack":"on","under_attack_config":{"mode":"cookie","ttl_s":600}')" 200 "under attack mode on the HTTP/3 host"
-sleep 2
+sleep $H3W
 R=$(h3 -D - -o /dev/null -w "$H3HOW" -H 'Sec-Fetch-Mode: navigate' -H 'Accept: text/html' "$H3U/ua" | tr -d '\r')
 h3hchk "$(awk 'NR==1 && /^HTTP/{print $2}' <<<"$R")" 403 "HTTP/3: under attack challenge page" "$R"
 grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "HTTP/3: challenge mode header" || bad "HTTP/3: no X-Corvus-Challenge header ($(h3how "$R"))"
 chk "$(h3put ',"http3":true,"under_attack":"off","login":{"enabled":true,"mode":"pin","pin":"itest-h3-pin-1"}')" 200 "login page on the HTTP/3 host"
-sleep 2
+sleep $H3W
 h3chk 302 "HTTP/3: no session, sent to the login page" -H 'Accept: text/html' "$H3U/photos"
 R=$(h3sh 'J=/tmp/j; u=https://h3.corvus.test:8443; k() { h3c -c $J -b $J "$@"; }; kc() { h3cc -c $J -b $J "$@"; }
   cs=$(k "$u/__corvus/login" | sed -n "s/.*name=\"csrf\" value=\"\([^\"]*\)\".*/\1/p" | head -1)
@@ -1661,7 +1669,7 @@ R=$(h3sh 'J=/tmp/j; u=https://h3.corvus.test:8443; k() { h3c -c $J -b $J "$@"; }
   b=$(kc -H "Accept: application/json" "$u/photos"); echo "$a $b"')
 chk "$R" "303 200" "HTTP/3: signed in with the PIN, then the backend answers"
 chk "$(h3put ',"http3":true,"login":{"enabled":false}')" 200 "HTTP/3 host back to plain settings"
-sleep 2
+sleep $H3W
 R=$(h3 -o /dev/null -D - -w "$H3HOW" -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$H3U/cz" | tr -d '\r')
 h3hchk "$(awk -F': ' 'tolower($1)=="content-encoding"{print $2}' <<<"$R")" br "HTTP/3: Brotli" "$R"
 # HTTP/3 over IPv6: a client on the gateway's IPv6 network (CORVUS_H3_NET6, set by
@@ -1686,18 +1694,116 @@ else
   chk "$(h3put ',"http3":true,"block_exploits":false')" 200 "configuration change after the IPv6 request"
   h3chk 200 "HTTP/3 over IPv4 answered right after the reload that follows the IPv6 request" "$H3U/itest-h3-after-ipv6"
 fi
+# HTTP/3 across a configuration change (#1122). A reload keeps the QUIC sockets, and each
+# worker of the previous configuration shares its socket with a new one. It has to stop
+# reading it when it shuts down (corvus/h3reload.lua): a worker that went on reading would
+# refuse the new connections whose packets it gets (curl exit 7 or 56 within a second), for
+# as long as it lives. But not while it is still answering an HTTP/3 request: from then on
+# it hears nothing from that client, and what is left of the response is lost.
+# h3fails FILE [FROM TO]...: FILE has one request a line, "START STATUS EXIT SECONDS" (START
+# in epoch seconds). Prints "FAILED TOTAL SPARED: how the failed ones ended"; a failed
+# request that was under way between a FROM and its TO is spared (counted apart).
+h3fails() {
+  $PY -c '
+import sys, collections
+w = [float(x) for x in sys.argv[2:]]
+spans = list(zip(w[0::2], w[1::2]))
+total = spared = 0; how = collections.Counter()
+for line in open(sys.argv[1]):
+    f = line.split()
+    if len(f) != 4: continue
+    total += 1
+    if f[1] == "200": continue
+    start, secs = float(f[0]), float(f[3])
+    if any(start <= hi and start + secs >= lo for lo, hi in spans): spared += 1
+    else: how["%s curl exit %s after %.1fs" % (f[1], f[2], secs)] += 1
+print("%d %d %d: %s" % (sum(how.values()), total, spared, ", ".join("%d x %s" % (n, k) for k, n in how.most_common(4)) or "none"))' "$@"
+}
+# h3now [PLUS]: the time in epoch seconds, PLUS seconds later
+h3now() { $PY -c 'import sys, time; print("%.3f" % (time.time() + float(sys.argv[1])))' "${1:-0}"; }
+# h3loop: requests one after the other, each a new connection, in the format h3fails reads;
+# $1 requests, or with a second argument for that many seconds
+H3LOOP='h3loop() { i=0; end=$(( $(date +%s) + ${2:-100000} )); while [ $i -lt $1 ] && [ $(date +%s) -lt $end ]; do i=$((i+1))
+  echo "$(date +%s.%N) $(h3c --max-time 5 -o /dev/null -w "%{http_code} %{exitcode} %{time_total}" https://h3.corvus.test:8443/itest-h3-reload)"; done; }
+'
+# 1. Workers of the previous configuration held by long requests over TCP (as a download
+#    or a WebSocket holds them, up to worker_shutdown_timeout): new HTTP/3 connections are
+#    answered all the same. 24 requests, so that every worker has one.
+H3HOLD=()
+for _ in $(seq 1 24); do
+  curl -sk -o /dev/null --max-time 60 --resolve "h3.corvus.test:8443:$HIP" "$H3U/?wait=40s" &
+  H3HOLD+=($!)
+done
+sleep 1
+chk "$(h3put ',"http3":true,"upstream_timeout_s":61')" 200 "configuration change while long requests are being answered"
+sleep "$H3W"
+if [ -n "${CORVUS_CONTAINER:-}" ]; then
+  OLDW=$(docker top "$CORVUS_CONTAINER" 2>/dev/null | grep -c 'worker process is shutting down')
+  [ "$OLDW" -gt 0 ] && ok "$OLDW worker(s) of the previous configuration held by the long requests" || bad "no worker of the previous configuration is held by the long requests: the next check shows nothing"
+fi
+h3sh "$H3LOOP"'h3loop 20' > "$T/h3held.txt"
+R=$(h3fails "$T/h3held.txt")
+read -r H3F H3N _ <<<"${R%%:*}"
+[ "$H3F $H3N" = "0 20" ] && ok "HTTP/3: 20 of 20 new connections answered while workers of the previous configuration are held" || bad "HTTP/3: new connections while workers of the previous configuration are held: $H3F of $H3N failed (${R#*: }); #1122"
+kill "${H3HOLD[@]}" 2>/dev/null
+wait "${H3HOLD[@]}" 2>/dev/null
+# 2. Short requests, one after the other, across two configuration changes: none fails
+#    from 3 seconds after a change on. Before that they may: for about 100 ms nginx runs
+#    the workers of both configurations side by side, and a worker that has just answered
+#    an HTTP/3 request stays on the socket for 2 more seconds (the end of that response
+#    may still be on its way), in which it refuses the new connections it reads.
+#    Two changes, because without the fix a worker now and then leaves in under a second.
+h3sh "$H3LOOP"'h3loop 100000 20' > "$T/h3loop.txt" &
+H3LP=$!
+sleep 4
+T1=$(h3now)
+chk "$(h3put ',"http3":true,"upstream_timeout_s":62')" 200 "configuration change during short HTTP/3 requests"
+T2=$(h3now "$H3W")
+sleep 7
+T3=$(h3now)
+chk "$(h3put ',"http3":true,"upstream_timeout_s":63')" 200 "a second configuration change during short HTTP/3 requests"
+T4=$(h3now "$H3W")
+wait "$H3LP"
+R=$(h3fails "$T/h3loop.txt" "$T1" "$T2" "$T3" "$T4")
+read -r H3F H3N H3S <<<"${R%%:*}"
+if [ "${H3N:-0}" -lt 50 ]; then bad "HTTP/3 across configuration changes: only ${H3N:-0} requests were sent in 20 s"
+elif [ "$H3F" = 0 ]; then ok "HTTP/3: $H3N requests across two configuration changes, none failed later than $H3W s after a change ($H3S failed within)"
+else bad "HTTP/3: $H3F of $H3N requests across two configuration changes failed later than $H3W s after a change (${R#*: }; $H3S more within); #1122"; fi
+# 3. Downloads under way when a change is applied are completed: four of 4 MB that the
+#    client reads at 500 KB a second (8 seconds), the change 2 seconds in. The workers
+#    answering them must stay on the QUIC socket until the client has everything: one
+#    that leaves earlier (after 3 seconds, in a first version of the fix) no longer gets
+#    the client's acknowledgements, the download stops after 2 to 3 MB and never ends
+#    (curl exit 18 at the 60 s QUIC idle timeout, or 28 at --max-time): none of four
+#    completes then. While both generations read the socket a download is slower (the
+#    client sends again what the other worker read): 8 to 20 seconds as a rule, but 1 in
+#    60 took 41 seconds and 1 in 87 stopped for good in the tests, with the fix as
+#    without it. Hence --max-time 90, and three of the four are enough.
+sleep "$H3W"
+h3sh 'for i in 1 2 3 4; do
+  curl --http3-only -sk --max-time 90 --limit-rate 500k --resolve "h3.corvus.test:8443:$HIP" -o /dev/null -w "%{http_code} %{exitcode} %{size_download} %{time_total}\n" "https://h3.corvus.test:8443/data?size=4&unit=MB" &
+done; wait' > "$T/h3dl.txt" &
+H3DP=$!
+sleep 2
+chk "$(h3put ',"http3":true,"upstream_timeout_s":64')" 200 "configuration change during HTTP/3 downloads"
+wait "$H3DP"
+H3D=$(awk '$1=="200" && $2=="0" && $3=="4194304" && $4>=6 {n++} END{print n+0}' "$T/h3dl.txt")
+H3DH=$(awk '{printf "%sstatus %s curl exit %s after %.0fs with %d KB", (NR>1?"; ":""), $1, $2, $4, $3/1024}' "$T/h3dl.txt")
+[ "$H3D" -ge 3 ] && ok "HTTP/3: $H3D of 4 downloads under way during a configuration change completed ($H3DH)" || bad "HTTP/3: downloads under way during a configuration change: only $H3D of 4 completed ($H3DH); #1122"
 chk "$(h3put ',"http3":false')" 200 "HTTP/3 off again"
 sleep 2
 # Workers of the configuration that still had HTTP/3 keep their UDP socket until they have
 # exited; they are waited for, so that no answer means HTTP/3 is off and not a request
-# that reached a worker on its way out.
+# that reached a worker on its way out. A worker that was answering an HTTP/3 request when
+# a change came (the checks above) can stay until that connection's idle timeout, 65 s
+# (keepalive_timeout), when the packet that closes the connection went to the other worker.
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
   OLDW=1
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 80); do
     OLDW=$(docker top "$CORVUS_CONTAINER" 2>/dev/null | grep -c 'worker process is shutting down')
     [ "$OLDW" = 0 ] && break; sleep 1
   done
-  chk "$OLDW" 0 "HTTP/3 off: no worker of the previous configuration left after 30 s"
+  chk "$OLDW" 0 "HTTP/3 off: no worker of the previous configuration left after 80 s"
 fi
 h3chk 000 "HTTP/3 off: no QUIC answer any more" "$H3U/"
 if [ -n "${CORVUS_CONTAINER:-}" ]; then

@@ -39,6 +39,49 @@ func (p Paths) AltSvcPort() int {
 	return p.HTTPSPort
 }
 
+// HTTP/3 across a reload (gateway/lua/corvus/h3reload.lua, #1122). A worker that starts
+// shutting down stops reading its QUIC socket, which the workers of the new configuration
+// read too: at once when it is answering no HTTP/3 request, else a grace time after the
+// last of them, and after the drain time at the latest. While it waits, new HTTP/3
+// connections whose packets it reads fail; after it, what is left of a request still
+// being answered is lost.
+const (
+	// DefaultHTTP3ReloadDrain is the CORVUS_HTTP3_RELOAD_DRAIN default, in seconds: the
+	// worker_shutdown_timeout (nginx.conf.tmpl), after which a worker is gone anyway. So
+	// by default no HTTP/3 response is cut short because the time is up, and a worker
+	// leaves the socket early only when its HTTP/3 requests are done.
+	DefaultHTTP3ReloadDrain = 600
+	// MaxHTTP3ReloadDrain is the longest drain time that means anything: the
+	// worker_shutdown_timeout.
+	MaxHTTP3ReloadDrain = 600
+	// HTTP3ReloadDrainOff is the Paths.HTTP3ReloadDrain value that switches the whole
+	// thing off: workers that shut down go on reading the QUIC socket, as in 1.12.2 and
+	// earlier.
+	HTTP3ReloadDrainOff = -1
+	// HTTP3ReloadGraceSeconds is the shortest time a worker that shuts down still reads
+	// the socket after an HTTP/3 request of its own was logged (it stays as long as the
+	// request took, up to 10 s: h3reload.lua). The log phase comes when the response has
+	// been handed to the QUIC stream, not when the client has it: with no grace time 18
+	// of 24 downloads at 50 KB/s lost their end in the tests, and 3 of 24 at 500 KB/s.
+	HTTP3ReloadGraceSeconds = 2
+)
+
+// HTTP3Drain is the drain time for the templates, in seconds; 0 = off (nothing rendered).
+func (p Paths) HTTP3Drain() int {
+	switch {
+	case p.HTTP3ReloadDrain < 0:
+		return 0
+	case p.HTTP3ReloadDrain == 0:
+		return DefaultHTTP3ReloadDrain
+	case p.HTTP3ReloadDrain > MaxHTTP3ReloadDrain:
+		return MaxHTTP3ReloadDrain
+	}
+	return p.HTTP3ReloadDrain
+}
+
+// HTTP3Grace is HTTP3ReloadGraceSeconds for the templates.
+func (p Paths) HTTP3Grace() int { return HTTP3ReloadGraceSeconds }
+
 // compressionOff returns the directives that turn compression off for a host: none while
 // the host compresses. Only algorithms the gateway offers are listed, and a directive the
 // advanced configuration sets itself at server level is left to it (nginx rejects a
