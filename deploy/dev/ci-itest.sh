@@ -102,13 +102,38 @@ r=$(c -X POST "$A/api/proxy-hosts" -d "{\"domains\":[\"$CORVUS_HOST\"],\"forward
 [ "$r" = 201 ] || die "first proxy host answered $r"
 sleep 3
 
-# HTTP/3 checks: a curl with HTTP/3 (Alpine's has none; Debian's uses nghttp3 and OpenSSL 3.5),
-# from a digest-pinned base image, run by itest.sh on the host's network
+# HTTP/3 checks: the client is curl built with ngtcp2, run by itest.sh in its own container on
+# the host's network. Debian trixie's own curl (8.14) has HTTP/3 on OpenSSL's QUIC, and that
+# one leaves about 1 request in 100 to 1000 unanswered against a server that announces a QPACK
+# dynamic table, as nginx does (curl exit 28 after --max-time; found with #1122). The curl in
+# trixie-backports is built with ngtcp2. Alpine's curl and the curlimages/curl image have no
+# HTTP/3. The base image is pinned by the digest of its multi-arch index (amd64, arm64); the
+# packages come from Debian's own archive only, and curl -V is checked below.
 H3_BASE=debian:trixie-slim@sha256:353279db7fe205451ab3aaf24621c31ce51c344b72fc8a1e9e8003dc03833747
 CORVUS_H3_IMAGE=corvus-itest-h3curl:local
-printf 'FROM %s\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null && rm -rf /var/lib/apt/lists/*\n' "$H3_BASE" \
-  | docker build -q -t "$CORVUS_H3_IMAGE" - >/dev/null || die "HTTP/3 client image"
-grep -q 'HTTP3' <<<"$(docker run --rm "$CORVUS_H3_IMAGE" curl -V)" || die "the HTTP/3 client's curl has no HTTP3 feature"
+# Error-Mode=any: an index that cannot be fetched fails the build (apt-get update only warns
+# by default, and the install would then find no backports). The build is tried three times,
+# for an archive mirror that does not answer for a moment.
+h3_image() {
+  printf '%s\n' "FROM $H3_BASE" \
+    'RUN echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list \' \
+    ' && apt-get update -qq -o APT::Update::Error-Mode=any -o Acquire::Retries=3 \' \
+    ' && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -o Acquire::Retries=3 -t trixie-backports curl ca-certificates >/dev/null \' \
+    ' && rm -rf /var/lib/apt/lists/*' \
+    | docker build -q -t "$CORVUS_H3_IMAGE" - 2>&1
+}
+h3_ok=""
+for h3_try in 1 2 3; do
+  h3_out=$(h3_image) && { h3_ok=1; break; }
+  echo "ci-itest: building the HTTP/3 client image failed (attempt $h3_try of 3)"
+  printf '%s\n' "$h3_out" | tail -20
+  [ "$h3_try" = 3 ] || sleep 10
+done
+[ -n "$h3_ok" ] || die "HTTP/3 client image"
+H3_CURL=$(docker run --rm "$CORVUS_H3_IMAGE" curl -V 2>&1)
+grep -q 'HTTP3' <<<"$H3_CURL" || die "the HTTP/3 client's curl has no HTTP3 feature: $(head -1 <<<"$H3_CURL")"
+grep -q 'ngtcp2' <<<"$H3_CURL" || die "the HTTP/3 client's curl is not built with ngtcp2, so a failed HTTP/3 check could be the client's fault: $(head -1 <<<"$H3_CURL")"
+echo "ci-itest: HTTP/3 client: $(head -1 <<<"$H3_CURL")"
 export CORVUS_H3_IMAGE
 
 # large IP list feed checks: served by the fixtures service, memory read with docker stats

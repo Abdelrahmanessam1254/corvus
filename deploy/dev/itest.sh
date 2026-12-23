@@ -1543,12 +1543,51 @@ c -o /dev/null -X DELETE $A/api/proxy-hosts/$CPH
 
 if [ -z "${CORVUS_H3_IMAGE:-}" ]; then
   echo "  SKIP  HTTP/3 checks: no HTTP/3 client image (CORVUS_H3_IMAGE, set by ci-itest.sh)"
+elif ! grep -q 'ngtcp2' <<<"$(docker run --rm "$CORVUS_H3_IMAGE" curl -V 2>&1)"; then
+  # curl's other QUIC backend (OpenSSL's, as in Debian trixie's curl 8.14) leaves a request
+  # unanswered now and then, which reads like a gateway fault: see the note below.
+  bad "HTTP/3 checks not run: the curl in $CORVUS_H3_IMAGE is not built with ngtcp2 (curl -V does not name it) or the image cannot be run; ci-itest.sh builds a client that is"
 else
-# HTTP/3 client: curl with HTTP/3 in its own container on the host's network; UDP 443 of
-# the gateway is published on 8443. h3sh runs a shell there (several requests, a cookie jar).
-h3sh() { docker run --rm --network host -e HIP="$HIP" -e PAD="$PAD" "$CORVUS_H3_IMAGE" sh -c "$1"; }
+# HTTP/3 client: curl with HTTP/3 (ngtcp2) in its own container on the host's network; UDP
+# 443 of the gateway is published on 8443. Every request is a new QUIC connection.
+#
+# Reading a failure here. No check is repeated when it fails, and a failed one says how
+# curl ended, "got 000, want 200; curl exit 28 after 10.0s":
+#   - exit 28 after the whole --max-time (10 s): the request was never answered. With the
+#     client used until #1122 was found (curl 8.14 on OpenSSL's QUIC) that was the client's
+#     own fault, about 1 request in 100 to 1000; with ngtcp2 it was not seen, so look at the
+#     gateway.
+#   - exit 7 or 56 within about a second, right after a configuration change: the gateway
+#     defect in https://github.com/corvus-gateway/corvus/issues/1122. A worker of the
+#     previous configuration still reads the QUIC socket and refuses the new connection.
+#   - where 000 is what the check wants (HTTP/3 off, unknown name), curl's exit is not looked at.
+# Every curl here has --max-time, so a request without an answer cannot hold the run.
+H3X=' %{exitcode} %{time_total}'   # appended to each --write-out: how curl ended, for h3verdict
 h3() { docker run --rm --network host "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:8443:$HIP" --resolve "nope.corvus.test:8443:$HIP" "$@"; }
-h3code() { h3 -o /dev/null -w '%{http_code}' "$@"; }
+# h3verdict WANT DESCRIPTION "RESULT EXIT SECONDS": RESULT is what the check compares (the
+# status code, or more than one word); the last two words are curl's exit code and total time.
+h3verdict() {
+  local got=${3% * *} rest=${3#"${3% * *}"} ex secs
+  read -r ex secs <<<"$rest"
+  if [ -z "$3" ]; then bad "$2 (the client container printed nothing, want $1)"
+  elif [ "$got" = "$1" ]; then ok "$2 ($got)"
+  else bad "$2 (got $got, want $1; curl exit ${ex:-?} after $(LC_ALL=C printf '%.1f' "${secs:-0}" 2>/dev/null)s)"; fi
+}
+# h3chk WANT DESCRIPTION CURL-ARGUMENTS...: one request, its status code compared.
+h3chk() { local want=$1 desc=$2; shift 2; h3verdict "$want" "$desc" "$(h3 -o /dev/null -w "%{http_code}$H3X" "$@")"; }
+# Checks on response headers: fetched with -D - and -w "$H3HOW", which adds a last line
+# saying how curl ended. h3hchk GOT WANT DESCRIPTION HEADERS is chk with that in the FAIL line.
+H3HOW='curl-ended: exit %{exitcode} after %{time_total}s\n'
+h3how() { awk -F': ' '$1=="curl-ended"{print "curl " $2}' <<<"$1"; }
+h3hchk() { if [ "$1" = "$2" ]; then ok "$3 ($1)"; else bad "$3 (got ${1:-nothing}, want $2; $(h3how "$4"))"; fi; }
+# h3sh runs a shell in the client container (several requests, a cookie jar), with two
+# functions: h3c is curl with the same options as h3, and h3cc prints the status code of
+# one request, followed by how curl ended when there was none: 000(curl exit 28 after 10.0s).
+H3PRE='h3c() { curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:8443:$HIP" "$@"; }
+h3cc() { r=$(h3c -o /dev/null -w "%{http_code} %{exitcode} %{time_total}" "$@"); set -- $r
+  if [ "${1:-000}" = 000 ]; then printf "000(curl exit %s after %.1fs)" "${2:-?}" "${3:-0}"; else printf %s "$1"; fi; }
+'
+h3sh() { docker run --rm --network host -e HIP="$HIP" -e PAD="$PAD" "$CORVUS_H3_IMAGE" sh -c "$H3PRE$1"; }
 H3U=https://h3.corvus.test:8443
 CID3=$(c -X POST $A/api/certificates/acme -d '{"domains":["h3.corvus.test","tcp3.corvus.test"],"email":"ops@corvus.test","challenge":"http-01"}' | js "d['id']")
 st=pending; for i in $(seq 1 40); do st=$(c $A/api/certificates | js "[x['status'] for x in d if x['id']==$CID3][0]"); [ "$st" != pending ] && break; sleep 2; done
@@ -1560,14 +1599,14 @@ chk "$(echo "$R" | js "d['proxy_host']['http3']")" False "a new host has HTTP/3 
 T3H=$(c -X POST $A/api/proxy-hosts -d '{"domains":["tcp3.corvus.test"],"forward_host":"demo","forward_port":80,"certificate_id":'$CID3'}' | js "d['proxy_host']['id']")
 chk "$(c -o /dev/null -w '%{http_code}' -X POST $A/api/proxy-hosts -d '{"domains":["noh3.corvus.test"],"forward_host":"demo","forward_port":80,"http3":true}')" 422 "HTTP/3 without a certificate refused"
 sleep 2
-chk "$(h3code "$H3U/")" 000 "HTTP/3 off: no QUIC answer"
+h3chk 000 "HTTP/3 off: no QUIC answer" "$H3U/"
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
   chk "$(docker exec "$CORVUS_CONTAINER" grep -c quic /data/nginx/current/nginx.conf)" 0 "no host with HTTP/3: nothing QUIC in nginx.conf"
 fi
 h3put() { c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$H3H -d "$H3J$1}"; }
 chk "$(h3put ',"http3":true')" 200 "HTTP/3 on for h3.corvus.test"
 sleep 2
-chk "$(h3 -o /dev/null -w '%{http_code} %{http_version}' "$H3U/")" "200 3" "HTTP/3 request answered over HTTP/3"
+h3verdict "200 3" "HTTP/3 request answered over HTTP/3" "$(h3 -o /dev/null -w "%{http_code} %{http_version}$H3X" "$H3U/")"
 ALT=$(curl -sk -o /dev/null -D - --resolve "h3.corvus.test:8443:$HIP" "https://h3.corvus.test:8443/" | tr -d '\r' | awk -F': ' 'tolower($1)=="alt-svc"{print $2}')
 chk "$ALT" 'h3=":8443"; ma=86400' "Alt-Svc over TCP names the published UDP port"
 chk "$(curl -sk -o /dev/null -D - --resolve "tcp3.corvus.test:8443:$HIP" "https://tcp3.corvus.test:8443/" | tr -d '\r' | grep -ci '^alt-svc')" 0 "no Alt-Svc for a host with HTTP/3 off"
@@ -1578,52 +1617,53 @@ if [ -n "${CORVUS_CONTAINER:-}" ]; then
   RP=$(docker exec "$CORVUS_CONTAINER" sh -c 'f="/data/nginx/current/nginx.conf /data/nginx/current/hosts/*.conf"; v6=0; grep -q "listen \[::\]:443 ssl default_server" /data/nginx/current/nginx.conf && v6=1; echo "$(cat $f | grep -c "listen 443 quic reuseport") $(cat $f | grep -c "listen \[::\]:443 quic reuseport") $v6"')
   chk "${RP% *}" "1 ${RP##* }" "exactly one quic listen with reuseport per address (IPv4, IPv6 when on)"
 fi
-chk "$(h3code -H 'Host: tcp3.corvus.test' "$H3U/")" 421 "a host without HTTP/3 on a shared certificate: 421 over HTTP/3 (coalescing)"
-chk "$(h3code "https://nope.corvus.test:8443/")" 000 "unknown name: QUIC handshake refused"
+h3chk 421 "a host without HTTP/3 on a shared certificate: 421 over HTTP/3 (coalescing)" -H 'Host: tcp3.corvus.test' "$H3U/"
+h3chk 000 "unknown name: QUIC handshake refused" "https://nope.corvus.test:8443/"
 # the gateway's checks, over HTTP/3
-chk "$(h3code "$H3U/?q=1%20union%20select%201")" 403 "HTTP/3: attack pattern in the query blocked"
-chk "$(h3code -X POST -H 'Content-Type: application/json' --data-binary '{"user":{"__proto__":{"isAdmin":true}}}' "$H3U/api")" 403 "HTTP/3: request body inspected and blocked"
-chk "$(h3code -X POST -H 'Content-Type: application/json' --data-binary '{"name":"ok"}' "$H3U/api")" 200 "HTTP/3: a clean body passes"
+h3chk 403 "HTTP/3: attack pattern in the query blocked" "$H3U/?q=1%20union%20select%201"
+h3chk 403 "HTTP/3: request body inspected and blocked" -X POST -H 'Content-Type: application/json' --data-binary '{"user":{"__proto__":{"isAdmin":true}}}' "$H3U/api"
+h3chk 200 "HTTP/3: a clean body passes" -X POST -H 'Content-Type: application/json' --data-binary '{"name":"ok"}' "$H3U/api"
 H3R=$(rule "$(cond itest-h3-rule block '' '{"field":"http.path","operator":"starts_with","value":["/itest-h3-blocked"]}')")
-chk "$(h3code "$H3U/itest-h3-blocked/x")" 403 "HTTP/3: security rule applied"
+h3chk 403 "HTTP/3: security rule applied" "$H3U/itest-h3-blocked/x"
 c -o /dev/null -X DELETE $A/api/security-rules/$H3R
-h3code "$H3U/itest-h3-logged" >/dev/null
+H3L=$(h3 -o /dev/null -w "%{http_code}$H3X" "$H3U/itest-h3-logged")
 sleep 3
 IP3=$(c "$A/api/traffic/logs?q=/itest-h3-logged&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
-[ -n "$IP3" ] && ok "HTTP/3 request in the access log (client $IP3)" || bad "HTTP/3 request not in the access log"
+[ -n "$IP3" ] && ok "HTTP/3 request in the access log (client $IP3)" || bad "HTTP/3 request not in the access log (the request: status, curl exit, seconds = ${H3L:-nothing})"
 if [ -n "$IP3" ]; then
   BID3=$(c -X POST $A/api/bans -d "{\"ip\":\"$IP3\",\"duration_s\":600,\"reason\":\"itest-h3\"}" | js "d['id']")
   sleep 2
-  chk "$(h3code "$H3U/ban-check")" 403 "HTTP/3: banned client refused"
+  h3chk 403 "HTTP/3: banned client refused" "$H3U/ban-check"
   c -o /dev/null -X DELETE $A/api/bans/$BID3
   sleep 2
-  chk "$(h3code "$H3U/ban-check")" 200 "HTTP/3: allowed again after the unban"
+  h3chk 200 "HTTP/3: allowed again after the unban" "$H3U/ban-check"
 fi
 RL3=$(c -X POST $A/api/rate-limits -d '{"name":"itest-h3-strict","requests_per_second":2,"burst":0}' | js "d['rate_limit']['id']")
 chk "$(h3put ',"http3":true,"rate_limit_id":'$RL3)" 200 "rate limit on the HTTP/3 host"
 sleep 2
-codes=$(h3sh 'for i in $(seq 1 20); do curl --http3-only -sk -o /dev/null -w "%{http_code}\n" --resolve h3.corvus.test:8443:$HIP https://h3.corvus.test:8443/rl-$i; done' | sort | uniq -c | tr '\n' ' ')
-case "$codes" in *429*) ok "HTTP/3: burst of 20 requests limited: $codes";; *) bad "HTTP/3: no 429 in: $codes";; esac
+codes=$(h3sh 'for i in $(seq 1 20); do h3cc https://h3.corvus.test:8443/rl-$i; echo; done' | sort | uniq -c | tr '\n' ' ')
+case "$codes" in *000*) bad "HTTP/3: burst of 20 requests, some without an answer: $codes";; *429*) ok "HTTP/3: burst of 20 requests limited: $codes";; *) bad "HTTP/3: no 429 in: $codes";; esac
 WR3=$(c -X POST $A/api/waitrooms -d '{"name":"itest-h3-queue","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
 chk "$(h3put ',"http3":true,"waitroom_id":'$WR3',"waitroom_path":"/"')" 200 "access queue on the HTTP/3 host"
 sleep 2
-chk "$(h3sh 'J=/tmp/j; q() { curl --http3-only -sk -c $J -b $J -o /dev/null -w "%{http_code}" -H "Accept: application/json" --resolve h3.corvus.test:8443:$HIP https://h3.corvus.test:8443/wq-api; }; echo "$(q) $(q)"')" "429 200" "HTTP/3: access queue cookie check, then admitted"
+chk "$(h3sh 'J=/tmp/j; q() { h3cc -c $J -b $J -H "Accept: application/json" https://h3.corvus.test:8443/wq-api; }; echo "$(q) $(q)"')" "429 200" "HTTP/3: access queue cookie check, then admitted"
 chk "$(h3put ',"http3":true,"under_attack":"on","under_attack_config":{"mode":"cookie","ttl_s":600}')" 200 "under attack mode on the HTTP/3 host"
 sleep 2
-R=$(h3 -D - -o /dev/null -H 'Sec-Fetch-Mode: navigate' -H 'Accept: text/html' "$H3U/ua" | tr -d '\r')
-chk "$(echo "$R" | head -1 | cut -d' ' -f2)" 403 "HTTP/3: under attack challenge page"
-grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "HTTP/3: challenge mode header" || bad "HTTP/3: no X-Corvus-Challenge header"
+R=$(h3 -D - -o /dev/null -w "$H3HOW" -H 'Sec-Fetch-Mode: navigate' -H 'Accept: text/html' "$H3U/ua" | tr -d '\r')
+h3hchk "$(awk 'NR==1 && /^HTTP/{print $2}' <<<"$R")" 403 "HTTP/3: under attack challenge page" "$R"
+grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "HTTP/3: challenge mode header" || bad "HTTP/3: no X-Corvus-Challenge header ($(h3how "$R"))"
 chk "$(h3put ',"http3":true,"under_attack":"off","login":{"enabled":true,"mode":"pin","pin":"itest-h3-pin-1"}')" 200 "login page on the HTTP/3 host"
 sleep 2
-chk "$(h3code -H 'Accept: text/html' "$H3U/photos")" 302 "HTTP/3: no session, sent to the login page"
-R=$(h3sh 'J=/tmp/j; u=https://h3.corvus.test:8443; k() { curl --http3-only -sk -c $J -b $J --resolve h3.corvus.test:8443:$HIP "$@"; }
+h3chk 302 "HTTP/3: no session, sent to the login page" -H 'Accept: text/html' "$H3U/photos"
+R=$(h3sh 'J=/tmp/j; u=https://h3.corvus.test:8443; k() { h3c -c $J -b $J "$@"; }; kc() { h3cc -c $J -b $J "$@"; }
   cs=$(k "$u/__corvus/login" | sed -n "s/.*name=\"csrf\" value=\"\([^\"]*\)\".*/\1/p" | head -1)
-  a=$(k -o /dev/null -w "%{http_code}" --data-urlencode "csrf=$cs" --data-urlencode "r=/photos" --data-urlencode "secret=itest-h3-pin-1" "$u/__corvus/login")
-  b=$(k -o /dev/null -w "%{http_code}" -H "Accept: application/json" "$u/photos"); echo "$a $b"')
+  a=$(kc --data-urlencode "csrf=$cs" --data-urlencode "r=/photos" --data-urlencode "secret=itest-h3-pin-1" "$u/__corvus/login")
+  b=$(kc -H "Accept: application/json" "$u/photos"); echo "$a $b"')
 chk "$R" "303 200" "HTTP/3: signed in with the PIN, then the backend answers"
 chk "$(h3put ',"http3":true,"login":{"enabled":false}')" 200 "HTTP/3 host back to plain settings"
 sleep 2
-chk "$(h3 -o /dev/null -D - -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$H3U/cz" | tr -d '\r' | awk -F': ' 'tolower($1)=="content-encoding"{print $2}')" br "HTTP/3: Brotli"
+R=$(h3 -o /dev/null -D - -w "$H3HOW" -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$H3U/cz" | tr -d '\r')
+h3hchk "$(awk -F': ' 'tolower($1)=="content-encoding"{print $2}' <<<"$R")" br "HTTP/3: Brotli" "$R"
 # HTTP/3 over IPv6: a client on the gateway's IPv6 network (CORVUS_H3_NET6, set by
 # ci-itest.sh when Docker could create one) sends a request to the gateway container's
 # IPv6 address, UDP 443. Skipped where there is no such network.
@@ -1635,7 +1675,7 @@ if [ -z "$H6" ]; then
   echo "  SKIP  HTTP/3 over IPv6: the gateway has no IPv6 network (ci-itest.sh adds one where the Docker daemon can create an IPv6 network)"
 else
   chk "$(docker exec "$CORVUS_CONTAINER" sh -c 'cat /data/nginx/current/nginx.conf /data/nginx/current/hosts/*.conf | grep -c "listen \[::\]:443 quic reuseport"')" 1 "IPv6 network: the gateway has a quic listen on [::]"
-  chk "$(docker run --rm --network "$CORVUS_H3_NET6" "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:443:[$H6]" -o /dev/null -w '%{http_code} %{http_version} %{remote_ip}' "https://h3.corvus.test/itest-h3-ipv6")" "200 3 $H6" "HTTP/3 request over IPv6 answered over HTTP/3"
+  h3verdict "200 3 $H6" "HTTP/3 request over IPv6 answered over HTTP/3" "$(docker run --rm --network "$CORVUS_H3_NET6" "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:443:[$H6]" -o /dev/null -w "%{http_code} %{http_version} %{remote_ip}$H3X" "https://h3.corvus.test/itest-h3-ipv6")"
   sleep 3
   IP6=$(c "$A/api/traffic/logs?q=/itest-h3-ipv6&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
   case "$IP6" in *:*) ok "HTTP/3 over IPv6: request logged with the client's IPv6 address ($IP6)" ;; *) bad "HTTP/3 over IPv6: request not logged with an IPv6 client address (got '$IP6')" ;; esac
@@ -1644,7 +1684,7 @@ else
   # same UDP socket as the new ones and could leave new requests unanswered, so this is
   # checked: the request right after the reload is answered, over IPv4 as before.
   chk "$(h3put ',"http3":true,"block_exploits":false')" 200 "configuration change after the IPv6 request"
-  chk "$(h3code "$H3U/itest-h3-after-ipv6")" 200 "HTTP/3 over IPv4 answered right after the reload that follows the IPv6 request"
+  h3chk 200 "HTTP/3 over IPv4 answered right after the reload that follows the IPv6 request" "$H3U/itest-h3-after-ipv6"
 fi
 chk "$(h3put ',"http3":false')" 200 "HTTP/3 off again"
 sleep 2
@@ -1659,7 +1699,7 @@ if [ -n "${CORVUS_CONTAINER:-}" ]; then
   done
   chk "$OLDW" 0 "HTTP/3 off: no worker of the previous configuration left after 30 s"
 fi
-chk "$(h3code "$H3U/")" 000 "HTTP/3 off: no QUIC answer any more"
+h3chk 000 "HTTP/3 off: no QUIC answer any more" "$H3U/"
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
   chk "$(docker exec "$CORVUS_CONTAINER" grep -c quic /data/nginx/current/nginx.conf)" 0 "no host with HTTP/3: the QUIC listener is gone"
 fi

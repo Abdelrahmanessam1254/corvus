@@ -78,6 +78,21 @@ console says so under the switch. `Alt-Svc` is cached by browsers for up to a da
 (`ma=86400`): until then they try UDP first and fall back to TCP when it does not answer, which can
 add a short delay to the first request.
 
+## Known limitation { #known-limitation }
+
+After a configuration change (anything saved in the console that reloads the gateway), **new
+HTTP/3 connections can fail for a while**. Usually that lasts from a few seconds to some tens of seconds, and mostly when HTTP/3 requests are
+being served at the moment of the change. It lasts longer
+while long-lived connections such as WebSockets or downloads are still open from before the change,
+up to 10 minutes.
+
+- Browsers normally fall back to HTTP/2 over TCP, so pages should still load, though the first
+  requests can be slow or stall for a moment. This has not been tested with browsers.
+- Clients that speak only HTTP/3 (`curl --http3-only`, for example) see errors during that time.
+- HTTP/2 and HTTP/1.1 are not affected, and neither are hosts with HTTP/3 off.
+
+This is tracked in [issue #1122](https://github.com/corvus-gateway/corvus/issues/1122).
+
 ## Limits { #limits }
 
 - **Load balancers and tunnels.** Behind a TCP load balancer that sends the PROXY protocol, or
