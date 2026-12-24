@@ -286,10 +286,35 @@ CA에서 `.p7b`(PKCS#7) 번들을 받았다면 먼저 PEM으로 변환합니다.
 인증서를 새로 받았다면 행 메뉴에서 **교체**를 고릅니다. 인증서의 ID와 연결된 호스트는 그대로
 유지되며, 호스트는 새 인증서로 다시 배포됩니다.
 
-## 다른 ACME CA
+## 다른 ACME CA { #another-acme-ca }
 
 Let's Encrypt가 아닌 CA(예: 사설 step-ca)를 쓰려면 `CORVUS_ACME_DIRECTORY`를 설정하고, 사설 CA라면
 `LEGO_CA_CERTIFICATES`도 설정합니다. [환경 변수](../reference/configuration.md)를 참고하세요.
+
+내부 이름에만 다른 CA를 쓰고 나머지는 Let's Encrypt를 계속 쓰려면 `CORVUS_ACME_DIRECTORY_SUFFIX`도
+설정합니다.
+
+```yaml
+environment:
+  CORVUS_ACME_DIRECTORY: https://ca.home.arpa/acme/acme/directory
+  CORVUS_ACME_DIRECTORY_SUFFIX: .home.arpa
+  LEGO_CA_CERTIFICATES: /data/ca.pem
+  LEGO_CA_SYSTEM_CERT_POOL: "true"
+```
+
+이 예에서 `nas.home.arpa` 인증서는 사설 CA에서, `photos.example.com` 인증서는 Let's Encrypt에서
+발급됩니다.
+
+- 인증서의 **모든** 도메인이 접미사로 끝날 때만 다른 CA를 사용합니다. 내부 이름과 공개 이름이 섞인
+  인증서는 Let's Encrypt에서 발급됩니다.
+- 접미사는 점으로 시작하게 쓰세요. 단순 문자열로 비교하므로(대소문자는 구분하지 않음) `home.arpa`라고
+  쓰면 `evilhome.arpa`도 일치합니다.
+- `.home.arpa`로 설정하면 `home.arpa` 자체와 와일드카드 `*.home.arpa`는 일치하지 않아 Let's Encrypt에서
+  발급됩니다. `*.lab.home.arpa`는 일치합니다.
+- 일치하는 인증서는 **테스트 환경(staging) 사용**이 켜져 있어도 다른 CA를 사용합니다.
+- `LEGO_CA_CERTIFICATES`만 설정하면 시스템 CA 대신 이 CA만 신뢰하므로 Let's Encrypt 연결이
+  실패합니다.
+  `LEGO_CA_SYSTEM_CERT_POOL: "true"`를 설정하면 시스템 CA도 계속 신뢰합니다.
 
 ## 만료 경고와 갱신 실패
 

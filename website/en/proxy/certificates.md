@@ -303,6 +303,30 @@ To use a CA other than Let's Encrypt (for example a private step-ca), set
 `CORVUS_ACME_DIRECTORY`, and `LEGO_CA_CERTIFICATES` if the CA is private. See
 [Configuration](../reference/configuration.md).
 
+To use the other CA only for internal names and keep Let's Encrypt for the rest, also set
+`CORVUS_ACME_DIRECTORY_SUFFIX`:
+
+```yaml
+environment:
+  CORVUS_ACME_DIRECTORY: https://ca.home.arpa/acme/acme/directory
+  CORVUS_ACME_DIRECTORY_SUFFIX: .home.arpa
+  LEGO_CA_CERTIFICATES: /data/ca.pem
+  LEGO_CA_SYSTEM_CERT_POOL: "true"
+```
+
+Here a certificate for `nas.home.arpa` comes from the private CA and one for `photos.example.com`
+from Let's Encrypt.
+
+- The other CA is used only when **every** domain of the certificate ends with the suffix. A
+  certificate with both internal and public names goes to Let's Encrypt.
+- Write the suffix with a leading dot. It is compared as plain text (upper and lower case are the
+  same), so `home.arpa` would also match `evilhome.arpa`.
+- With `.home.arpa`, neither the bare name `home.arpa` nor the wildcard `*.home.arpa` matches; both
+  go to Let's Encrypt. `*.lab.home.arpa` does match.
+- For matching certificates the other CA is used even if **Use the staging environment** is on.
+- `LEGO_CA_CERTIFICATES` alone replaces the system's CAs, and connections to Let's Encrypt then
+  fail. `LEGO_CA_SYSTEM_CERT_POOL: "true"` keeps them trusted.
+
 ## Expiry warnings and failed renewals
 
 The dashboard lists certificates that expire within 30 days, and the

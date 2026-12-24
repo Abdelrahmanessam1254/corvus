@@ -54,7 +54,9 @@ services:
 | `CORVUS_COMPRESSION` | 게이트웨이가 쓰는 응답 압축 방식. `gzip`, `br`(Brotli), `zstd`(Zstandard) 중에서 공백이나 쉼표로 구분해 적거나 `off`로 끕니다. 기본값: `gzip`(Brotli·Zstandard가 생기기 전 버전과 같음). Brotli와 Zstandard는 직접 켜야 합니다. 압축 중인 응답 하나가 보내는 동안 게이트웨이 메모리를 Brotli는 약 0.5 MB, Zstandard는 약 1 MB 차지하고(gzip은 약 0.2 MB), Zstandard는 `zstd;q=0`으로 거부한 클라이언트에게도 보내집니다. 클라이언트가 여러 방식을 받으면 `zstd`, `br`, `gzip` 순으로 고릅니다. 모르는 단어가 있으면 로그에 남기고 기본값을 씁니다 |
 | `PUID` / `PGID` | 컨테이너를 실행하고 `./data`를 소유할 사용자와 그룹(기본값 `10001`). 예: NAS 사용자 |
 | `CORVUS_ACME_DIRECTORY` | Let's Encrypt 대신 쓸 다른 CA의 ACME 디렉터리 URL. 예: 사설 step-ca `https://ca.internal/acme/acme/directory` |
-| `LEGO_CA_CERTIFICATES` | ACME 클라이언트가 신뢰할 사설 CA의 PEM 파일(컨테이너에 마운트). 예: `/data/ca.pem` |
+| `CORVUS_ACME_DIRECTORY_SUFFIX` | 도메인이 모두 이 접미사로 끝나는 인증서에만 `CORVUS_ACME_DIRECTORY`를 사용합니다. 예: `.home.arpa`(맨 앞의 점까지 쓰세요). 나머지 인증서는 Let's Encrypt에서 발급됩니다. 기본값: 비어 있음(모든 인증서에 `CORVUS_ACME_DIRECTORY` 사용). `CORVUS_ACME_DIRECTORY`가 없으면 효과가 없습니다. [다른 ACME CA](../proxy/certificates.md#another-acme-ca)를 참고하세요 |
+| `LEGO_CA_CERTIFICATES` | ACME 클라이언트가 신뢰할 사설 CA의 PEM 파일(컨테이너에 마운트). 예: `/data/ca.pem`. 설정하면 시스템 CA는 신뢰하지 않고 이 CA만 신뢰합니다 |
+| `LEGO_CA_SYSTEM_CERT_POOL` | `true`로 설정하면 `LEGO_CA_CERTIFICATES`와 함께 시스템 CA도 신뢰합니다. 일부 인증서를 계속 Let's Encrypt에서 발급할 때(`CORVUS_ACME_DIRECTORY_SUFFIX`) 필요합니다 |
 
 `CORVUS_GATEWAY`, `CORVUS_UPDATE_CHECK`, `CORVUS_ADMIN_TLS`는 `true`/`false`(또는 `1`/`0`)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다. `CORVUS_GEOIP`, `CORVUS_SUPERVISOR`, `CORVUS_IPV6`, `CORVUS_HTTP3`, `CORVUS_COMPRESSION`은 각 행에 적힌 단어를, `CORVUS_LOOPBACK`은 `host`(기본값) 또는 `container`(소문자 그대로)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다.
 
