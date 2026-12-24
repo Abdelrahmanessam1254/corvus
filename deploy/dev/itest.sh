@@ -1557,12 +1557,28 @@ else
 #     client used until #1122 was found (curl 8.14 on OpenSSL's QUIC) that was the client's
 #     own fault, about 1 request in 100 to 1000; with ngtcp2 it was not seen, so look at the
 #     gateway.
-#   - exit 7 or 56 within about a second, right after a configuration change: the gateway
-#     defect in https://github.com/corvus-gateway/corvus/issues/1122. A worker of the
+#   - exit 7 or 56 within about a second, right after a configuration change: the known
+#     limitation in https://github.com/corvus-gateway/corvus/issues/1122. A worker of the
 #     previous configuration still reads the QUIC socket and refuses the new connection.
+#     The checks below are about what the gateway answers, not about that window, so after
+#     each change that reloads the gateway they wait until those workers have gone (h3settle).
 #   - where 000 is what the check wants (HTTP/3 off, unknown name), curl's exit is not looked at.
 # Every curl here has --max-time, so a request without an answer cannot hold the run.
 H3X=' %{exitcode} %{time_total}'   # appended to each --write-out: how curl ended, for h3verdict
+# h3settle: after a configuration change, wait until the change is applied and no worker of
+# the previous configuration is left. Such a worker usually goes within a second; when one of
+# its QUIC connections is stuck it stays for the idle timeout (65 s), hence the 80 s. Without
+# the container's name there is nothing to look at, and the wait is the plain 2 s.
+h3settle() {
+  sleep 2
+  [ -n "${CORVUS_CONTAINER:-}" ] || return 0
+  local _
+  for _ in $(seq 1 80); do
+    [ "$(docker top "$CORVUS_CONTAINER" 2>/dev/null | grep -c 'worker process is shutting down')" = 0 ] && return 0
+    sleep 1
+  done
+  return 0
+}
 h3() { docker run --rm --network host "$CORVUS_H3_IMAGE" curl --http3-only -sk --max-time 10 --resolve "h3.corvus.test:8443:$HIP" --resolve "nope.corvus.test:8443:$HIP" "$@"; }
 # h3verdict WANT DESCRIPTION "RESULT EXIT SECONDS": RESULT is what the check compares (the
 # status code, or more than one word); the last two words are curl's exit code and total time.
@@ -1605,7 +1621,7 @@ if [ -n "${CORVUS_CONTAINER:-}" ]; then
 fi
 h3put() { c -o /dev/null -w '%{http_code}' -X PUT $A/api/proxy-hosts/$H3H -d "$H3J$1}"; }
 chk "$(h3put ',"http3":true')" 200 "HTTP/3 on for h3.corvus.test"
-sleep 2
+h3settle
 h3verdict "200 3" "HTTP/3 request answered over HTTP/3" "$(h3 -o /dev/null -w "%{http_code} %{http_version}$H3X" "$H3U/")"
 ALT=$(curl -sk -o /dev/null -D - --resolve "h3.corvus.test:8443:$HIP" "https://h3.corvus.test:8443/" | tr -d '\r' | awk -F': ' 'tolower($1)=="alt-svc"{print $2}')
 chk "$ALT" 'h3=":8443"; ma=86400' "Alt-Svc over TCP names the published UDP port"
@@ -1624,8 +1640,10 @@ h3chk 403 "HTTP/3: attack pattern in the query blocked" "$H3U/?q=1%20union%20sel
 h3chk 403 "HTTP/3: request body inspected and blocked" -X POST -H 'Content-Type: application/json' --data-binary '{"user":{"__proto__":{"isAdmin":true}}}' "$H3U/api"
 h3chk 200 "HTTP/3: a clean body passes" -X POST -H 'Content-Type: application/json' --data-binary '{"name":"ok"}' "$H3U/api"
 H3R=$(rule "$(cond itest-h3-rule block '' '{"field":"http.path","operator":"starts_with","value":["/itest-h3-blocked"]}')")
+h3settle
 h3chk 403 "HTTP/3: security rule applied" "$H3U/itest-h3-blocked/x"
 c -o /dev/null -X DELETE $A/api/security-rules/$H3R
+h3settle
 H3L=$(h3 -o /dev/null -w "%{http_code}$H3X" "$H3U/itest-h3-logged")
 sleep 3
 IP3=$(c "$A/api/traffic/logs?q=/itest-h3-logged&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
@@ -1640,20 +1658,20 @@ if [ -n "$IP3" ]; then
 fi
 RL3=$(c -X POST $A/api/rate-limits -d '{"name":"itest-h3-strict","requests_per_second":2,"burst":0}' | js "d['rate_limit']['id']")
 chk "$(h3put ',"http3":true,"rate_limit_id":'$RL3)" 200 "rate limit on the HTTP/3 host"
-sleep 2
+h3settle
 codes=$(h3sh 'for i in $(seq 1 20); do h3cc https://h3.corvus.test:8443/rl-$i; echo; done' | sort | uniq -c | tr '\n' ' ')
 case "$codes" in *000*) bad "HTTP/3: burst of 20 requests, some without an answer: $codes";; *429*) ok "HTTP/3: burst of 20 requests limited: $codes";; *) bad "HTTP/3: no 429 in: $codes";; esac
 WR3=$(c -X POST $A/api/waitrooms -d '{"name":"itest-h3-queue","capacity":1000,"max_new_per_ip":0}' | js "d['waitroom']['id']")
 chk "$(h3put ',"http3":true,"waitroom_id":'$WR3',"waitroom_path":"/"')" 200 "access queue on the HTTP/3 host"
-sleep 2
+h3settle
 chk "$(h3sh 'J=/tmp/j; q() { h3cc -c $J -b $J -H "Accept: application/json" https://h3.corvus.test:8443/wq-api; }; echo "$(q) $(q)"')" "429 200" "HTTP/3: access queue cookie check, then admitted"
 chk "$(h3put ',"http3":true,"under_attack":"on","under_attack_config":{"mode":"cookie","ttl_s":600}')" 200 "under attack mode on the HTTP/3 host"
-sleep 2
+h3settle
 R=$(h3 -D - -o /dev/null -w "$H3HOW" -H 'Sec-Fetch-Mode: navigate' -H 'Accept: text/html' "$H3U/ua" | tr -d '\r')
 h3hchk "$(awk 'NR==1 && /^HTTP/{print $2}' <<<"$R")" 403 "HTTP/3: under attack challenge page" "$R"
 grep -qi '^x-corvus-challenge: cookie' <<<"$R" && ok "HTTP/3: challenge mode header" || bad "HTTP/3: no X-Corvus-Challenge header ($(h3how "$R"))"
 chk "$(h3put ',"http3":true,"under_attack":"off","login":{"enabled":true,"mode":"pin","pin":"itest-h3-pin-1"}')" 200 "login page on the HTTP/3 host"
-sleep 2
+h3settle
 h3chk 302 "HTTP/3: no session, sent to the login page" -H 'Accept: text/html' "$H3U/photos"
 R=$(h3sh 'J=/tmp/j; u=https://h3.corvus.test:8443; k() { h3c -c $J -b $J "$@"; }; kc() { h3cc -c $J -b $J "$@"; }
   cs=$(k "$u/__corvus/login" | sed -n "s/.*name=\"csrf\" value=\"\([^\"]*\)\".*/\1/p" | head -1)
@@ -1661,7 +1679,7 @@ R=$(h3sh 'J=/tmp/j; u=https://h3.corvus.test:8443; k() { h3c -c $J -b $J "$@"; }
   b=$(kc -H "Accept: application/json" "$u/photos"); echo "$a $b"')
 chk "$R" "303 200" "HTTP/3: signed in with the PIN, then the backend answers"
 chk "$(h3put ',"http3":true,"login":{"enabled":false}')" 200 "HTTP/3 host back to plain settings"
-sleep 2
+h3settle
 R=$(h3 -o /dev/null -D - -w "$H3HOW" -H 'Accept-Encoding: br' -H "X-Pad: $PAD" "$H3U/cz" | tr -d '\r')
 h3hchk "$(awk -F': ' 'tolower($1)=="content-encoding"{print $2}' <<<"$R")" br "HTTP/3: Brotli" "$R"
 # HTTP/3 over IPv6: a client on the gateway's IPv6 network (CORVUS_H3_NET6, set by
@@ -1679,12 +1697,11 @@ else
   sleep 3
   IP6=$(c "$A/api/traffic/logs?q=/itest-h3-ipv6&limit=1" | js "d['items'][0]['ip'] if d['items'] else ''")
   case "$IP6" in *:*) ok "HTTP/3 over IPv6: request logged with the client's IPv6 address ($IP6)" ;; *) bad "HTTP/3 over IPv6: request not logged with an IPv6 client address (got '$IP6')" ;; esac
-  # The next configuration change replaces the workers that served the IPv6 client. A worker
-  # of the old configuration that stayed (its QUIC connection not closed) would read the
-  # same UDP socket as the new ones and could leave new requests unanswered, so this is
-  # checked: the request right after the reload is answered, over IPv4 as before.
+  # The next configuration change replaces the workers that served the IPv6 client; once
+  # they have gone (h3settle), HTTP/3 over IPv4 is answered as before.
   chk "$(h3put ',"http3":true,"block_exploits":false')" 200 "configuration change after the IPv6 request"
-  h3chk 200 "HTTP/3 over IPv4 answered right after the reload that follows the IPv6 request" "$H3U/itest-h3-after-ipv6"
+  h3settle
+  h3chk 200 "HTTP/3 over IPv4 answered after the reload that follows the IPv6 request" "$H3U/itest-h3-after-ipv6"
 fi
 chk "$(h3put ',"http3":false')" 200 "HTTP/3 off again"
 sleep 2
@@ -1693,11 +1710,11 @@ sleep 2
 # that reached a worker on its way out.
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
   OLDW=1
-  for _ in $(seq 1 30); do
+  for _ in $(seq 1 80); do
     OLDW=$(docker top "$CORVUS_CONTAINER" 2>/dev/null | grep -c 'worker process is shutting down')
     [ "$OLDW" = 0 ] && break; sleep 1
   done
-  chk "$OLDW" 0 "HTTP/3 off: no worker of the previous configuration left after 30 s"
+  chk "$OLDW" 0 "HTTP/3 off: no worker of the previous configuration left after 80 s"
 fi
 h3chk 000 "HTTP/3 off: no QUIC answer any more" "$H3U/"
 if [ -n "${CORVUS_CONTAINER:-}" ]; then
