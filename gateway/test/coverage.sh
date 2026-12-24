@@ -1,6 +1,6 @@
 #!/bin/sh
 # Line coverage of the gateway Lua code (gateway/lua/corvus/*.lua, gateway/redis/*.lua) by the
-# unit tests in gateway/test/, measured with LuaCov. Run from the repository root:
+# unit tests in gateway/test/, measured with LuaCov. Works from any folder:
 #
 #   gateway/test/coverage.sh [minimum-percent]
 #
@@ -9,7 +9,39 @@
 # Prints the per-file table and fails when a test fails or the total is below the minimum
 # (default 80). Shipped files that no test loads count as not covered.
 set -eu
+
+case "$0" in
+  */*) script_dir=${0%/*} ;;
+  *) script_dir=. ;;
+esac
+cd "$script_dir/../.." || exit 1
+
 min="${1:-80}"
+case "$min" in
+  ''|*[!0-9]*|????*)
+    echo "usage: $0 [minimum-percent]" >&2
+    exit 2
+    ;;
+esac
+if [ "$min" -gt 100 ]; then
+  echo "usage: $0 [minimum-percent]" >&2
+  exit 2
+fi
+
+if ! command -v luajit >/dev/null 2>&1; then
+  echo "luajit is required to measure the gateway Lua coverage. Install it with:" >&2
+  echo "  apt install luajit   # Debian / Ubuntu" >&2
+  echo "  brew install luajit  # macOS" >&2
+  echo "  apk add luajit       # Alpine" >&2
+  exit 1
+fi
+
+if ! luajit -e "require('luacov.runner')" >/dev/null 2>&1; then
+  echo "LuaCov is required to measure the gateway Lua coverage. Install it with:" >&2
+  echo "  luarocks install luacov 0.16.0" >&2
+  exit 1
+fi
+
 conf=gateway/test/.luacov
 LUACOV_DIR=$(mktemp -d)
 export LUACOV_DIR
