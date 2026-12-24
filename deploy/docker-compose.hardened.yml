@@ -42,6 +42,7 @@ services:
       # Optional: external Redis/Valkey instead of the embedded one (several gateways)
       # CORVUS_REDIS_HOST: redis
       # CORVUS_REDIS_PASSWORD: change-me
+      # CORVUS_REDIS_USER: default  # for a server with only requirepass or no password; otherwise the ACL user (default: corvus)
       # Read these or the setup token from a file (e.g. a Docker secret) with CORVUS_DB_URL_FILE, CORVUS_REDIS_PASSWORD_FILE, CORVUS_SETUP_TOKEN_FILE: https://corvusgateway.org/docs/reference/configuration/
       # Optional: read-only NPM volumes for "Import from NPM" (mount below)
       CORVUS_IMPORT_DIR: /import

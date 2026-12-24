@@ -312,7 +312,9 @@ its **When the cache DB is down** setting (see
 - **Console shows Cache DB · Disconnected, or the log has `redis unavailable (connect: …)`:** the
   cache DB cannot be reached. With the built-in one, look for `embedded redis` lines in the log
   (for example another server using its port: set `CORVUS_REDIS_PORT`); with an external one, check
-  the address, the network and the password.
+  the address, the port (`CORVUS_REDIS_PORT`), the network and the password. `auth: WRONGPASS` in the
+  log means a wrong password (`CORVUS_REDIS_PASSWORD`) or, often, the wrong user name: a server with
+  only `requirepass`, or with no password, needs `CORVUS_REDIS_USER=default`.
 
 Both states raise an alert (**Cache DB cannot run scripts**, **Cache DB disconnected**) while an
 access queue is enabled.
