@@ -403,6 +403,14 @@ func condition(c *store.Condition, listKind func(int64) string) error {
 				return fmt.Errorf("scheme must be http or https")
 			}
 		}
+	case "http.host":
+		// Host names are compared against nginx's lower-case $host. Regular
+		// expressions keep their case because lower-casing changes their meaning.
+		if c.Operator != "matches" && c.Operator != "not_matches" {
+			for i, v := range vals {
+				vals[i] = strings.ToLower(v)
+			}
+		}
 	case "http.body_state":
 		for i, v := range vals {
 			vals[i] = strings.ToLower(v)

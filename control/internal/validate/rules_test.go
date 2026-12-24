@@ -216,3 +216,27 @@ func TestNormalisedRuleFields(t *testing.T) {
 		t.Errorf("name kept on a field without names: %v %+v", err, r.Expression.Groups[0][0])
 	}
 }
+
+func TestHostRuleCaseNormalised(t *testing.T) {
+	r := rule(
+		store.Condition{Field: "http.host", Operator: "eq", Value: []string{" Shop.Example.COM "}},
+		store.Condition{Field: "http.host", Operator: "in", Value: []string{"A.Example.COM", "B.Example.COM"}},
+		store.Condition{Field: "http.host", Operator: "contains", Value: []string{"Shop.Example"}},
+		store.Condition{Field: "http.host", Operator: "starts_with", Value: []string{"Shop."}},
+		store.Condition{Field: "http.host", Operator: "matches", Value: []string{`^Shop\.`}},
+		store.Condition{Field: "http.host", Operator: "not_matches", Value: []string{`Shop\.Example`}},
+		store.Condition{Field: "http.path", Operator: "contains", Value: []string{"/Admin"}},
+		store.Condition{Field: "http.user_agent", Operator: "contains", Value: []string{"MyBot"}},
+	)
+	if err := SecurityRule(r, nil, nil); err != nil {
+		t.Fatalf("valid rule rejected: %v", err)
+	}
+	g := r.Expression.Groups[0]
+	want := []string{"shop.example.com", "a.example.com", "b.example.com", "shop.example", "shop.", `^Shop\.`, `Shop\.Example`, "/Admin", "MyBot"}
+	got := []string{g[0].Value[0], g[1].Value[0], g[1].Value[1], g[2].Value[0], g[3].Value[0], g[4].Value[0], g[5].Value[0], g[6].Value[0], g[7].Value[0]}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("condition %d value = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
