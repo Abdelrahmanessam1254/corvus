@@ -102,8 +102,8 @@ test("alerts: channel, detection rules, history", async ({ page, a11y }) => {
   await expect(page.locator("main .skeleton")).toHaveCount(0);
   await snap(page, "alert-rules");
   await a11y("alert-rules");
-  await page.getByRole("spinbutton", { name: "Threshold" }).first().fill("7");
-  await page.getByRole("combobox", { name: "Severity" }).first().selectOption({ index: 0 });
+  await page.getByRole("spinbutton", { name: "5xx error rate, 5xx rate ≥", exact: true }).fill("7");
+  await page.getByRole("combobox", { name: "5xx error rate, Severity", exact: true }).selectOption({ index: 0 });
   await page.getByRole("main").getByRole("switch").first().click();
   await page.getByRole("main").getByRole("switch").first().click();
   const cooldown = page.getByRole("spinbutton", { name: /Cooldown|Repeat/i }).first();
@@ -132,7 +132,7 @@ test("alerts: leaving unsaved rules with the arrow keys ends on the selected tab
   const rules = page.getByRole("tab", { name: "Detection rules" });
   const history = page.getByRole("tab", { name: "History" });
   await rules.click();
-  await page.getByRole("spinbutton", { name: "Threshold" }).first().fill("9");
+  await page.getByRole("spinbutton", { name: "5xx error rate, 5xx rate ≥", exact: true }).fill("9");
   const leave = async () => {
     await rules.focus();
     await page.keyboard.press("ArrowRight");

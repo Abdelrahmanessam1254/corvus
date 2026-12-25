@@ -323,34 +323,38 @@ function Rules({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
             const known = ruleKeys[`rule_${info.id}`];
             const has = (p: string) => info.params?.includes(p);
             const unitKey = THR_UNIT[info.id];
+            const name = ruleName(t, info.id);
+            const fieldName = (label: string) => `${name}, ${label}`;
+            const thresholdLabel = known && unitKey !== undefined ? t(`thrl_${info.id}` as Key) : t("threshold");
+            const minRequestsLabel = info.id === "traffic_spike" ? t("minRps") : t("minRequests");
             return (
               <li key={info.id} className="grid gap-4 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
                 <div className="flex min-w-0 items-start gap-3">
-                  <div className="pt-0.5"><Switch checked={cfg.enabled} onCheckedChange={(v) => setRule(info.id, { enabled: v })} label={ruleName(t, info.id)} disabled={!can} /></div>
+                  <div className="pt-0.5"><Switch checked={cfg.enabled} onCheckedChange={(v) => setRule(info.id, { enabled: v })} label={name} disabled={!can} /></div>
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold">{ruleName(t, info.id)}</div>
+                    <div className="text-sm font-semibold">{name}</div>
                     <p className="mt-0.5 text-xs text-fg-subtle">{known ? t(`ruled_${info.id}` as Key) : ""}</p>
                   </div>
                 </div>
                 <div className={cn("flex flex-wrap items-end gap-3", !cfg.enabled && "opacity-50")}>
                   {has("threshold") && (
-                    <label className="w-36 text-xs text-fg-subtle">{known && THR_UNIT[info.id] !== undefined ? t(`thrl_${info.id}` as Key) : t("threshold")}
+                    <label className="w-36 text-xs text-fg-subtle">{thresholdLabel}
                       <NumberInput min={0} step={info.id === "traffic_spike" ? 0.5 : 1} value={cfg.threshold ?? 0} onChange={(v) => setRule(info.id, { threshold: v })}
-                        suffix={THR_SUFFIX[info.id] ?? (unitKey ? t(unitKey) : info.unit)} aria-label={t("threshold")} />
+                        suffix={THR_SUFFIX[info.id] ?? (unitKey ? t(unitKey) : info.unit)} aria-label={fieldName(thresholdLabel)} />
                     </label>
                   )}
                   {has("window_s") && (
                     <label className="w-28 text-xs text-fg-subtle">{t("windowMin")}
-                      <NumberInput min={1} max={HOUR_WINDOW_RULES.has(info.id) ? 60 : 1440} value={Math.round((cfg.window_s ?? 60) / 60)} onChange={(v) => setRule(info.id, { window_s: v * 60 })} suffix={t("unitMin")} />
+                      <NumberInput min={1} max={HOUR_WINDOW_RULES.has(info.id) ? 60 : 1440} value={Math.round((cfg.window_s ?? 60) / 60)} onChange={(v) => setRule(info.id, { window_s: v * 60 })} aria-label={fieldName(t("windowMin"))} suffix={t("unitMin")} />
                     </label>
                   )}
                   {has("min_requests") && (
-                    <label className="w-32 text-xs text-fg-subtle">{info.id === "traffic_spike" ? t("minRps") : t("minRequests")}
-                      <NumberInput min={0} value={cfg.min_requests ?? 0} onChange={(v) => setRule(info.id, { min_requests: v })} suffix={info.id === "traffic_spike" ? "rps" : t("unitCount")} />
+                    <label className="w-32 text-xs text-fg-subtle">{minRequestsLabel}
+                      <NumberInput min={0} value={cfg.min_requests ?? 0} onChange={(v) => setRule(info.id, { min_requests: v })} aria-label={fieldName(minRequestsLabel)} suffix={info.id === "traffic_spike" ? "rps" : t("unitCount")} />
                     </label>
                   )}
                   <label className="w-28 text-xs text-fg-subtle">{t("severity")}
-                    <Select value={cfg.severity} onChange={(e) => setRule(info.id, { severity: e.target.value as AlertSeverity })} aria-label={t("severity")}>
+                    <Select value={cfg.severity} onChange={(e) => setRule(info.id, { severity: e.target.value as AlertSeverity })} aria-label={fieldName(t("severity"))}>
                       {SEV.map((x) => <option key={x} value={x}>{t(sevKey[x])}</option>)}
                     </Select>
                   </label>
