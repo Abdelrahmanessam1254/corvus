@@ -63,11 +63,15 @@ func wantSupervisor(args []string) bool {
 	if len(args) > 1 || os.Getenv(envSupervised) != "" || !envBool("CORVUS_GATEWAY", true) {
 		return false
 	}
-	switch strings.ToLower(strings.TrimSpace(os.Getenv("CORVUS_SUPERVISOR"))) {
+	raw := strings.TrimSpace(os.Getenv("CORVUS_SUPERVISOR"))
+	switch strings.ToLower(raw) {
+	case "", "auto":
 	case "off", "0", "false", "no":
 		return false
 	case "on", "1", "true", "yes":
 		return true
+	default:
+		warnUnknownWord("CORVUS_SUPERVISOR", raw, "auto", "auto, on or off")
 	}
 	return os.Getpid() == 1
 }

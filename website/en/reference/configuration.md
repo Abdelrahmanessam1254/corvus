@@ -57,7 +57,7 @@ services:
 | `CORVUS_ACME_DIRECTORY` | ACME directory URL of another CA instead of Let's Encrypt, e.g. a private step-ca `https://ca.internal/acme/acme/directory` |
 | `LEGO_CA_CERTIFICATES` | PEM file(s) of a private CA the ACME client should trust (mount it into the container), e.g. `/data/ca.pem` |
 
-`CORVUS_GATEWAY`, `CORVUS_UPDATE_CHECK` and `CORVUS_ADMIN_TLS` take `true`/`false` (or `1`/`0`), and any other value is ignored with a warning in the log at startup; `CORVUS_GEOIP`, `CORVUS_IPV6`, `CORVUS_HTTP3` and `CORVUS_COMPRESSION` take the words shown in their rows and `CORVUS_LOOPBACK` takes `host` (default) or `container` (exactly, in lower case); any other value is ignored with a warning in the log at startup.
+`CORVUS_GATEWAY`, `CORVUS_UPDATE_CHECK` and `CORVUS_ADMIN_TLS` take `true`/`false` (or `1`/`0`), and any other value is ignored with a warning in the log at startup; `CORVUS_GEOIP`, `CORVUS_SUPERVISOR`, `CORVUS_IPV6`, `CORVUS_HTTP3` and `CORVUS_COMPRESSION` take the words shown in their rows and `CORVUS_LOOPBACK` takes `host` (default) or `container` (exactly, in lower case); any other value is ignored with a warning in the log at startup.
 
 The image's Docker health check asks the gateway. On a node that runs without it
 (`CORVUS_GATEWAY=false`), set `CORVUS_HEALTH_LISTEN` and point the check at the health listener

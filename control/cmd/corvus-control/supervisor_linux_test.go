@@ -218,26 +218,50 @@ func TestSupervisorExitsWithoutGateway(t *testing.T) {
 func TestWantSupervisor(t *testing.T) {
 	t.Setenv(envSupervised, "")
 	t.Setenv("CORVUS_GATEWAY", "")
+	isPID1 := os.Getpid() == 1
 	for _, c := range []struct {
-		set  string
-		args []string
-		want bool
+		set      string
+		args     []string
+		want     bool
+		wantWarn bool
 	}{
-		{"on", []string{"corvus-control"}, true},
-		{"off", []string{"corvus-control"}, false},
-		{"", []string{"corvus-control"}, os.Getpid() == 1},
-		{"on", []string{"corvus-control", "reset-admin"}, false},
+		{"", []string{"corvus-control"}, isPID1, false},
+		{"auto", []string{"corvus-control"}, isPID1, false},
+		{"Auto", []string{"corvus-control"}, isPID1, false},
+		{"on", []string{"corvus-control"}, true, false},
+		{"1", []string{"corvus-control"}, true, false},
+		{"true", []string{"corvus-control"}, true, false},
+		{"yes", []string{"corvus-control"}, true, false},
+		{"off", []string{"corvus-control"}, false, false},
+		{"OFF", []string{"corvus-control"}, false, false},
+		{"0", []string{"corvus-control"}, false, false},
+		{"false", []string{"corvus-control"}, false, false},
+		{"no", []string{"corvus-control"}, false, false},
+		{"disabled", []string{"corvus-control"}, isPID1, true},
+		{" of ", []string{"corvus-control"}, isPID1, true},
+		{"on", []string{"corvus-control", "reset-admin"}, false, false},
+		{"disabled", []string{"corvus-control", "reset-admin"}, false, false},
 	} {
-		t.Setenv("CORVUS_SUPERVISOR", c.set)
-		if got := wantSupervisor(c.args); got != c.want {
-			t.Errorf("CORVUS_SUPERVISOR=%q args %v: %v", c.set, c.args, got)
-		}
+		t.Run(c.set+"_"+strings.Join(c.args, "_"), func(t *testing.T) {
+			t.Setenv("CORVUS_SUPERVISOR", c.set)
+			out := captureLog(t)
+			if got := wantSupervisor(c.args); got != c.want {
+				t.Errorf("CORVUS_SUPERVISOR=%q args %v: %v, want %v", c.set, c.args, got, c.want)
+			}
+			checkWarning(t, out.String(), "CORVUS_SUPERVISOR", strings.TrimSpace(c.set), "auto", "auto, on or off", c.wantWarn)
+		})
 	}
 	t.Setenv("CORVUS_SUPERVISOR", "on")
 	t.Setenv(envSupervised, "1")
 	if wantSupervisor([]string{"corvus-control"}) {
 		t.Error("a supervised corvus-control must not supervise again")
 	}
+	t.Setenv("CORVUS_SUPERVISOR", "disabled")
+	out := captureLog(t)
+	if wantSupervisor([]string{"corvus-control"}) {
+		t.Error("a supervised corvus-control must not supervise again")
+	}
+	checkWarning(t, out.String(), "CORVUS_SUPERVISOR", "disabled", "auto", "auto, on or off", false)
 	t.Setenv(envSupervised, "")
 	t.Setenv("CORVUS_GATEWAY", "false")
 	if wantSupervisor([]string{"corvus-control"}) {

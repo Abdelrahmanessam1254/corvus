@@ -56,7 +56,7 @@ services:
 | `CORVUS_ACME_DIRECTORY` | Let's Encrypt 대신 쓸 다른 CA의 ACME 디렉터리 URL. 예: 사설 step-ca `https://ca.internal/acme/acme/directory` |
 | `LEGO_CA_CERTIFICATES` | ACME 클라이언트가 신뢰할 사설 CA의 PEM 파일(컨테이너에 마운트). 예: `/data/ca.pem` |
 
-`CORVUS_GATEWAY`, `CORVUS_UPDATE_CHECK`, `CORVUS_ADMIN_TLS`는 `true`/`false`(또는 `1`/`0`)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다. `CORVUS_GEOIP`, `CORVUS_IPV6`, `CORVUS_HTTP3`, `CORVUS_COMPRESSION`은 각 행에 적힌 단어를, `CORVUS_LOOPBACK`은 `host`(기본값) 또는 `container`(소문자 그대로)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다.
+`CORVUS_GATEWAY`, `CORVUS_UPDATE_CHECK`, `CORVUS_ADMIN_TLS`는 `true`/`false`(또는 `1`/`0`)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다. `CORVUS_GEOIP`, `CORVUS_SUPERVISOR`, `CORVUS_IPV6`, `CORVUS_HTTP3`, `CORVUS_COMPRESSION`은 각 행에 적힌 단어를, `CORVUS_LOOPBACK`은 `host`(기본값) 또는 `container`(소문자 그대로)를 사용하며, 그 밖의 값은 무시되고 시작 시 로그에 경고가 남습니다.
 
 이미지의 Docker 상태 검사는 게이트웨이에 묻습니다. 게이트웨이 없이 동작하는 노드(`CORVUS_GATEWAY=false`)에서는
 `CORVUS_HEALTH_LISTEN`을 설정하고 상태 검사가 health 리스너를 보게 바꾸세요.
