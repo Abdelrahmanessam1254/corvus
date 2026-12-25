@@ -28,7 +28,7 @@ services:
 | `CORVUS_DB_URL` | SQLite 대신 PostgreSQL 사용. 예: `postgres://corvus:…@db:5432/corvus`. 데이터베이스가 다른 서버에 있다면 `?sslmode=verify-full`(사설 CA는 `sslrootcert=`도)을 붙여 연결을 암호화하고 서버 인증서를 확인하세요. `sslmode`가 없으면 드라이버는 서버가 지원할 때만 암호화하고 인증서를 확인하지 않습니다 |
 | `CORVUS_REDIS_HOST` | 접속 대기열에 외부 Redis/Valkey를 사용합니다(여러 게이트웨이가 하나의 대기열을 공유할 때). 인증에는 `CORVUS_REDIS_USER` 및 `CORVUS_REDIS_PASSWORD`를 사용합니다. Redis 6.2 이상 또는 Valkey가 필요합니다. 기본값: 내장 저장소 |
 | `CORVUS_REDIS_USER` | 외부 Redis/Valkey 인증에 사용되는 사용자 이름. 기본값: `corvus` |
-| `CORVUS_REDIS_PORT` | 127.0.0.1에서 동작하는 내장 접속 대기열 저장소의 포트(기본값 `6379`). `network_mode: host`에서 호스트가 이미 6379를 쓰고 있다면 바꾸세요 |
+| `CORVUS_REDIS_PORT` | 127.0.0.1에서 동작하는 내장 접속 대기열 저장소의 포트(기본값 `6379`). 올바르지 않은 값이면 시작이 중단됩니다. `network_mode: host`에서 호스트가 이미 6379를 쓰고 있다면 바꾸세요 |
 | `CORVUS_REDIS_MAXMEMORY` | 내장 접속 대기열 저장소(Valkey)의 메모리 제한. 기본값: `256mb` |
 | `CORVUS_REDIS_LUA_MODULE` | 내장 접속 대기열 저장소(Valkey)가 시작할 때 불러오는 Lua 엔진 모듈의 경로. 기본값: 이미지에 들어 있는 `/usr/lib/valkey/modules/lua.so`. 접속 대기열에 꼭 필요하므로 공식 이미지에서는 바꾸지 마세요. 파일이 있을 때만 불러오므로, 값을 비우거나 없는 경로를 넣으면 모듈 없이 시작합니다. Valkey에 Lua가 내장된 사용자 지정 이미지에서만 쓰세요. `CORVUS_REDIS_HOST`를 쓰면 사용되지 않습니다 |
 | `CORVUS_GEOIP` | `off`로 설정하여 보안 규칙의 국가 조건에 사용되는 DB-IP Lite 국가 데이터베이스의 월별 다운로드를 비활성화합니다. 기본값: `on` |
