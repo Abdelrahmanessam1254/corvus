@@ -138,7 +138,19 @@ func (s *Server) buildChannel(in channelInput, c *store.AlertChannel) error {
 			unreadable = true
 		}
 	}
-	if !unreadable && alerts.ValidKind(c.Kind) {
+	missing := false
+	if c.Kind == "telegram" {
+		for _, f := range []struct{ field, v, msg string }{
+			{"bot_token", t.BotToken, "a bot token is required"},
+			{"chat_id", t.ChatID, "a chat ID is required"},
+		} {
+			if f.v == "" {
+				add(f.field, "required", f.msg)
+				missing = true
+			}
+		}
+	}
+	if !unreadable && !missing && alerts.ValidKind(c.Kind) {
 		// a kept reference whose file has gone (ResolveTarget fails) leaves nothing new to check
 		if resolved, rerr := alerts.ResolveTarget(t); rerr == nil {
 			if err := alerts.CheckTarget(c.Kind, resolved); err != nil {

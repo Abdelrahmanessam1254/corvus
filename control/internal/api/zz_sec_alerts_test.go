@@ -54,7 +54,8 @@ func TestSecAlertChannels(t *testing.T) {
 		{map[string]any{"name": "s", "kind": "slack", "url": "ftp://x"}, "url"},
 		{map[string]any{"name": "s", "kind": "slack", "url": "http://127.0.0.1/hook"}, "url"},
 		{map[string]any{"name": "s", "kind": "slack", "url": "https://u:p@hooks.example.com/x"}, "url"},
-		{map[string]any{"name": "t", "kind": "telegram", "bot_token": "abc"}, "bot_token"},
+		{map[string]any{"name": "t", "kind": "telegram", "bot_token": "abc"}, "chat_id"},
+		{map[string]any{"name": "t", "kind": "telegram", "chat_id": "42"}, "bot_token"},
 		{map[string]any{"name": strings.Repeat("n", 65), "kind": "slack", "url": "https://hooks.example.com/x"}, "name"},
 	} {
 		m := e.must(422, "POST", "/api/alerts/channels", c.body)

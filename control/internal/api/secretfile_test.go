@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -172,5 +173,45 @@ func TestAlertChannelSecretFileReference(t *testing.T) {
 	// entering a new reference to a missing file is still refused
 	if f := fields(e.s.buildChannel(channelInput{Name: "h", URL: "file:" + filepath.Join(dir, "slack")}, c)); !strings.Contains(f["url"], "cannot be read") {
 		t.Fatalf("new missing reference: %v", f)
+	}
+}
+
+// A Telegram channel needs a token and a chat ID: each empty one is reported under its own field.
+func TestTelegramChannelRequiredFields(t *testing.T) {
+	e := newTestEnv(t)
+	e.s.DataKey = make([]byte, 32)
+	for _, c := range []struct {
+		name, token, chat string
+		want              map[string]string // field -> code
+	}{
+		{"no chat ID", "123:abc", "", map[string]string{"chat_id": "required"}},
+		{"no token", "", "42", map[string]string{"bot_token": "required"}},
+		{"blank values", " ", " ", map[string]string{"bot_token": "required", "chat_id": "required"}},
+		{"invalid token", "bad/token", "42", map[string]string{"bot_token": "invalid"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			err := e.s.buildChannel(channelInput{Name: "tg", Kind: "telegram", BotToken: c.token, ChatID: c.chat}, &store.AlertChannel{})
+			var verr validate.Errors
+			if !errors.As(err, &verr) {
+				t.Fatalf("want validation errors, got %v", err)
+			}
+			got := map[string]string{}
+			for _, f := range verr {
+				got[f.Field] = f.Code
+			}
+			if len(verr) != len(c.want) || !maps.Equal(got, c.want) {
+				t.Fatalf("got %v, want %v", verr, c.want)
+			}
+		})
+	}
+
+	// an edit that leaves both out keeps the stored ones
+	ch := &store.AlertChannel{}
+	if err := e.s.buildChannel(channelInput{Name: "tg", Kind: "telegram", BotToken: "123:abc", ChatID: "42"}, ch); err != nil {
+		t.Fatal(err)
+	}
+	ch.ID = 1
+	if err := e.s.buildChannel(channelInput{Name: "renamed"}, ch); err != nil || ch.TargetHint != "chat 42" {
+		t.Fatalf("edit without secrets: %v, hint %q", err, ch.TargetHint)
 	}
 }
