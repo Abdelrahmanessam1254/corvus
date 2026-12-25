@@ -77,7 +77,7 @@ func hostLogin(errs *Errors, l *store.HostLogin) {
 			continue
 		case p == "/":
 			errs.add("login.exclude_paths", "everything", "excluding / would turn the login page off; disable it instead")
-		case !pathRe.MatchString(p) || strings.Contains(p, "//") || strings.Contains(p, "/../"):
+		case !pathRe.MatchString(p) || strings.Contains(p, "//") || strings.Contains(p, "/../") || strings.HasSuffix(p, "/.."):
 			errs.add("login.exclude_paths", "invalid", "%q: a path must start with / and contain only letters, digits and ._~/-", p)
 		case strings.HasPrefix(p, "/__corvus"):
 			errs.add("login.exclude_paths", "reserved", "/__corvus is reserved")

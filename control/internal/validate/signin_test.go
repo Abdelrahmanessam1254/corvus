@@ -19,10 +19,10 @@ func TestHostLoginValidation(t *testing.T) {
 	}
 
 	ok := store.HostLogin{Enabled: true, Mode: store.LoginUsers, GroupIDs: []int64{3, 3, 0, 1},
-		ExcludePaths: []string{" /api/", "/api/", "", "/hooks"}, PassUser: true}
+		ExcludePaths: []string{" /api/", "/api/", "", "/hooks", "/a..b", "/files/v1..2/"}, PassUser: true}
 	errs = nil
 	hostLogin(&errs, &ok)
-	if len(errs) != 0 || len(ok.GroupIDs) != 2 || strings.Join(ok.ExcludePaths, ",") != "/api/,/hooks" || !ok.PassUser {
+	if len(errs) != 0 || len(ok.GroupIDs) != 2 || strings.Join(ok.ExcludePaths, ",") != "/api/,/hooks,/a..b,/files/v1..2/" || !ok.PassUser {
 		t.Fatalf("users mode: %v %+v", errs, ok)
 	}
 
@@ -34,16 +34,17 @@ func TestHostLoginValidation(t *testing.T) {
 	}
 
 	for name, c := range map[string]store.HostLogin{
-		"pin missing":  {Enabled: true, Mode: store.LoginPIN},
-		"no groups":    {Enabled: true, Mode: store.LoginUsers},
-		"bad mode":     {Enabled: true, Mode: "x"},
-		"too long":     {Enabled: true, Mode: store.LoginPIN, PINHash: "h", SessionHours: MaxSessionHours + 1},
-		"slash":        {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/"}},
-		"reserved":     {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/__corvus/login"}},
-		"relative":     {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"api"}},
-		"traversal":    {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/a/../b"}},
-		"many":         {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: make([]string, MaxExcludePaths+1)},
-		"negative ttl": {Enabled: true, Mode: store.LoginPIN, PINHash: "h", SessionHours: -1},
+		"pin missing":   {Enabled: true, Mode: store.LoginPIN},
+		"no groups":     {Enabled: true, Mode: store.LoginUsers},
+		"bad mode":      {Enabled: true, Mode: "x"},
+		"too long":      {Enabled: true, Mode: store.LoginPIN, PINHash: "h", SessionHours: MaxSessionHours + 1},
+		"slash":         {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/"}},
+		"reserved":      {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/__corvus/login"}},
+		"relative":      {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"api"}},
+		"traversal":     {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/a/../b"}},
+		"traversal end": {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/a/.."}},
+		"many":          {Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: make([]string, MaxExcludePaths+1)},
+		"negative ttl":  {Enabled: true, Mode: store.LoginPIN, PINHash: "h", SessionHours: -1},
 	} {
 		errs = nil
 		c := c
@@ -51,6 +52,13 @@ func TestHostLoginValidation(t *testing.T) {
 		if len(errs) == 0 {
 			t.Fatalf("%s: accepted %+v", name, c)
 		}
+	}
+
+	trailing := store.HostLogin{Enabled: true, Mode: store.LoginPIN, PINHash: "h", ExcludePaths: []string{"/a/.."}}
+	errs = nil
+	hostLogin(&errs, &trailing)
+	if len(errs) != 1 || errs[0].Field != "login.exclude_paths" || errs[0].Code != "invalid" {
+		t.Fatalf("trailing /.. error = %+v, want login.exclude_paths invalid", errs)
 	}
 }
 

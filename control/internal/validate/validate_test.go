@@ -203,6 +203,7 @@ func TestProxyHostRejectsInjection(t *testing.T) {
 		"bad port":           func(h *store.ProxyHost) { h.ForwardPort = 70000 },
 		"bad scheme":         func(h *store.ProxyHost) { h.ForwardScheme = "gopher" },
 		"path injection":     func(h *store.ProxyHost) { h.WaitroomPath = "/a { }" },
+		"trailing dotdot":    func(h *store.ProxyHost) { h.WaitroomPath = "/a/.." },
 		"reserved path":      func(h *store.ProxyHost) { h.WaitroomPath = "/__corvus/x" },
 		"redirect w/o cert":  func(h *store.ProxyHost) { h.SSLForced = true },
 		"escape server":      func(h *store.ProxyHost) { h.AdvancedConfig = "} server { listen 1;" },
@@ -213,6 +214,22 @@ func TestProxyHostRejectsInjection(t *testing.T) {
 		if err := ProxyHost(&h); err == nil {
 			t.Errorf("%s: expected error", name)
 		}
+	}
+}
+
+func TestHostPathsAllowInnerDots(t *testing.T) {
+	for _, p := range []string{"/a..b", "/files/v1..2/"} {
+		h := validHost()
+		h.WaitroomPath = p
+		if err := ProxyHost(&h); err != nil {
+			t.Errorf("waitroom_path %q rejected: %v", p, err)
+		}
+	}
+	h := validHost()
+	h.WaitroomPath = "/a/.."
+	err := ProxyHost(&h)
+	if fe, ok := err.(Errors); !ok || len(fe) != 1 || fe[0].Field != "waitroom_path" || fe[0].Code != "invalid" {
+		t.Errorf("trailing /.. error = %v, want waitroom_path invalid", err)
 	}
 }
 

@@ -125,7 +125,7 @@ func ProxyHost(h *store.ProxyHost) error {
 	if h.WaitroomPath == "" {
 		h.WaitroomPath = "/"
 	}
-	if !pathRe.MatchString(h.WaitroomPath) || strings.Contains(h.WaitroomPath, "//") || strings.Contains(h.WaitroomPath, "/../") {
+	if !pathRe.MatchString(h.WaitroomPath) || strings.Contains(h.WaitroomPath, "//") || strings.Contains(h.WaitroomPath, "/../") || strings.HasSuffix(h.WaitroomPath, "/..") {
 		errs.add("waitroom_path", "invalid", "path must start with / and contain only letters, digits and ._~/-")
 	}
 	if strings.HasPrefix(h.WaitroomPath, "/__corvus") {
